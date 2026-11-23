@@ -1,0 +1,195 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/constants/enums.dart';
+import '../data/models/catalog_models.dart';
+import '../data/models/expense_models.dart';
+import '../data/models/fleet_models.dart';
+import '../data/models/sales_models.dart';
+import '../data/models/user_models.dart';
+import 'core_providers.dart';
+
+// ==========================================================
+//  سياق المندوب ولوحة الإدارة
+// ==========================================================
+
+final myContextProvider = FutureProvider.autoDispose<MyContext>(
+  (ref) => ref.watch(salesRepositoryProvider).myContext(),
+);
+
+final dashboardStatsProvider = FutureProvider.autoDispose<DashboardStats>(
+  (ref) => ref.watch(salesRepositoryProvider).dashboardStats(),
+);
+
+// ==========================================================
+//  الإشعارات
+// ==========================================================
+
+final notificationsProvider =
+    FutureProvider.autoDispose<List<AppNotification>>(
+  (ref) => ref.watch(salesRepositoryProvider).listNotifications(),
+);
+
+final unreadNotificationsProvider = FutureProvider.autoDispose<int>(
+  (ref) => ref.watch(salesRepositoryProvider).unreadNotificationsCount(),
+);
+
+// ==========================================================
+//  المنتجات والمخزون
+// ==========================================================
+
+final productsProvider = FutureProvider.autoDispose<List<Product>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listProducts(),
+);
+
+final activeProductsProvider = FutureProvider.autoDispose<List<Product>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listProducts(onlyActive: true),
+);
+
+final centralStockProvider =
+    FutureProvider.autoDispose<List<CentralStockRow>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listCentralStock(),
+);
+
+final vehicleStockProvider = FutureProvider.autoDispose
+    .family<List<VehicleStockRow>, String>((ref, vehicleId) {
+  return ref.watch(catalogRepositoryProvider).listVehicleStock(vehicleId);
+});
+
+final stockMovementsProvider =
+    FutureProvider.autoDispose<List<StockMovement>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listStockMovements(limit: 150),
+);
+
+// ==========================================================
+//  الأسطول
+// ==========================================================
+
+final vehiclesProvider = FutureProvider.autoDispose<List<Vehicle>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listVehicles(),
+);
+
+final activeVehiclesProvider = FutureProvider.autoDispose<List<Vehicle>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listVehicles(onlyActive: true),
+);
+
+final assignmentsProvider =
+    FutureProvider.autoDispose<List<VehicleAssignment>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listAssignments(onlyActive: true),
+);
+
+final routesProvider = FutureProvider.autoDispose<List<DistributionRoute>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listRoutes(limit: 100),
+);
+
+final openRoutesProvider = FutureProvider.autoDispose<List<DistributionRoute>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listRoutes(onlyOpen: true),
+);
+
+final liveLocationsProvider =
+    FutureProvider.autoDispose<List<VehicleLiveLocation>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listLiveLocations(),
+);
+
+final routePointsProvider = FutureProvider.autoDispose
+    .family<List<RouteLocationPoint>, String>((ref, routeId) {
+  return ref.watch(fleetRepositoryProvider).listRoutePoints(routeId);
+});
+
+// ==========================================================
+//  المحلات والمستخدمون والفواتير
+// ==========================================================
+
+final shopsProvider = FutureProvider.autoDispose<List<Shop>>(
+  (ref) => ref.watch(salesRepositoryProvider).listShops(),
+);
+
+final distributorsProvider = FutureProvider.autoDispose<List<Profile>>(
+  (ref) => ref.watch(authRepositoryProvider).listDistributors(),
+);
+
+final usersProvider = FutureProvider.autoDispose<List<Profile>>(
+  (ref) => ref.watch(authRepositoryProvider).listProfiles(),
+);
+
+final shopAccountProvider = FutureProvider.autoDispose
+    .family<ShopAccount, String>((ref, shopId) {
+  return ref.watch(salesRepositoryProvider).shopAccount(shopId);
+});
+
+/// فواتير محل معيّن (الأحدث أولاً).
+final shopInvoicesProvider = FutureProvider.autoDispose
+    .family<List<Invoice>, String>((ref, shopId) {
+  return ref
+      .watch(salesRepositoryProvider)
+      .listInvoices(shopId: shopId, limit: 100);
+});
+
+/// فواتير بانتظار مراجعة الإدارة.
+final pendingInvoicesProvider =
+    FutureProvider.autoDispose<List<Invoice>>((ref) {
+  return ref.watch(salesRepositoryProvider).listInvoices(
+        statuses: const [
+          InvoiceStatus.approved,
+          InvoiceStatus.printed,
+          InvoiceStatus.sentToAdmin,
+        ],
+      );
+});
+
+/// كل فواتير الإدارة (للمراجعة والعرض).
+final allInvoicesProvider = FutureProvider.autoDispose<List<Invoice>>(
+  (ref) => ref.watch(salesRepositoryProvider).listInvoices(limit: 200),
+);
+
+final myInvoicesProvider =
+    FutureProvider.autoDispose.family<List<Invoice>, String>(
+  (ref, distributorId) => ref
+      .watch(salesRepositoryProvider)
+      .listInvoices(distributorId: distributorId),
+);
+
+final invoiceDetailProvider =
+    FutureProvider.autoDispose.family<Invoice?, String>(
+  (ref, invoiceId) => ref.watch(salesRepositoryProvider).getInvoice(invoiceId),
+);
+
+// ==========================================================
+//  المصروفات
+// ==========================================================
+
+class ExpenseFilter {
+  const ExpenseFilter({
+    this.distributorId,
+    this.category,
+    this.fromDate,
+    this.toDate,
+  });
+
+  final String? distributorId;
+  final String? category;
+  final DateTime? fromDate;
+  final DateTime? toDate;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExpenseFilter &&
+          distributorId == other.distributorId &&
+          category == other.category &&
+          fromDate == other.fromDate &&
+          toDate == other.toDate;
+
+  @override
+  int get hashCode => Object.hash(distributorId, category, fromDate, toDate);
+}
+
+final expensesProvider =
+    FutureProvider.autoDispose.family<List<Expense>, ExpenseFilter>(
+  (ref, filter) => ref.watch(expenseRepositoryProvider).listExpenses(
+        distributorId: filter.distributorId,
+        category: filter.category,
+        fromDate: filter.fromDate,
+        toDate: filter.toDate,
+      ),
+);
+

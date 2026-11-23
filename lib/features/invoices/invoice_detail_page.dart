@@ -1,0 +1,610 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/constants/enums.dart';
+import '../../core/errors/app_error.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/ui_helpers.dart';
+import '../../data/models/sales_models.dart';
+import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
+import '../../state/data_providers.dart';
+import '../../widgets/app_widgets.dart';
+import 'invoice_preview_dialog.dart';
+import 'print_flow.dart';
+
+/// تفاصيل الفاتورة + كل الإجراءات الممكنة حسب الحالة والدور.
+class InvoiceDetailPage extends ConsumerWidget {
+  const InvoiceDetailPage({super.key, required this.invoiceId});
+
+  final String invoiceId;
+
+  void _refresh(WidgetRef ref) {
+    ref.invalidate(invoiceDetailProvider(invoiceId));
+    ref.invalidate(pendingInvoicesProvider);
+    ref.invalidate(allInvoicesProvider);
+    ref.invalidate(myInvoicesProvider);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAdmin = ref.watch(currentProfileProvider)?.isAdmin ?? false;
+    final async = ref.watch(invoiceDetailProvider(invoiceId));
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            async.valueOrNull == null
+                ? 'فاتورة'
+                : 'فاتورة ${async.valueOrNull!.numberLabel}',
+          ),
+          actions: [
+            if (async.valueOrNull != null)
+              IconButton(
+                tooltip: 'معاينة شكل الطباعة',
+                onPressed: () => showInvoicePreviewDialog(
+                  context,
+                  ref,
+                  async.valueOrNull!,
+                ),
+                icon: const Icon(Icons.preview_outlined),
+              ),
+            IconButton(
+              tooltip: 'تحديث',
+              onPressed: () => _refresh(ref),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: async.when(
+          loading: () => const LoadingView(),
+          error: (e, _) => ErrorView(
+            message: describeError(e),
+            onRetry: () => ref.invalidate(invoiceDetailProvider(invoiceId)),
+          ),
+          data: (invoice) {
+            if (invoice == null) {
+              return const EmptyState(
+                message: 'الفاتورة غير موجودة',
+                icon: Icons.receipt_long_outlined,
+              );
+            }
+            return _Body(
+              invoice: invoice,
+              isAdmin: isAdmin,
+              onChanged: () => _refresh(ref),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({
+    required this.invoice,
+    required this.isAdmin,
+    required this.onChanged,
+  });
+
+  final Invoice invoice;
+  final bool isAdmin;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = invoice.items;
+    final subtotal = invoice.subtotal;
+    final remaining = (invoice.total - invoice.paidAmount).clamp(
+      0,
+      invoice.total,
+    );
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              _StatusHeader(invoice: invoice),
+              const SizedBox(height: 16),
+              const SectionTitle('البيانات', icon: Icons.info_outline),
+              UnifiedList(
+                children: [
+                  InfoRow(
+                    label: 'المحل',
+                    value: invoice.shopName ?? '—',
+                    icon: Icons.storefront_outlined,
+                    trailing: invoice.shopId.isEmpty
+                        ? null
+                        : IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                context.push('/shop/${invoice.shopId}'),
+                            icon: const Icon(Icons.chevron_left, size: 18),
+                          ),
+                  ),
+                  if (invoice.distributorName != null)
+                    InfoRow(
+                      label: 'المندوب',
+                      value: invoice.distributorName!,
+                      icon: Icons.person_outline,
+                    ),
+                  InfoRow(
+                    label: 'الرحلة',
+                    value: invoice.routeName ?? '—',
+                    icon: Icons.route_outlined,
+                  ),
+                  InfoRow(
+                    label: 'التاريخ',
+                    value: Fmt.dateTime(invoice.createdAt),
+                    icon: Icons.schedule_outlined,
+                  ),
+                  if (invoice.printCount > 0)
+                    InfoRow(
+                      label: 'عدد الطبعات',
+                      value: '${invoice.printCount}',
+                      icon: Icons.print_outlined,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SectionTitle(
+                'الأصناف (${items.length})',
+                icon: Icons.inventory_2_outlined,
+              ),
+              if (items.isEmpty)
+                const EmptyState(
+                  message: 'لا توجد أصناف',
+                  icon: Icons.inventory_2_outlined,
+                )
+              else
+                UnifiedList(
+                  children: [for (final item in items) _ItemRow(item: item)],
+                ),
+              const SizedBox(height: 18),
+              const SectionTitle('المجاميع', icon: Icons.calculate_outlined),
+              UnifiedList(
+                children: [
+                  InfoRow(
+                    label: 'المجموع الفرعي',
+                    value: Fmt.moneyWithCurrency(subtotal),
+                  ),
+                  InfoRow(
+                    label: 'الخصم',
+                    value: Fmt.moneyWithCurrency(invoice.discount),
+                    valueColor: AppColors.warning,
+                  ),
+                  InfoRow(
+                    label: 'الإجمالي',
+                    value: Fmt.moneyWithCurrency(invoice.total),
+                    valueColor: AppColors.primaryDark,
+                  ),
+                  InfoRow(
+                    label: 'المدفوع',
+                    value: Fmt.moneyWithCurrency(invoice.paidAmount),
+                    valueColor: AppColors.success,
+                  ),
+                  InfoRow(
+                    label: 'المتبقي',
+                    value: Fmt.moneyWithCurrency(remaining),
+                    valueColor: remaining > 0
+                        ? AppColors.danger
+                        : AppColors.success,
+                  ),
+                ],
+              ),
+              if ((invoice.notes ?? '').isNotEmpty ||
+                  (invoice.reviewNote ?? '').isNotEmpty ||
+                  (invoice.lastPrintError ?? '').isNotEmpty) ...[
+                const SizedBox(height: 18),
+                const SectionTitle('ملاحظات', icon: Icons.notes_outlined),
+                UnifiedList(
+                  children: [
+                    if ((invoice.notes ?? '').isNotEmpty)
+                      InfoRow(label: 'ملاحظة', value: invoice.notes!),
+                    if ((invoice.reviewNote ?? '').isNotEmpty)
+                      InfoRow(
+                        label: 'ملاحظة المراجعة',
+                        value: invoice.reviewNote!,
+                        valueColor: AppColors.info,
+                      ),
+                    if ((invoice.lastPrintError ?? '').isNotEmpty)
+                      InfoRow(
+                        label: 'آخر خطأ طباعة',
+                        value: invoice.lastPrintError!,
+                        valueColor: AppColors.danger,
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        _ActionBar(invoice: invoice, isAdmin: isAdmin, onChanged: onChanged),
+      ],
+    );
+  }
+}
+
+class _StatusHeader extends StatelessWidget {
+  const _StatusHeader({required this.invoice});
+
+  final Invoice invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: AppColors.navyGradient,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.receipt_long_outlined,
+                color: Colors.white,
+                size: 18,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                invoice.numberLabel,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '·  ${Fmt.dateTime(invoice.approvedAt ?? invoice.createdAt)}',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.82),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              StatusChip(
+                label: invoice.status.label,
+                color: AppColors.invoiceStatus(invoice.status.db),
+                compact: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            Fmt.moneyWithCurrency(invoice.total),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 6),
+          StatusChip(
+            label: invoice.paymentStatus.label,
+            color: AppColors.paymentStatus(invoice.paymentStatus.db),
+            icon: Icons.payments_outlined,
+            compact: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({required this.item});
+
+  final InvoiceItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.productName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${Fmt.qty(item.quantity)} × ${Fmt.money(item.unitPrice)}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.muted,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            Fmt.money(item.lineTotal),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionBar extends ConsumerWidget {
+  const _ActionBar({
+    required this.invoice,
+    required this.isAdmin,
+    required this.onChanged,
+  });
+
+  final Invoice invoice;
+  final bool isAdmin;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canEdit = invoice.canEdit;
+    final canApprove = invoice.canApprove;
+    final canPrint = invoice.canPrint;
+    final canSend =
+        invoice.status == InvoiceStatus.approved ||
+        invoice.status == InvoiceStatus.printed;
+    final canReview = isAdmin && invoice.status.needsReview;
+    final canCancel =
+        !invoice.status.isCancelled && invoice.status != InvoiceStatus.reviewed;
+
+    final primary = _primaryAction(
+      context,
+      ref,
+      canApprove: canApprove,
+      canPrint: canPrint,
+      canReview: canReview,
+    );
+
+    final showPreview = canPrint || isAdmin;
+
+    if (primary == null && !canEdit && !canSend && !canCancel && !showPreview) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            if (canEdit) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await context.push('/invoice/${invoice.id}/edit');
+                    onChanged();
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('تعديل'),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (showPreview) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showInvoicePreviewDialog(
+                    context,
+                    ref,
+                    invoice,
+                  ),
+                  icon: const Icon(Icons.preview_outlined, size: 17),
+                  label: Text(
+                    isAdmin ? 'معاينة الفاتورة' : 'معاينة قبل الطباعة',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (primary != null) Expanded(flex: 2, child: primary),
+            if (canSend || canCancel || (canPrint && canReview)) ...[
+              const SizedBox(width: 4),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: AppColors.navy),
+                onSelected: (value) async {
+                  if (value == 'preview') {
+                    await showInvoicePreviewDialog(context, ref, invoice);
+                  } else if (value == 'print') {
+                    await _print(context, ref);
+                  } else if (value == 'send') {
+                    await _sendToAdmin(context, ref);
+                  } else if (value == 'cancel') {
+                    await _cancel(context, ref);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (!showPreview)
+                    const PopupMenuItem(
+                      value: 'preview',
+                      child: Row(
+                        children: [
+                          Icon(Icons.visibility_outlined, size: 18, color: AppColors.navy),
+                          SizedBox(width: 8),
+                          Text('معاينة الفاتورة'),
+                        ],
+                      ),
+                    ),
+                  if (canPrint && canReview)
+                    const PopupMenuItem(
+                      value: 'print',
+                      child: Row(
+                        children: [
+                          Icon(Icons.print_outlined, size: 18, color: AppColors.navy),
+                          SizedBox(width: 8),
+                          Text('طباعة الفاتورة'),
+                        ],
+                      ),
+                    ),
+                  if (canSend)
+                    const PopupMenuItem(
+                      value: 'send',
+                      child: Text('إرسال للإدارة'),
+                    ),
+                  if (canCancel)
+                    const PopupMenuItem(
+                      value: 'cancel',
+                      child: Text(
+                        'إلغاء الفاتورة',
+                        style: TextStyle(color: AppColors.danger),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget? _primaryAction(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool canApprove,
+    required bool canPrint,
+    required bool canReview,
+  }) {
+    if (canReview) {
+      return FilledButton.icon(
+        onPressed: () => _review(context, ref),
+        icon: const Icon(Icons.task_alt, size: 19),
+        label: const Text('مراجعة واعتماد'),
+      );
+    }
+    if (canApprove) {
+      return FilledButton.icon(
+        onPressed: () => _approve(context, ref),
+        icon: const Icon(Icons.check_circle_outline, size: 19),
+        label: const Text('اعتماد'),
+      );
+    }
+    if (canPrint) {
+      final isReprint = invoice.printCount > 0;
+      return FilledButton.icon(
+        onPressed: () => _print(context, ref),
+        icon: const Icon(Icons.print_outlined, size: 19),
+        label: Text(isReprint ? 'إعادة طباعة' : 'طباعة الفاتورة'),
+      );
+    }
+    return null;
+  }
+
+  Future<void> _approve(BuildContext context, WidgetRef ref) async {
+    final ok = await AppFeedback.confirm(
+      context,
+      title: 'اعتماد الفاتورة',
+      message: 'سيتم خصم الكميات من مخزون السيارة ولا يمكن التعديل بعدها.',
+      confirmLabel: 'اعتماد',
+    );
+    if (!ok) return;
+    try {
+      final result = await ref
+          .read(salesRepositoryProvider)
+          .approveInvoice(invoice.id);
+      final number = result['invoice_number'];
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'تم اعتماد الفاتورة${number == null ? '' : ' #$number'}',
+        );
+      }
+      onChanged();
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _print(BuildContext context, WidgetRef ref) async {
+    await printInvoiceWithFeedback(context, ref, invoice);
+    onChanged();
+  }
+
+  Future<void> _sendToAdmin(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref
+          .read(salesRepositoryProvider)
+          .markInvoiceSentToAdmin(invoice.id);
+      if (context.mounted) AppFeedback.success(context, 'تم إرسال الفاتورة');
+      onChanged();
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _cancel(BuildContext context, WidgetRef ref) async {
+    final reason = await promptText(
+      context,
+      title: 'إلغاء الفاتورة',
+      hint: 'سبب الإلغاء (اختياري)',
+      confirmLabel: 'إلغاء الفاتورة',
+    );
+    if (reason == null) return;
+    try {
+      await ref
+          .read(salesRepositoryProvider)
+          .cancelInvoice(invoice.id, reason: reason.isEmpty ? null : reason);
+      if (context.mounted) AppFeedback.success(context, 'تم إلغاء الفاتورة');
+      onChanged();
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _review(BuildContext context, WidgetRef ref) async {
+    final note = await promptText(
+      context,
+      title: 'مراجعة الفاتورة',
+      hint: 'ملاحظة المراجعة (اختياري)',
+      confirmLabel: 'تأكيد المراجعة',
+    );
+    if (note == null) return;
+    try {
+      await ref
+          .read(salesRepositoryProvider)
+          .reviewInvoice(invoice.id, note: note.isEmpty ? null : note);
+      if (context.mounted) AppFeedback.success(context, 'تمت مراجعة الفاتورة');
+      onChanged();
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+}

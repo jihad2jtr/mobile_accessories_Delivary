@@ -1,0 +1,1245 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/config/app_env.dart';
+import '../../core/errors/app_error.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/ui_helpers.dart';
+import '../../data/models/expense_models.dart';
+import '../../data/models/user_models.dart';
+import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
+import '../../state/data_providers.dart';
+import '../../widgets/app_widgets.dart';
+import '../shell/app_shell.dart';
+
+/// صفحة إدارة وسجل المصروفات — للمندوب والإدارة
+class ExpensesPage extends ConsumerStatefulWidget {
+  const ExpensesPage({super.key});
+
+  @override
+  ConsumerState<ExpensesPage> createState() => _ExpensesPageState();
+}
+
+class _ExpensesPageState extends ConsumerState<ExpensesPage> {
+  String? _selectedCategory;
+  String? _selectedDistributorId;
+  String _dateRange = 'month'; // 'today', 'week', 'month', 'all'
+
+  DateTime? get _fromDate {
+    final now = DateTime.now();
+    return switch (_dateRange) {
+      'today' => DateTime(now.year, now.month, now.day),
+      'week' => DateTime(now.year, now.month, now.day - 7),
+      'month' => DateTime(now.year, now.month, 1),
+      _ => null,
+    };
+  }
+
+  DateTime? get _toDate {
+    final now = DateTime.now();
+    return switch (_dateRange) {
+      'today' => DateTime(now.year, now.month, now.day, 23, 59, 59),
+      'week' => now,
+      'month' => DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+      _ => null,
+    };
+  }
+
+  ExpenseFilter _buildFilter(bool isAdmin, Profile? profile) {
+    return ExpenseFilter(
+      distributorId: isAdmin ? _selectedDistributorId : profile?.id,
+      category: _selectedCategory,
+      fromDate: _fromDate,
+      toDate: _toDate,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ref.watch(currentProfileProvider);
+    final isAdmin = profile?.isAdmin ?? false;
+    final filter = _buildFilter(isAdmin, profile);
+    final expensesAsync = ref.watch(expensesProvider(filter));
+
+    return AppShell(
+      title: 'المصروفات',
+      actions: [
+        IconButton(
+          tooltip: 'تحديث',
+          icon: const Icon(Icons.refresh),
+          onPressed: () => ref.invalidate(expensesProvider),
+        ),
+      ],
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_card_outlined),
+        label: const Text(
+          'تسجيل مصروف',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        onPressed: () => _showAddExpenseDialog(context),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(expensesProvider);
+          await ref.read(expensesProvider(filter).future);
+        },
+        child: expensesAsync.when(
+          loading: () => const LoadingView(message: 'جاري تحميل المصروفات...'),
+          error: (e, _) => ErrorView(
+            message: describeError(e),
+            onRetry: () => ref.invalidate(expensesProvider),
+          ),
+          data: (items) {
+            final summary = ExpenseSummary.fromList(items);
+
+            return ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              children: [
+                // 1) بطاقة ملخص المصروفات
+                _ExpenseSummaryCard(
+                  summary: summary,
+                  isAdmin: isAdmin,
+                  dateRangeLabel: _dateRangeLabel,
+                ),
+                const SizedBox(height: 12),
+
+                // 2) فلاتر الإدارة (المندوب والنطاق الزمني)
+                if (isAdmin) ...[
+                  _AdminFiltersBar(
+                    selectedDistributorId: _selectedDistributorId,
+                    dateRange: _dateRange,
+                    onDistributorChanged: (id) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedDistributorId = id);
+                    },
+                    onDateRangeChanged: (range) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _dateRange = range);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // 3) شريط تصنيف الفئات (وقود، صيانة، طعام...)
+                _CategoryChips(
+                  selectedCategory: _selectedCategory,
+                  onSelected: (cat) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _selectedCategory = cat);
+                  },
+                ),
+                const SizedBox(height: 14),
+
+                // 4) قائمة المصروفات
+                Row(
+                  children: [
+                    const Icon(Icons.receipt_long_outlined,
+                        size: 16, color: AppColors.muted),
+                    const SizedBox(width: 6),
+                    Text(
+                      'سجل العمليات (${items.length})',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      Fmt.moneyWithCurrency(summary.totalAmount),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      message: 'لا توجد مصروفات مسجلة في هذه الفترة',
+                    ),
+                  )
+                else
+                  UnifiedList(
+                    children: [
+                      for (final expense in items)
+                        _ExpenseTile(
+                          expense: expense,
+                          isAdmin: isAdmin,
+                          currentUserId: profile?.id,
+                          onDelete: () => _confirmDelete(expense),
+                        ),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  String get _dateRangeLabel => switch (_dateRange) {
+        'today' => 'اليوم',
+        'week' => 'آخر 7 أيام',
+        'month' => 'هذا الشهر',
+        _ => 'كل الفترات',
+      };
+
+  Future<void> _showAddExpenseDialog(BuildContext context) async {
+    HapticFeedback.mediumImpact();
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const _AddExpenseSheet(),
+    );
+
+    if (created == true) {
+      ref.invalidate(expensesProvider);
+    }
+  }
+
+  Future<void> _confirmDelete(Expense expense) async {
+    final confirm = await AppFeedback.confirm(
+      context,
+      title: 'حذف المصروف',
+      message: 'هل تريد بالتأكيد حذف مصروف «${expense.title}» بقيمة ${Fmt.moneyWithCurrency(expense.amount)}؟',
+      confirmLabel: 'حذف',
+      destructive: true,
+    );
+
+    if (!confirm) return;
+
+    try {
+      await ref.read(expenseRepositoryProvider).deleteExpense(expense.id);
+      if (mounted) {
+        AppFeedback.success(context, 'تم حذف المصروف بنجاح');
+        ref.invalidate(expensesProvider);
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    }
+  }
+}
+
+/// بطاقة ملخص إجمالي المصروفات
+class _ExpenseSummaryCard extends StatelessWidget {
+  const _ExpenseSummaryCard({
+    required this.summary,
+    required this.isAdmin,
+    required this.dateRangeLabel,
+  });
+
+  final ExpenseSummary summary;
+  final bool isAdmin;
+  final String dateRangeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: AppColors.navyGradient,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.18),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isAdmin ? 'إجمالي المصروفات ($dateRangeLabel)' : 'مصروفاتي ($dateRangeLabel)',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.5),
+                    width: 0.8,
+                  ),
+                ),
+                child: Text(
+                  '${summary.count} حركة',
+                  style: const TextStyle(
+                    color: AppColors.primaryLight,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            Fmt.moneyWithCurrency(summary.totalAmount),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Divider(color: Colors.white.withValues(alpha: 0.12), height: 1),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _MetricItem(
+                  label: 'مصاريف اليوم',
+                  value: Fmt.moneyWithCurrency(summary.todayAmount),
+                  color: const Color(0xFF34D399),
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 24,
+                color: Colors.white.withValues(alpha: 0.15),
+              ),
+              Expanded(
+                child: _MetricItem(
+                  label: 'مصاريف الشهر',
+                  value: Fmt.moneyWithCurrency(summary.monthAmount),
+                  color: const Color(0xFF60A5FA),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricItem extends StatelessWidget {
+  const _MetricItem({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              color: Colors.white.withValues(alpha: 0.65),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// شريط فلاتر الإدارة (المندوب + النطاق الزمني)
+class _AdminFiltersBar extends ConsumerWidget {
+  const _AdminFiltersBar({
+    required this.selectedDistributorId,
+    required this.dateRange,
+    required this.onDistributorChanged,
+    required this.onDateRangeChanged,
+  });
+
+  final String? selectedDistributorId;
+  final String dateRange;
+  final ValueChanged<String?> onDistributorChanged;
+  final ValueChanged<String> onDateRangeChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usersAsync = ref.watch(distributorsProvider);
+
+    return Column(
+      children: [
+        // اختيار المندوب
+        usersAsync.when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (distributors) {
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.border.withValues(alpha: 0.7),
+                  width: 0.8,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.person_outline,
+                      size: 18, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'المندوب:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String?>(
+                        value: selectedDistributorId,
+                        isExpanded: true,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.navy,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('جميع المندوبين (الكل)'),
+                          ),
+                          for (final d in distributors)
+                            DropdownMenuItem<String?>(
+                              value: d.id,
+                              child: Text(d.fullName),
+                            ),
+                        ],
+                        onChanged: onDistributorChanged,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+
+        // النطاق الزمني
+        SizedBox(
+          height: 34,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _DateChip(
+                label: 'هذا الشهر',
+                selected: dateRange == 'month',
+                onTap: () => onDateRangeChanged('month'),
+              ),
+              const SizedBox(width: 6),
+              _DateChip(
+                label: 'اليوم',
+                selected: dateRange == 'today',
+                onTap: () => onDateRangeChanged('today'),
+              ),
+              const SizedBox(width: 6),
+              _DateChip(
+                label: 'آخر 7 أيام',
+                selected: dateRange == 'week',
+                onTap: () => onDateRangeChanged('week'),
+              ),
+              const SizedBox(width: 6),
+              _DateChip(
+                label: 'الكل',
+                selected: dateRange == 'all',
+                onTap: () => onDateRangeChanged('all'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DateChip extends StatelessWidget {
+  const _DateChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primary
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected
+                ? AppColors.primary
+                : AppColors.border.withValues(alpha: 0.8),
+            width: 0.8,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : AppColors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// شريط فئات المصروفات
+class _CategoryChips extends StatelessWidget {
+  const _CategoryChips({
+    required this.selectedCategory,
+    required this.onSelected,
+  });
+
+  final String? selectedCategory;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          _CatChip(
+            icon: Icons.all_inclusive,
+            label: 'الكل',
+            color: AppColors.navy,
+            selected: selectedCategory == null || selectedCategory == 'all',
+            onTap: () => onSelected(null),
+          ),
+          for (final cat in ExpenseCategory.values) ...[
+            const SizedBox(width: 6),
+            _CatChip(
+              icon: cat.icon,
+              label: cat.label,
+              color: cat.color,
+              selected: selectedCategory == cat.db,
+              onTap: () => onSelected(cat.db),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CatChip extends StatelessWidget {
+  const _CatChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? color.withValues(alpha: 0.12)
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? color : AppColors.border.withValues(alpha: 0.7),
+            width: selected ? 1.2 : 0.8,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: selected ? color : AppColors.muted),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? color : AppColors.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة عنصر المصروف في القائمة
+class _ExpenseTile extends StatelessWidget {
+  const _ExpenseTile({
+    required this.expense,
+    required this.isAdmin,
+    required this.currentUserId,
+    required this.onDelete,
+  });
+
+  final Expense expense;
+  final bool isAdmin;
+  final String? currentUserId;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = expense.category;
+    final canDelete = isAdmin ||
+        (expense.distributorId == currentUserId &&
+            _isSameDay(expense.expenseDate, DateTime.now()));
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // أيقونة الفئة
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: cat.color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: cat.color.withValues(alpha: 0.28),
+                width: 0.8,
+              ),
+            ),
+            child: Icon(cat.icon, color: cat.color, size: 20),
+          ),
+          const SizedBox(width: 12),
+
+          // تفاصيل المصروف
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        expense.title,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      Fmt.moneyWithCurrency(expense.amount),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.danger,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+
+                // الشارات والبيانات
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // شارة الفئة
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: cat.color.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        cat.label,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: cat.color,
+                        ),
+                      ),
+                    ),
+
+                    // اسم المندوب (للإدارة)
+                    if (isAdmin && expense.distributorName != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: AppColors.navy.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.person_outline,
+                                size: 10, color: AppColors.muted),
+                            const SizedBox(width: 3),
+                            Text(
+                              expense.distributorName!,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // لوحة السيارة إن وُجدت
+                    if (expense.vehiclePlate != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: AppColors.info.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.directions_car_outlined,
+                                size: 10, color: AppColors.info),
+                            const SizedBox(width: 3),
+                            Text(
+                              expense.vehiclePlate!,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.info,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // التاريخ والوقت
+                    Text(
+                      Fmt.date(expense.expenseDate),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+
+                // ملاحظات إن وجدت
+                if (expense.notes != null &&
+                    expense.notes!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    expense.notes!.trim(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.muted.withValues(alpha: 0.9),
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          // زر الحذف إن وُجدت الصلاحية
+          if (canDelete) ...[
+            const SizedBox(width: 6),
+            IconButton(
+              icon: const Icon(Icons.delete_outline,
+                  size: 18, color: AppColors.muted),
+              tooltip: 'حذف',
+              visualDensity: VisualDensity.compact,
+              onPressed: onDelete,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+/// نافذة سفلية منبثقة لتسجيل مصروف جديد
+class _AddExpenseSheet extends ConsumerStatefulWidget {
+  const _AddExpenseSheet();
+
+  @override
+  ConsumerState<_AddExpenseSheet> createState() => _AddExpenseSheetState();
+}
+
+class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleCtrl = TextEditingController(text: 'وقود / بنزين');
+  final _amountCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+
+  ExpenseCategory _category = ExpenseCategory.fuel;
+  DateTime _expenseDate = DateTime.now();
+  bool _busy = false;
+
+  static const _quickAmounts = [5000, 10000, 25000, 50000, 100000];
+
+  static const _quickSuggestions = [
+    'وقود / بنزين',
+    'غسيل سيارة',
+    'تبديل زيت وصيانة',
+    'طعام ووجبة توزيع',
+    'مواقف ورسوم طريق',
+    'إصلاح إطار (بنشر)',
+  ];
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _amountCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctxAsync = ref.watch(myContextProvider);
+    final vehicle = ctxAsync.valueOrNull?.vehicle;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        14,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 18,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // مقبض السحب العلوي
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // العنوان
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.add_card_rounded,
+                      color: AppColors.primary,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'تسجيل مصروف جديد',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // اختيار الفئة
+              const Text(
+                'فئة المصروف',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final cat in ExpenseCategory.values) ...[
+                      ChoiceChip(
+                        avatar: Icon(cat.icon,
+                            size: 16,
+                            color: _category == cat ? Colors.white : cat.color),
+                        label: Text(cat.label),
+                        selected: _category == cat,
+                        selectedColor: cat.color,
+                        labelStyle: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: _category == cat ? Colors.white : AppColors.navy,
+                        ),
+                        onSelected: (selected) {
+                          if (selected) {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _category = cat;
+                              if (_titleCtrl.text.isEmpty ||
+                                  _quickSuggestions.contains(_titleCtrl.text)) {
+                                _titleCtrl.text = cat.label;
+                              }
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // مقترحات سريعة للبيان
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final s in _quickSuggestions) ...[
+                      ActionChip(
+                        label: Text(s),
+                        labelStyle: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.navy,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _titleCtrl.text = s);
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // حقل البيان
+              TextFormField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'بيان المصروف *',
+                  hintText: 'مثال: بنزين 30 لتر / صيانة إطار',
+                  prefixIcon: Icon(Icons.edit_note_outlined, size: 20),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'يرجى كتابة بيان المصروف';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // حقل المبلغ
+              TextFormField(
+                controller: _amountCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+                decoration: InputDecoration(
+                  labelText: 'المبلغ (${AppEnv.currency}) *',
+                  hintText: '0',
+                  prefixIcon: const Icon(Icons.payments_outlined, size: 20),
+                  suffixText: AppEnv.currency,
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'يرجى كتابة المبلغ';
+                  }
+                  final parsed = double.tryParse(val.replaceAll(',', ''));
+                  if (parsed == null || parsed <= 0) {
+                    return 'يرجى إدخال مبلغ صحيح أكبر من صفر';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 8),
+
+              // أزرار المبالغ السريعة
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final q in _quickAmounts)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        final cur =
+                            double.tryParse(_amountCtrl.text.replaceAll(',', '')) ??
+                                0;
+                        _amountCtrl.text = (cur + q).toInt().toString();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.25),
+                            width: 0.7,
+                          ),
+                        ),
+                        child: Text(
+                          '+${Fmt.qty(q)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // التاريخ + ربط السيارة
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                      label: Text(
+                        Fmt.date(_expenseDate),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _expenseDate,
+                          firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                          lastDate: DateTime.now().add(const Duration(days: 1)),
+                        );
+                        if (picked != null) {
+                          setState(() => _expenseDate = picked);
+                        }
+                      },
+                    ),
+                  ),
+                  if (vehicle != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.info.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.info.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.directions_car_outlined,
+                              size: 15, color: AppColors.info),
+                          const SizedBox(width: 4),
+                          Text(
+                            vehicle.plateNumber,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.info,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // ملاحظات اختيارية
+              TextFormField(
+                controller: _notesCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'ملاحظات إضافية (اختياري)',
+                  hintText: 'أي تفاصيل أخرى حول المصروف...',
+                  prefixIcon: Icon(Icons.notes_outlined, size: 20),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // زر الحفظ
+              FilledButton.icon(
+                icon: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_outline),
+                label: Text(_busy ? 'جاري الحفظ...' : 'تأكيد وحفظ المصروف'),
+                onPressed: _busy ? null : () => _submit(vehicle?.id, ctxAsync.valueOrNull?.route?.id),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submit(String? vehicleId, String? routeId) async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final amount = double.tryParse(_amountCtrl.text.replaceAll(',', ''));
+    if (amount == null || amount <= 0) return;
+
+    setState(() => _busy = true);
+    HapticFeedback.mediumImpact();
+
+    try {
+      await ref.read(expenseRepositoryProvider).createExpense(
+            title: _titleCtrl.text.trim(),
+            amount: amount,
+            category: _category,
+            notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+            vehicleId: vehicleId,
+            routeId: routeId,
+            expenseDate: _expenseDate,
+          );
+
+      if (mounted) {
+        AppFeedback.success(context, 'تم تسجيل المصروف بنجاح');
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.fromError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+}

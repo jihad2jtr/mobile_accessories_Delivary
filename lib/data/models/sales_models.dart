@@ -1,0 +1,303 @@
+import '../../core/constants/enums.dart';
+import '../../core/utils/formatters.dart';
+
+/// محل
+class Shop {
+  const Shop({
+    required this.id,
+    required this.name,
+    required this.previousDebt,
+    this.contactName,
+    this.phone,
+    this.address,
+    this.area,
+    this.latitude,
+    this.longitude,
+    this.debtNote,
+    this.notes,
+    this.createdBy,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final String? contactName;
+  final String? phone;
+  final String? address;
+  final String? area;
+  final double? latitude;
+  final double? longitude;
+  final double previousDebt;
+  final String? debtNote;
+  final String? notes;
+  final String? createdBy;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  bool get hasLocation => latitude != null && longitude != null;
+
+  factory Shop.fromJson(Map<String, dynamic> json) => Shop(
+        id: json['id'] as String,
+        name: (json['name'] as String?) ?? '-',
+        contactName: json['contact_name'] as String?,
+        phone: json['phone'] as String?,
+        address: json['address'] as String?,
+        area: json['area'] as String?,
+        latitude: Fmt.toDouble(json['latitude']),
+        longitude: Fmt.toDouble(json['longitude']),
+        previousDebt: Fmt.toDouble(json['previous_debt']) ?? 0,
+        debtNote: json['debt_note'] as String?,
+        notes: json['notes'] as String?,
+        createdBy: json['created_by'] as String?,
+        createdAt: Fmt.parse(json['created_at']),
+        updatedAt: Fmt.parse(json['updated_at']),
+      );
+
+  Map<String, dynamic> toInsert(String ownerId) => {
+        'name': name,
+        'contact_name':
+            (contactName?.trim().isEmpty ?? true) ? null : contactName!.trim(),
+        'phone': (phone?.trim().isEmpty ?? true) ? null : phone!.trim(),
+        'address': (address?.trim().isEmpty ?? true) ? null : address!.trim(),
+        'area': (area?.trim().isEmpty ?? true) ? null : area!.trim(),
+        'latitude': latitude,
+        'longitude': longitude,
+        'previous_debt': previousDebt,
+        'debt_note': debtNote,
+        'notes': notes,
+        'created_by': ownerId,
+      };
+}
+
+/// صنف فاتورة
+class InvoiceItem {
+  const InvoiceItem({
+    required this.id,
+    required this.invoiceId,
+    required this.productName,
+    required this.quantity,
+    required this.unitPrice,
+    required this.lineTotal,
+    this.productId,
+    this.sku,
+  });
+
+  final String id;
+  final String invoiceId;
+  final String? productId;
+  final String productName;
+  final String? sku;
+  final int quantity;
+  final double unitPrice;
+  final double lineTotal;
+
+  factory InvoiceItem.fromJson(Map<String, dynamic> json) => InvoiceItem(
+        id: json['id'] as String,
+        invoiceId: json['invoice_id'] as String,
+        productId: json['product_id'] as String?,
+        productName: (json['product_name'] as String?) ?? '-',
+        sku: json['sku'] as String?,
+        quantity: Fmt.toInt(json['quantity']) ?? 0,
+        unitPrice: Fmt.toDouble(json['unit_price']) ?? 0,
+        lineTotal: Fmt.toDouble(json['line_total']) ?? 0,
+      );
+}
+
+/// فاتورة
+class Invoice {
+  const Invoice({
+    required this.id,
+    required this.distributorId,
+    required this.shopId,
+    required this.status,
+    required this.subtotal,
+    required this.discount,
+    required this.total,
+    required this.paymentStatus,
+    required this.paidAmount,
+    required this.remainingAmount,
+    this.invoiceNumber,
+    this.routeId,
+    this.vehicleId,
+    this.notes,
+    this.reviewNote,
+    this.approvedAt,
+    this.printedAt,
+    this.printCount = 0,
+    this.lastPrintError,
+    this.reviewedAt,
+    this.cancelledAt,
+    this.createdAt,
+    this.updatedAt,
+    this.shopName,
+    this.distributorName,
+    this.vehicleName,
+    this.vehiclePlate,
+    this.routeName,
+    this.items = const [],
+  });
+
+  final String id;
+  final int? invoiceNumber;
+  final String? routeId;
+  final String? vehicleId;
+  final String distributorId;
+  final String shopId;
+  final InvoiceStatus status;
+  final double subtotal;
+  final double discount;
+  final double total;
+  final PaymentStatus paymentStatus;
+  final double paidAmount;
+  final double remainingAmount;
+  final String? notes;
+  final String? reviewNote;
+  final DateTime? approvedAt;
+  final DateTime? printedAt;
+  final int printCount;
+  final String? lastPrintError;
+  final DateTime? reviewedAt;
+  final DateTime? cancelledAt;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  // حقول مُدمَجة (اختيارية)
+  final String? shopName;
+  final String? distributorName;
+  final String? vehicleName;
+  final String? vehiclePlate;
+  final String? routeName;
+  final List<InvoiceItem> items;
+
+  bool get isDraft => status.isDraft;
+  bool get isCancelled => status.isCancelled;
+  bool get canEdit => status.isEditable;
+  bool get canApprove => status.isEditable;
+  bool get canPrint => status.isApprovedLike;
+
+  String get numberLabel =>
+      invoiceNumber == null ? '—' : '#$invoiceNumber';
+
+  Invoice copyWith({List<InvoiceItem>? items}) => Invoice(
+        id: id,
+        invoiceNumber: invoiceNumber,
+        routeId: routeId,
+        vehicleId: vehicleId,
+        distributorId: distributorId,
+        shopId: shopId,
+        status: status,
+        subtotal: subtotal,
+        discount: discount,
+        total: total,
+        paymentStatus: paymentStatus,
+        paidAmount: paidAmount,
+        remainingAmount: remainingAmount,
+        notes: notes,
+        reviewNote: reviewNote,
+        approvedAt: approvedAt,
+        printedAt: printedAt,
+        printCount: printCount,
+        lastPrintError: lastPrintError,
+        reviewedAt: reviewedAt,
+        cancelledAt: cancelledAt,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        shopName: shopName,
+        distributorName: distributorName,
+        vehicleName: vehicleName,
+        vehiclePlate: vehiclePlate,
+        routeName: routeName,
+        items: items ?? this.items,
+      );
+
+  factory Invoice.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic>? map(Object? v) =>
+        v is Map ? Map<String, dynamic>.from(v) : null;
+
+    final shop = map(json['shops']);
+    final profile = map(json['profiles']);
+    final vehicle = map(json['vehicles']);
+    final route = map(json['routes']);
+
+    final rawItems = json['invoice_items'];
+    final items = rawItems is List
+        ? rawItems
+            .whereType<Map>()
+            .map((e) => InvoiceItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : <InvoiceItem>[];
+
+    return Invoice(
+      id: json['id'] as String,
+      invoiceNumber: Fmt.toInt(json['invoice_number']),
+      routeId: json['route_id'] as String?,
+      vehicleId: json['vehicle_id'] as String?,
+      distributorId: (json['distributor_id'] as String?) ?? '',
+      shopId: (json['shop_id'] as String?) ?? '',
+      status: InvoiceStatus.fromDb(json['status'] as String?),
+      subtotal: Fmt.toDouble(json['subtotal']) ?? 0,
+      discount: Fmt.toDouble(json['discount']) ?? 0,
+      total: Fmt.toDouble(json['total']) ?? 0,
+      paymentStatus: PaymentStatus.fromDb(json['payment_status'] as String?),
+      paidAmount: Fmt.toDouble(json['paid_amount']) ?? 0,
+      remainingAmount: Fmt.toDouble(json['remaining_amount']) ?? 0,
+      notes: json['notes'] as String?,
+      reviewNote: json['review_note'] as String?,
+      approvedAt: Fmt.parse(json['approved_at']),
+      printedAt: Fmt.parse(json['printed_at']),
+      printCount: Fmt.toInt(json['print_count']) ?? 0,
+      lastPrintError: json['last_print_error'] as String?,
+      reviewedAt: Fmt.parse(json['reviewed_at']),
+      cancelledAt: Fmt.parse(json['cancelled_at']),
+      createdAt: Fmt.parse(json['created_at']),
+      updatedAt: Fmt.parse(json['updated_at']),
+      shopName: shop?['name'] as String?,
+      distributorName: profile?['full_name'] as String?,
+      vehicleName: vehicle?['name'] as String?,
+      vehiclePlate: vehicle?['plate_number'] as String?,
+      routeName: route?['name'] as String?,
+      items: items,
+    );
+  }
+}
+
+/// إشعار
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.targetRole,
+    required this.type,
+    required this.title,
+    required this.isRead,
+    this.recipientId,
+    this.body,
+    this.data = const {},
+    this.createdAt,
+  });
+
+  final int id;
+  final String targetRole;
+  final String type;
+  final String title;
+  final String? body;
+  final Map<String, dynamic> data;
+  final String? recipientId;
+  final bool isRead;
+  final DateTime? createdAt;
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: Fmt.toInt(json['id']) ?? 0,
+        targetRole: (json['target_role'] as String?) ?? 'admin',
+        type: (json['type'] as String?) ?? 'info',
+        title: (json['title'] as String?) ?? '',
+        body: json['body'] as String?,
+        data: json['data'] is Map
+            ? Map<String, dynamic>.from(json['data'] as Map)
+            : <String, dynamic>{},
+        recipientId: json['recipient_id'] as String?,
+        isRead: (json['is_read'] as bool?) ?? false,
+        createdAt: Fmt.parse(json['created_at']),
+      );
+}

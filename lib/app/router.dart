@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../data/models/sales_models.dart';
+import '../data/models/user_models.dart';
+import '../features/admin/admin_dashboard_page.dart';
+import '../features/admin/admin_fleet_page.dart';
+import '../features/admin/admin_more_page.dart';
+import '../features/admin/admin_orders_page.dart';
+import '../features/admin/central_stock_page.dart';
+import '../features/admin/live_map_page.dart';
+import '../features/admin/products_page.dart';
+import '../features/admin/stock_movements_page.dart';
+import '../features/admin/users_page.dart';
+import '../features/auth/login_page.dart';
+import '../features/auth/register_page.dart';
+import '../features/distributor/distributor_home_page.dart';
+import '../features/distributor/my_invoices_page.dart';
+import '../features/distributor/vehicle_stock_page.dart';
+import '../features/expenses/expenses_page.dart';
+import '../features/invoices/invoice_detail_page.dart';
+import '../features/invoices/invoice_editor_page.dart';
+import '../features/settings/notifications_page.dart';
+import '../features/settings/printer_settings_page.dart';
+import '../features/settings/profile_page.dart';
+import '../features/shops/shop_detail_page.dart';
+import '../features/shops/shops_page.dart';
+import '../features/splash/splash_page.dart';
+import '../state/auth_controller.dart';
+
+/// راوتر التطبيق مع حماية المسارات حسب حالة الدخول والدور.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = _AuthRefreshListenable(ref);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      final location = state.matchedLocation;
+      final onAuthRoute = location == '/login' || location == '/register';
+      final profile = auth.valueOrNull;
+
+      // لم تُقرأ الجلسة بعد، أو عملية دخول/تسجيل جارية: أبقِ المستخدم حيث هو.
+      if (profile == null && auth.isLoading) {
+        if (location == '/' || onAuthRoute) return null;
+        return '/';
+      }
+
+      // غير مسجّل الدخول: مسموح فقط بصفحات الدخول.
+      if (profile == null) {
+        return onAuthRoute ? null : '/login';
+      }
+
+      // مسجّل الدخول: امنعه من العودة لصفحات الدخول أو شاشة البداية.
+      if (onAuthRoute || location == '/') {
+        return profile.isAdmin ? '/dashboard' : '/home';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const SplashPage()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
+
+      // تبويبات المندوب
+      GoRoute(path: '/home', builder: (_, _) => const DistributorHomePage()),
+      GoRoute(path: '/invoices', builder: (_, _) => const MyInvoicesPage()),
+      GoRoute(path: '/stock', builder: (_, _) => const VehicleStockPage()),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsPage(),
+      ),
+      GoRoute(path: '/expenses', builder: (_, _) => const ExpensesPage()),
+      GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
+
+      // تبويبات الإدارة
+      GoRoute(
+        path: '/dashboard',
+        builder: (_, _) => const AdminDashboardPage(),
+      ),
+      GoRoute(
+        path: '/central-stock',
+        builder: (_, _) => const CentralStockPage(),
+      ),
+      GoRoute(path: '/orders', builder: (_, _) => const AdminOrdersPage()),
+      GoRoute(path: '/fleet', builder: (_, _) => const AdminFleetPage()),
+      GoRoute(path: '/more', builder: (_, _) => const AdminMorePage()),
+
+      // الفواتير
+      GoRoute(
+        path: '/invoice/new',
+        builder: (_, state) =>
+            InvoiceEditorPage(initialShop: state.extra as Shop?),
+      ),
+      GoRoute(
+        path: '/invoice/:id',
+        builder: (_, state) =>
+            InvoiceDetailPage(invoiceId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/invoice/:id/edit',
+        builder: (_, state) =>
+            InvoiceEditorPage(invoiceId: state.pathParameters['id']),
+      ),
+
+      // المحلات والديون
+      GoRoute(path: '/shops', builder: (_, _) => const ShopsPage()),
+      GoRoute(
+        path: '/shop/:id',
+        builder: (_, state) =>
+            ShopDetailPage(shopId: state.pathParameters['id']!),
+      ),
+
+      // أدوات مشتركة / إدارة
+      GoRoute(path: '/products', builder: (_, _) => const ProductsPage()),
+      GoRoute(path: '/users', builder: (_, _) => const UsersPage()),
+      GoRoute(path: '/printer', builder: (_, _) => const PrinterSettingsPage()),
+      GoRoute(path: '/live-map', builder: (_, _) => const LiveMapPage()),
+      GoRoute(
+        path: '/stock-movements',
+        builder: (_, _) => const StockMovementsPage(),
+      ),
+    ],
+    errorBuilder: (_, state) => Scaffold(
+      appBar: AppBar(title: const Text('خطأ')),
+      body: Center(child: Text('المسار غير موجود: ${state.uri}')),
+    ),
+  );
+});
+
+/// يُبلِّغ الـ Router بأي تغيير في حالة المصادقة لإعادة تقييم التحويلات.
+class _AuthRefreshListenable extends ChangeNotifier {
+  _AuthRefreshListenable(Ref ref) {
+    ref.listen<AsyncValue<Profile?>>(
+      authControllerProvider,
+      (_, _) => notifyListeners(),
+    );
+  }
+}

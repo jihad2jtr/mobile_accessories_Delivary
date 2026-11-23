@@ -1,0 +1,262 @@
+import 'dart:developer' as dev;
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../app/router.dart';
+import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
+import '../../state/data_providers.dart';
+
+/// معالج إشعارات الخلفية التلقائي
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  dev.log('FCM Background message: ${message.messageId}');
+}
+
+/// خدمة إدارة وتلقي إشعارات Firebase Cloud Messaging (FCM) والتنبيهات الحية
+class FcmService {
+  FcmService(this._ref);
+
+  final Ref _ref;
+  FirebaseMessaging get _fcm => FirebaseMessaging.instance;
+  final FlutterLocalNotificationsPlugin _local =
+      FlutterLocalNotificationsPlugin();
+
+  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+    'masar_notifications',
+    'إشعارات مسار',
+    description: 'قناة إشعارات مسار الرسمية للتنبيهات الفورية والطلبات',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
+  );
+
+  bool _initialized = false;
+  RealtimeChannel? _realtimeChannel;
+
+  /// تهيئة إشعارات فايربيس وقنوات أندرويد وربطها بالتنبيهات
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
+      // طلب الصلاحيات
+      final settings = await _fcm.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
+      dev.log('FCM Permission status: ${settings.authorizationStatus}');
+
+      // تهيئة الإشعارات المنبثقة المحلية للواجهة الأمامية
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidInit);
+      await _local.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (response) {
+          _onNotificationTapped(response.payload);
+        },
+      );
+
+      // إنشاء القناة على أندرويد وطلب إذن إشعارات أندرويد 13 فما فوق
+      final androidImplementation = _local
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      await androidImplementation?.createNotificationChannel(_channel);
+      await androidImplementation?.requestNotificationsPermission();
+
+      // إعدادات العرض في الواجهة الأمامية
+      await _fcm.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      // 1. استقبال إشعارات فايربيس والتطبيق في الواجهة (Foreground)
+      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+        final notification = message.notification;
+        final android = message.notification?.android;
+
+        if (notification != null && !kIsWeb) {
+          showLocalNotification(
+            id: notification.hashCode,
+            title: notification.title ?? 'تنبيه جديد',
+            body: notification.body ?? '',
+            payload: message.data.toString(),
+            icon: android?.smallIcon,
+          );
+
+          // تحديث شارة وقائمة التنبيهات
+          _ref.invalidate(notificationsProvider);
+          _ref.invalidate(unreadNotificationsProvider);
+        }
+      });
+
+      // 2. النقر على الإشعار من شريط التنبيهات
+      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+        dev.log('FCM Message clicked: ${message.data}');
+        _onNotificationTapped(message.data.toString());
+      });
+
+      // 3. الاشتراك بالموضوع العام لجميع المستخدمين
+      await _fcm.subscribeToTopic('all_users');
+
+      // 4. الاستماع لرمز الجهاز وتحديثه
+      _fcm.onRegistered.listen((newToken) {
+        dev.log('FCM onRegistered Token: $newToken');
+        _ref.read(authRepositoryProvider).saveFcmToken(newToken);
+      });
+
+      await _fcm.register();
+      await syncToken();
+
+      // 5. ربط التنبيهات الحية من Supabase ليظهر كل تنبيه كإشعار فوري
+      listenToDatabaseAlerts();
+    } catch (e) {
+      dev.log('FCM Initialization error: $e');
+    }
+  }
+
+  /// الاستماع لجدول التنبيهات في قاعدة البيانات وعرض أي تنبيه جديد كإشعار نظام.
+  /// يُعاد استدعاؤها بأمان عند تسجيل الدخول أو تبديل الحساب لربط القناة بجلسة معتمدة.
+  void listenToDatabaseAlerts() {
+    try {
+      final client = _ref.read(supabaseClientProvider);
+
+      // تنظيف القناة السابقة إن وُجدت لمنع ازدواجية الاستماع أو البقاء بجلسة مجهولة
+      if (_realtimeChannel != null) {
+        client.removeChannel(_realtimeChannel!);
+        _realtimeChannel = null;
+      }
+
+      final channelName =
+          'public:notifications_${DateTime.now().millisecondsSinceEpoch}';
+      _realtimeChannel = client
+          .channel(channelName)
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'notifications',
+            callback: (payload) {
+              final record = payload.newRecord;
+              dev.log('New database alert received: $record');
+
+              final profile = _ref.read(currentProfileProvider);
+              final targetRole = (record['target_role'] as String?) ?? 'all';
+              final recipientId = record['recipient_id'] as String?;
+
+              bool shouldNotify = false;
+              if (recipientId != null && recipientId == profile?.id) {
+                shouldNotify = true;
+              } else if (targetRole == 'all') {
+                shouldNotify = true;
+              } else if (targetRole == 'admin' && (profile?.isAdmin ?? false)) {
+                shouldNotify = true;
+              } else if (targetRole == 'distributor' &&
+                  (profile?.isDistributor ?? false)) {
+                shouldNotify = true;
+              }
+
+              if (shouldNotify) {
+                final id = (record['id'] as num?)?.toInt() ??
+                    DateTime.now().millisecondsSinceEpoch;
+                final title = (record['title'] as String?) ?? 'تنبيه جديد';
+                final body = (record['body'] as String?) ?? '';
+
+                showLocalNotification(
+                  id: id,
+                  title: title,
+                  body: body,
+                  payload: record['type'] as String?,
+                );
+
+                _ref.invalidate(notificationsProvider);
+                _ref.invalidate(unreadNotificationsProvider);
+              }
+            },
+          )
+          .subscribe();
+    } catch (e) {
+      dev.log('Realtime notifications subscription error: $e');
+    }
+  }
+
+  /// إظهار إشعار محلي منبثق فوري (Heads-up Notification)
+  Future<void> showLocalNotification({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+    String? icon,
+  }) async {
+    try {
+      await _local.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channel.id,
+            _channel.name,
+            channelDescription: _channel.description,
+            icon: icon ?? '@mipmap/ic_launcher',
+            importance: Importance.max,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (e) {
+      dev.log('Error showing notification: $e');
+    }
+  }
+
+  /// توجيه المستخدم لصفحة التنبيهات عند الضغط على الإشعار
+  void _onNotificationTapped(String? payload) {
+    dev.log('Notification tapped: $payload');
+    try {
+      final router = _ref.read(routerProvider);
+      router.push('/notifications');
+    } catch (e) {
+      dev.log('Navigation on notification tapped error: $e');
+    }
+  }
+
+  /// مزامنة الـ Token والاشتراك بالمواضيع حسب الدور
+  Future<String?> syncToken([String? role]) async {
+    try {
+      // ignore: deprecated_member_use
+      final token = await _fcm.getToken();
+      if (token != null) {
+        dev.log('FCM Device Token: $token');
+        await _ref.read(authRepositoryProvider).saveFcmToken(token);
+      }
+
+      if (role != null) {
+        if (role == 'admin') {
+          await _fcm.subscribeToTopic('admins');
+          await _fcm.unsubscribeFromTopic('distributors');
+        } else {
+          await _fcm.subscribeToTopic('distributors');
+          await _fcm.unsubscribeFromTopic('admins');
+        }
+      }
+      return token;
+    } catch (e) {
+      dev.log('Error syncing FCM token: $e');
+      return null;
+    }
+  }
+}

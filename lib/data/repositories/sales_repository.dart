@@ -1,0 +1,224 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/constants/enums.dart';
+import '../models/sales_models.dart';
+import '../models/user_models.dart';
+
+/// المحلات + الفواتير + الإشعارات + لوحة الإدارة.
+class SalesRepository {
+  SalesRepository(this._client);
+
+  final SupabaseClient _client;
+
+  static const String _invoiceSelect =
+      '*, shops(name), vehicles(name, plate_number), '
+      'profiles!invoices_distributor_id_fkey(full_name)';
+
+  // ==========================================================
+  //  المحلات
+  // ==========================================================
+  Future<List<Shop>> listShops({String? search}) async {
+    var query = _client.from('shops').select();
+    if (search != null && search.trim().isNotEmpty) {
+      final term = '%${search.trim()}%';
+      query = query.or('name.ilike.$term,area.ilike.$term,phone.ilike.$term');
+    }
+    final rows = await query.order('name');
+    return rows.map((e) => Shop.fromJson(e)).toList();
+  }
+
+  Future<Shop> createShop(Shop shop, String ownerId) async {
+    final row = await _client
+        .from('shops')
+        .insert(shop.toInsert(ownerId))
+        .select()
+        .single();
+    return Shop.fromJson(row);
+  }
+
+  Future<Shop> updateShop(String id, Map<String, dynamic> updates) async {
+    final row =
+        await _client.from('shops').update(updates).eq('id', id).select().single();
+    return Shop.fromJson(row);
+  }
+
+  /// حساب المحل (الديون) عبر RPC
+  Future<ShopAccount> shopAccount(String shopId) async {
+    final res = await _client.rpc('get_shop_account', params: {
+      'p_shop_id': shopId,
+    });
+    return ShopAccount(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<void> updateShopDebt({
+    required String shopId,
+    required double previousDebt,
+    String? debtNote,
+  }) async {
+    await _client.rpc('admin_update_shop_debt', params: {
+      'p_shop_id': shopId,
+      'p_previous_debt': previousDebt,
+      'p_debt_note': debtNote,
+    });
+  }
+
+  // ==========================================================
+  //  الفواتير
+  // ==========================================================
+  Future<List<Invoice>> listInvoices({
+    List<InvoiceStatus>? statuses,
+    String? distributorId,
+    String? shopId,
+    String? routeId,
+    int limit = 200,
+  }) async {
+    var query = _client.from('invoices').select(_invoiceSelect);
+    if (statuses != null && statuses.isNotEmpty) {
+      query = query.inFilter('status', statuses.map((e) => e.db).toList());
+    }
+    if (distributorId != null) query = query.eq('distributor_id', distributorId);
+    if (shopId != null) query = query.eq('shop_id', shopId);
+    if (routeId != null) query = query.eq('route_id', routeId);
+    final rows =
+        await query.order('created_at', ascending: false).limit(limit);
+    return rows.map((e) => Invoice.fromJson(e)).toList();
+  }
+
+  /// فاتورة واحدة مع أصنافها
+  Future<Invoice?> getInvoice(String invoiceId) async {
+    final row = await _client
+        .from('invoices')
+        .select(
+          '*, shops(name, phone, address, area, latitude, longitude, previous_debt), '
+          'vehicles(name, plate_number), routes(name), '
+          'profiles!invoices_distributor_id_fkey(full_name), invoice_items(*)',
+        )
+        .eq('id', invoiceId)
+        .maybeSingle();
+    if (row == null) return null;
+    final invoice = Invoice.fromJson(row);
+    final sorted = [...invoice.items]..sort(
+        (a, b) => a.productName.compareTo(b.productName),
+      );
+    return invoice.copyWith(items: sorted);
+  }
+
+  /// حفظ/تعديل مسودة الفاتورة (RPC ذرية) — تعيد معرّف الفاتورة
+  Future<String> saveInvoice({
+    String? invoiceId,
+    required String shopId,
+    required String routeId,
+    required double discount,
+    required String paymentStatus,
+    required double paidAmount,
+    String? notes,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final res = await _client.rpc('save_invoice', params: {
+      'p_invoice_id': invoiceId,
+      'p_shop_id': shopId,
+      'p_route_id': routeId,
+      'p_discount': discount,
+      'p_payment_status': paymentStatus,
+      'p_paid_amount': paidAmount,
+      'p_notes': notes,
+      'p_items': items,
+    });
+    return res.toString();
+  }
+
+  /// اعتماد الفاتورة (RPC ذرية) — الأهم
+  Future<Map<String, dynamic>> approveInvoice(String invoiceId) async {
+    final res = await _client.rpc('approve_invoice', params: {
+      'p_invoice_id': invoiceId,
+    });
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<void> cancelInvoice(String invoiceId, {String? reason}) async {
+    await _client.rpc('cancel_invoice', params: {
+      'p_invoice_id': invoiceId,
+      'p_reason': reason,
+    });
+  }
+
+  Future<int> markInvoicePrinted(String invoiceId) async {
+    final res = await _client.rpc('mark_invoice_printed', params: {
+      'p_invoice_id': invoiceId,
+    });
+    return (Map<String, dynamic>.from(res as Map)['print_count'] as num?)
+            ?.toInt() ??
+        0;
+  }
+
+  Future<void> markInvoiceSentToAdmin(String invoiceId) async {
+    await _client.rpc('mark_invoice_sent_to_admin', params: {
+      'p_invoice_id': invoiceId,
+    });
+  }
+
+  Future<void> logPrintError(String invoiceId, String error) async {
+    await _client.rpc('log_print_error', params: {
+      'p_invoice_id': invoiceId,
+      'p_error': error,
+    });
+  }
+
+  /// مراجعة الفاتورة (الإدارة) → reviewed
+  Future<void> reviewInvoice(String invoiceId, {String? note}) async {
+    await _client.rpc('admin_review_invoice', params: {
+      'p_invoice_id': invoiceId,
+      'p_note': note,
+    });
+  }
+
+  // ==========================================================
+  //  الإشعارات
+  // ==========================================================
+  Future<List<AppNotification>> listNotifications({
+    bool onlyUnread = false,
+    int limit = 100,
+  }) async {
+    var query = _client.from('notifications').select();
+    if (onlyUnread) query = query.eq('is_read', false);
+    final rows =
+        await query.order('created_at', ascending: false).limit(limit);
+    return rows.map((e) => AppNotification.fromJson(e)).toList();
+  }
+
+  Future<int> unreadNotificationsCount() async {
+    final res = await _client
+        .from('notifications')
+        .select('id')
+        .eq('is_read', false)
+        .count(CountOption.exact);
+    return res.count;
+  }
+
+  Future<void> markNotificationRead(int id) async {
+    await _client.from('notifications').update({'is_read': true}).eq('id', id);
+  }
+
+  Future<void> markAllNotificationsRead({required bool isAdminUser}) async {
+    var query = _client.from('notifications').update({'is_read': true}).eq('is_read', false);
+    if (isAdminUser) {
+      query = query.eq('target_role', 'admin');
+    }
+    await query;
+  }
+
+  // ==========================================================
+  //  لوحة الإدارة + سياق المندوب
+  // ==========================================================
+  Future<DashboardStats> dashboardStats() async {
+    final res = await _client.rpc('admin_get_dashboard_stats');
+    if (res is Map) return DashboardStats(Map<String, dynamic>.from(res));
+    return DashboardStats.empty;
+  }
+
+  Future<MyContext> myContext() async {
+    final res = await _client.rpc('get_my_context');
+    if (res is Map) return MyContext.fromJson(Map<String, dynamic>.from(res));
+    return const MyContext();
+  }
+}

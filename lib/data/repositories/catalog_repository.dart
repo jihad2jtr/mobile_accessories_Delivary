@@ -1,0 +1,323 @@
+import 'dart:developer' as dev;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/errors/app_error.dart';
+import '../models/catalog_models.dart';
+
+/// المنتجات + المخزن العام + مخزون السيارات + حركات المخزون.
+class CatalogRepository {
+  CatalogRepository(this._client);
+
+  final SupabaseClient _client;
+
+  // ==========================================================
+  //  المنتجات (التعريف)
+  // ==========================================================
+  Future<List<Product>> listProducts({
+    bool onlyActive = false,
+    String? search,
+  }) async {
+    var query = _client.from('products').select();
+    if (onlyActive) {
+      query = query.eq('is_active', true);
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final term = '%${search.trim()}%';
+      query = query.or('name.ilike.$term,sku.ilike.$term,category.ilike.$term');
+    }
+    final rows = await query.order('name');
+    return rows.map((e) => Product.fromJson(e)).toList();
+  }
+
+  /// البحث عن منتج بواسطة الباركود (للتحقق من التكرار)
+  Future<Product?> findProductByBarcode(String barcode, {String? excludeId}) async {
+    final clean = barcode.trim();
+    if (clean.isEmpty) return null;
+    try {
+      final rows = await _client.from('products').select().eq('barcode', clean);
+      for (final r in rows) {
+        final p = Product.fromJson(r);
+        if (excludeId != null && p.id == excludeId) continue;
+        return p;
+      }
+    } catch (_) {
+      // في حال لم يكن عمود barcode موجوداً بعد في جدول قاعدة البيانات
+    }
+    // فحص إضافي عبر قائمة المنتجات النشطة للتأكد من عدم التكرار
+    final all = await listProducts();
+    for (final p in all) {
+      if (excludeId != null && p.id == excludeId) continue;
+      if (p.barcode?.trim().toLowerCase() == clean.toLowerCase()) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  /// البحث عن منتج بواسطة رمز المنتج SKU (للتحقق من التكرار)
+  Future<Product?> findProductBySku(String sku, {String? excludeId}) async {
+    final clean = sku.trim();
+    if (clean.isEmpty) return null;
+    try {
+      final rows = await _client.from('products').select().eq('sku', clean);
+      for (final r in rows) {
+        final p = Product.fromJson(r);
+        if (excludeId != null && p.id == excludeId) continue;
+        return p;
+      }
+    } catch (_) {}
+    final all = await listProducts();
+    for (final p in all) {
+      if (excludeId != null && p.id == excludeId) continue;
+      if (p.sku?.trim().toLowerCase() == clean.toLowerCase()) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  Future<Product> createProduct(Product product, String ownerId) async {
+    // 1) فحص ومنع تكرار الباركود
+    if (product.barcode != null && product.barcode!.trim().isNotEmpty) {
+      final dup = await findProductByBarcode(product.barcode!.trim());
+      if (dup != null) {
+        throw AppException(
+          'الباركود "${product.barcode}" مسجّل مسبقاً للمنتج: "${dup.name}"',
+        );
+      }
+    }
+
+    // 2) فحص ومنع تكرار رمز المنتج (SKU)
+    if (product.sku != null && product.sku!.trim().isNotEmpty) {
+      final dup = await findProductBySku(product.sku!.trim());
+      if (dup != null) {
+        throw AppException(
+          'رمز المنتج "${product.sku}" مسجّل مسبقاً للمنتج: "${dup.name}"',
+        );
+      }
+    }
+
+    // 3) الحفظ مع المعالجة الذكية في حال عدم تنفيذ migration الأعمدة بعد
+    final data = {...product.toInsert(), 'created_by': ownerId};
+    try {
+      final row = await _client
+          .from('products')
+          .insert(data)
+          .select()
+          .single();
+      return Product.fromJson(row);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw AppException('رمز المنتج أو الباركود مسجّل مسبقاً ولا يمكن تكراره');
+      }
+      // إذا كانت أعمدة barcode أو image_url غير مضافة في جدول products
+      if (e.message.contains('barcode') || e.message.contains('image_url')) {
+        final fallback = Map<String, dynamic>.from(data);
+        fallback.remove('barcode');
+        fallback.remove('image_url');
+        final tags = [
+          if (product.barcode != null) '[barcode:${product.barcode}]',
+          if (product.imageUrl != null) '[image:${product.imageUrl}]',
+          if (product.notes != null) product.notes!,
+        ].join(' ');
+        fallback['notes'] = tags.isEmpty ? null : tags;
+
+        final row = await _client
+            .from('products')
+            .insert(fallback)
+            .select()
+            .single();
+        return Product.fromJson(row);
+      }
+      rethrow;
+    }
+  }
+
+  Future<Product> updateProduct(String id, Product product) async {
+    // 1) فحص ومنع تكرار الباركود لمنتج آخر
+    if (product.barcode != null && product.barcode!.trim().isNotEmpty) {
+      final dup = await findProductByBarcode(product.barcode!.trim(), excludeId: id);
+      if (dup != null) {
+        throw AppException(
+          'الباركود "${product.barcode}" مسجّل مسبقاً للمنتج: "${dup.name}"',
+        );
+      }
+    }
+
+    // 2) فحص ومنع تكرار رمز المنتج (SKU) لمنتج آخر
+    if (product.sku != null && product.sku!.trim().isNotEmpty) {
+      final dup = await findProductBySku(product.sku!.trim(), excludeId: id);
+      if (dup != null) {
+        throw AppException(
+          'رمز المنتج "${product.sku}" مسجّل مسبقاً للمنتج: "${dup.name}"',
+        );
+      }
+    }
+
+    final data = product.toUpdate();
+    try {
+      final row = await _client
+          .from('products')
+          .update(data)
+          .eq('id', id)
+          .select()
+          .single();
+      return Product.fromJson(row);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw AppException('رمز المنتج أو الباركود مسجّل مسبقاً ولا يمكن تكراره');
+      }
+      if (e.message.contains('barcode') || e.message.contains('image_url')) {
+        final fallback = Map<String, dynamic>.from(data);
+        fallback.remove('barcode');
+        fallback.remove('image_url');
+        final tags = [
+          if (product.barcode != null) '[barcode:${product.barcode}]',
+          if (product.imageUrl != null) '[image:${product.imageUrl}]',
+          if (product.notes != null) product.notes!,
+        ].join(' ');
+        fallback['notes'] = tags.isEmpty ? null : tags;
+
+        final row = await _client
+            .from('products')
+            .update(fallback)
+            .eq('id', id)
+            .select()
+            .single();
+        return Product.fromJson(row);
+      }
+      rethrow;
+    }
+  }
+
+  // ==========================================================
+  //  المخزن العام (الإدارة فقط — RLS يحجبها عن المندوب)
+  // ==========================================================
+  Future<List<CentralStockRow>> listCentralStock({String? search}) async {
+    // نبدأ من products لضمان ظهور المنتجات التي لا يوجد لها صف مخزون بعد
+    var query = _client
+        .from('products')
+        .select('*, central_stock(quantity, updated_at)');
+    if (search != null && search.trim().isNotEmpty) {
+      final term = '%${search.trim()}%';
+      query = query.or('name.ilike.$term,sku.ilike.$term');
+    }
+    final rows = await query.order('name');
+
+    return rows.map((raw) {
+      final map = Map<String, dynamic>.from(raw);
+      final cs = map['central_stock'];
+      return CentralStockRow(
+        product: Product.fromJson(map),
+        quantity: cs is Map ? (cs['quantity'] as num?)?.toInt() ?? 0 : 0,
+        updatedAt: cs is Map ? DateTime.tryParse('${cs['updated_at']}') : null,
+      );
+    }).toList();
+  }
+
+  /// إضافة كمية للمخزن العام (RPC ذرية)
+  Future<int> receiveCentralStock({
+    required String productId,
+    required int quantity,
+    String? note,
+    String movementType = 'central_receipt',
+  }) async {
+    final res = await _client.rpc('admin_receive_central_stock', params: {
+      'p_product_id': productId,
+      'p_quantity': quantity,
+      'p_note': note,
+      'p_movement_type': movementType,
+    });
+    return (Map<String, dynamic>.from(res as Map)['central_stock'] as num?)
+            ?.toInt() ??
+        0;
+  }
+
+  /// تعديل كمية المخزن العام إلى قيمة محددة (RPC ذرية)
+  Future<int> adjustCentralStock({
+    required String productId,
+    required int newQuantity,
+    String? note,
+  }) async {
+    final res = await _client.rpc('admin_adjust_central_stock', params: {
+      'p_product_id': productId,
+      'p_new_quantity': newQuantity,
+      'p_note': note,
+    });
+    return (Map<String, dynamic>.from(res as Map)['central_stock'] as num?)
+            ?.toInt() ??
+        0;
+  }
+
+  // ==========================================================
+  //  مخزون السيارات
+  // ==========================================================
+  /// تحميل كمية من المخزن العام إلى سيارة (RPC ذرية)
+  Future<Map<String, dynamic>> loadToVehicle({
+    required String vehicleId,
+    required String productId,
+    required int quantity,
+    String? note,
+  }) async {
+    final res = await _client.rpc('admin_load_to_vehicle', params: {
+      'p_vehicle_id': vehicleId,
+      'p_product_id': productId,
+      'p_quantity': quantity,
+      'p_note': note,
+    });
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  /// مخزون سيارة معيّنة (RLS: المندوب يرى سيارته فقط)
+  Future<List<VehicleStockRow>> listVehicleStock(
+    String vehicleId, {
+    String? search,
+  }) async {
+    try {
+      var query = _client
+          .from('vehicle_stock')
+          .select('*, products(*)')
+          .eq('vehicle_id', vehicleId);
+      final rows = await query.order('updated_at', ascending: false);
+      final list = rows.map((e) => VehicleStockRow.fromJson(e)).toList();
+      if (search != null && search.trim().isNotEmpty) {
+        final term = search.trim().toLowerCase();
+        return list
+            .where((e) =>
+                e.productName.toLowerCase().contains(term) ||
+                (e.barcode ?? '').toLowerCase().contains(term) ||
+                (e.sku ?? '').toLowerCase().contains(term))
+            .toList();
+      }
+      return list;
+    } catch (e, st) {
+      dev.log('listVehicleStock error: $e', stackTrace: st);
+      try {
+        final rows = await _client
+            .from('vehicle_stock')
+            .select('*')
+            .eq('vehicle_id', vehicleId)
+            .order('updated_at', ascending: false);
+        return rows.map((e) => VehicleStockRow.fromJson(e)).toList();
+      } catch (_) {
+        rethrow;
+      }
+    }
+  }
+
+  // ==========================================================
+  //  حركات المخزون (الإدارة فقط)
+  // ==========================================================
+  Future<List<StockMovement>> listStockMovements({
+    int limit = 100,
+    String? productId,
+    String? vehicleId,
+  }) async {
+    var query = _client.from('stock_movements').select();
+    if (productId != null) query = query.eq('product_id', productId);
+    if (vehicleId != null) query = query.eq('vehicle_id', vehicleId);
+    final rows = await query.order('created_at', ascending: false).limit(limit);
+    return rows.map((e) => StockMovement.fromJson(e)).toList();
+  }
+}

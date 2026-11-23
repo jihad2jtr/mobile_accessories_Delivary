@@ -1,0 +1,113 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/constants/enums.dart';
+import '../models/user_models.dart';
+
+/// المصادقة وإدارة المستخدمين.
+class AuthRepository {
+  AuthRepository(this._client);
+
+  final SupabaseClient _client;
+
+  GoTrueClient get _auth => _client.auth;
+
+  User? get currentUser => _auth.currentUser;
+  Session? get currentSession => _auth.currentSession;
+  String? get currentUserId => _auth.currentUser?.id;
+  Stream<AuthState> get authStateChanges => _auth.onAuthStateChange;
+
+  bool get isSignedIn => _auth.currentSession != null;
+
+  /// تسجيل الدخول
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) {
+    return _auth.signInWithPassword(email: email.trim(), password: password);
+  }
+
+  /// إنشاء حساب جديد.
+  ///
+  /// الدور يُثبّته Trigger على قاعدة البيانات = distributor دائماً،
+  /// ولا يمكن للمستخدم رفع دوره من التطبيق.
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    String? phone,
+  }) {
+    return _auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: {
+        'full_name': fullName.trim(),
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      },
+    );
+  }
+
+  Future<void> signOut() => _auth.signOut();
+
+  Future<void> sendPasswordReset(String email) =>
+      _auth.resetPasswordForEmail(email.trim());
+
+  /// جلب ملف المستخدم
+  Future<Profile?> fetchProfile([String? userId]) async {
+    final id = userId ?? currentUserId;
+    if (id == null) return null;
+    final row =
+        await _client.from('profiles').select().eq('id', id).maybeSingle();
+    return row == null ? null : Profile.fromJson(row);
+  }
+
+  /// تعديل بياناتي (الاسم/الهاتف) عبر RPC — لا يمسّ الدور.
+  Future<Profile> updateMyProfile({
+    required String fullName,
+    String? phone,
+  }) async {
+    final data = await _client.rpc('update_my_profile', params: {
+      'p_full_name': fullName,
+      'p_phone': phone,
+    });
+    return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// قائمة المستخدمين (الإدارة)
+  Future<List<Profile>> listProfiles({UserRole? role}) async {
+    var query = _client.from('profiles').select();
+    if (role != null) {
+      query = query.eq('role', role.db);
+    }
+    final rows = await query.order('created_at', ascending: false);
+    return rows.map((e) => Profile.fromJson(e)).toList();
+  }
+
+  /// قائمة المندوبين فقط
+  Future<List<Profile>> listDistributors() =>
+      listProfiles(role: UserRole.distributor);
+
+  Future<void> setUserRole(String userId, UserRole role) async {
+    await _client.rpc('admin_set_user_role', params: {
+      'p_user_id': userId,
+      'p_role': role.db,
+    });
+  }
+
+  Future<void> setUserActive(String userId, bool isActive) async {
+    await _client.rpc('admin_set_user_active', params: {
+      'p_user_id': userId,
+      'p_is_active': isActive,
+    });
+  }
+
+  /// حفظ رمز جهاز المستخدم للإشعارات (FCM Token)
+  Future<void> saveFcmToken(String token) async {
+    final uid = currentUserId;
+    if (uid == null) return;
+    try {
+      await _client.from('profiles').update({'fcm_token': token}).eq('id', uid);
+    } catch (_) {
+      // إذا لم يكن الحقل مضافاً في جدول profiles نتجاوز بصمت
+    }
+  }
+}

@@ -1,0 +1,65 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// خطأ يحمل رسالة عربية جاهزة للعرض.
+class AppException implements Exception {
+  AppException(this.message, {this.details});
+
+  final String message;
+  final String? details;
+
+  @override
+  String toString() => message;
+}
+
+/// تحويل أي خطأ إلى رسالة عربية واضحة للمستخدم.
+///
+/// رسائل `RAISE EXCEPTION` من دوال RPC تصل عبر `PostgrestException.message`
+/// فتُعرض كما هي (وهي مكتوبة بالعربية أصلاً).
+String describeError(Object error) {
+  if (error is AppException) return error.message;
+
+  if (error is PostgrestException) {
+    final msg = error.message.trim();
+    if (msg.isNotEmpty) return msg;
+    return 'خطأ في قاعدة البيانات (${error.code ?? '-'})';
+  }
+
+  if (error is AuthException) {
+    return _authMessage(error);
+  }
+
+  final text = error.toString();
+  if (text.contains('SocketException') ||
+      text.contains('Failed host lookup') ||
+      text.contains('Connection refused')) {
+    return 'تعذّر الاتصال بالخادم. تحقّق من اتصال الإنترنت.';
+  }
+  if (text.contains('TimeoutException')) {
+    return 'انتهت مهلة الاتصال. حاول مرة أخرى.';
+  }
+  return text.replaceFirst('Exception: ', '');
+}
+
+String _authMessage(AuthException error) {
+  final msg = error.message.toLowerCase();
+  if (msg.contains('invalid login credentials')) {
+    return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
+  }
+  if (msg.contains('email not confirmed')) {
+    return 'لم يتم تأكيد البريد الإلكتروني بعد';
+  }
+  if (msg.contains('user already registered') ||
+      msg.contains('already been registered')) {
+    return 'هذا البريد مسجّل مسبقاً';
+  }
+  if (msg.contains('password should be at least')) {
+    return 'كلمة المرور قصيرة جداً (6 أحرف على الأقل)';
+  }
+  if (msg.contains('rate limit') || msg.contains('too many')) {
+    return 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة';
+  }
+  if (msg.contains('network')) {
+    return 'تعذّر الاتصال بالخادم';
+  }
+  return error.message.isNotEmpty ? error.message : 'فشل تسجيل الدخول';
+}
