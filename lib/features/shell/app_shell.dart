@@ -474,12 +474,6 @@ class _AdminBottomBar extends StatelessWidget {
       Icons.local_shipping_outlined,
       activeIcon: Icons.local_shipping_rounded,
     ),
-    _Tab(
-      '/more',
-      'المزيد',
-      Icons.grid_view_outlined,
-      activeIcon: Icons.grid_view_rounded,
-    ),
   ];
 
   @override
