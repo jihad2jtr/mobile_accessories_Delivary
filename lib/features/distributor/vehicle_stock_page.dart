@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
+import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/app_barcode_scanner.dart';
@@ -37,6 +39,18 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
     return AppShell(
       title: 'مخزون السيارة',
       actions: [
+        if (ctxAsync.valueOrNull?.hasVehicle ?? false)
+          IconButton(
+            tooltip: 'إرجاع بضاعة للمخزن العام',
+            icon: const Icon(
+              Icons.assignment_return_outlined,
+              color: AppColors.warning,
+            ),
+            onPressed: () {
+              final vehicle = ctxAsync.valueOrNull?.vehicle;
+              if (vehicle != null) _returnFromVehicleGeneral(vehicle.id);
+            },
+          ),
         IconButton(
           tooltip: _isGrid ? 'عرض كقائمة' : 'عرض ككروت دمعية',
           icon: Icon(
@@ -225,7 +239,12 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                                       itemCount: filtered.length,
                                       itemBuilder: (context, index) {
                                         final row = filtered[index];
-                                        return _StockRow(row: row);
+                                        return _StockRow(
+                                          row: row,
+                                          onReturn: () =>
+                                              _returnSpecificProduct(
+                                                  vehicleId, row),
+                                        );
                                       },
                                     ),
                         ),
@@ -237,6 +256,94 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
         },
       ),
     );
+  }
+
+  Future<void> _returnSpecificProduct(
+    String vehicleId,
+    VehicleStockRow row,
+  ) async {
+    if (row.quantity <= 0) {
+      AppFeedback.info(context, 'لا توجد كمية في السيارة لإرجاعها');
+      return;
+    }
+    await _promptAndReturn(
+        vehicleId, row.productId, row.productName, row.quantity);
+  }
+
+  Future<void> _promptAndReturn(
+    String vehicleId,
+    String productId,
+    String productName,
+    int maxAvailable,
+  ) async {
+    final input = await promptText(
+      context,
+      title: 'إرجاع إلى المخزن العام',
+      hint: 'الكمية المراد إرجاعها (المتوفر بالسيارة: $maxAvailable)',
+      confirmLabel: 'إرجاع للمخزن',
+      keyboardType: TextInputType.number,
+    );
+
+    if (input == null || input.trim().isEmpty) return;
+    final qty = int.tryParse(input.trim());
+    if (qty == null || qty <= 0) {
+      if (mounted) AppFeedback.info(context, 'أدخل رقماً صحيحاً أكبر من صفر');
+      return;
+    }
+    if (qty > maxAvailable) {
+      if (mounted) {
+        AppFeedback.info(
+          context,
+          'الكمية المراد إرجاعها أكبر من المتوفر في السيارة ($maxAvailable)',
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    try {
+      await ref.read(catalogRepositoryProvider).returnFromVehicle(
+            vehicleId: vehicleId,
+            productId: productId,
+            quantity: qty,
+          );
+      ref.invalidate(vehicleStockProvider(vehicleId));
+      ref.invalidate(centralStockProvider);
+      ref.invalidate(stockMovementsProvider);
+      if (mounted) {
+        AppFeedback.success(
+          context,
+          'تم إرجاع $qty قطعة من "$productName" إلى المخزن العام بنجاح',
+        );
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _returnFromVehicleGeneral(String vehicleId) async {
+    final stock = await ref.read(vehicleStockProvider(vehicleId).future);
+    final available = stock.where((r) => r.quantity > 0).toList();
+
+    if (!mounted) return;
+    if (available.isEmpty) {
+      AppFeedback.info(context, 'لا توجد بضاعة في مخزون السيارة لإرجاعها');
+      return;
+    }
+
+    final selected = await showModalBottomSheet<VehicleStockRow>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => _SelectReturnItemSheet(available: available),
+    );
+
+    if (selected == null || !mounted) return;
+    await _promptAndReturn(vehicleId, selected.productId, selected.productName,
+        selected.quantity);
   }
 }
 
@@ -301,9 +408,13 @@ class _SearchBar extends StatelessWidget {
 }
 
 class _StockRow extends StatelessWidget {
-  const _StockRow({required this.row});
+  const _StockRow({
+    required this.row,
+    this.onReturn,
+  });
 
   final VehicleStockRow row;
+  final VoidCallback? onReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -415,7 +526,103 @@ class _StockRow extends StatelessWidget {
                 ),
             ],
           ),
+          if (onReturn != null) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'إرجاع للمخزن العام',
+              icon: const Icon(
+                Icons.assignment_return_outlined,
+                size: 19,
+                color: AppColors.warning,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onReturn,
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _SelectReturnItemSheet extends StatefulWidget {
+  const _SelectReturnItemSheet({required this.available});
+
+  final List<VehicleStockRow> available;
+
+  @override
+  State<_SelectReturnItemSheet> createState() => _SelectReturnItemSheetState();
+}
+
+class _SelectReturnItemSheetState extends State<_SelectReturnItemSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final term = _q.trim().toLowerCase();
+    final items = term.isEmpty
+        ? widget.available
+        : widget.available
+            .where((i) =>
+                i.productName.toLowerCase().contains(term) ||
+                (i.sku ?? '').toLowerCase().contains(term) ||
+                (i.barcode ?? '').toLowerCase().contains(term))
+            .toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.9,
+      builder: (_, controller) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const Text(
+              'اختر صنفاً لإرجاعه إلى المخزن العام',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (v) => setState(() => _q = v),
+              decoration: const InputDecoration(
+                hintText: 'بحث بالاسم أو الباركود أو الرمز...',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView.separated(
+                controller: controller,
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final row = items[i];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(row.productName),
+                    subtitle: Text('متوفر بالسيارة: ${row.quantity} قطعة'),
+                    trailing: const Icon(
+                      Icons.assignment_return_outlined,
+                      color: AppColors.warning,
+                    ),
+                    onTap: () => Navigator.of(context).pop(row),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

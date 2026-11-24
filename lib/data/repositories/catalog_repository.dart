@@ -269,6 +269,91 @@ class CatalogRepository {
     return Map<String, dynamic>.from(res as Map);
   }
 
+  /// إرجاع كمية من بضاعة السيارة إلى المخزن العام
+  Future<Map<String, dynamic>> returnFromVehicle({
+    required String vehicleId,
+    required String productId,
+    required int quantity,
+    String? note,
+  }) async {
+    try {
+      final res = await _client.rpc('admin_return_from_vehicle', params: {
+        'p_vehicle_id': vehicleId,
+        'p_product_id': productId,
+        'p_quantity': quantity,
+        'p_note': note,
+      });
+      return Map<String, dynamic>.from(res as Map);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' ||
+          e.message.contains('admin_return_from_vehicle') ||
+          e.message.contains('function') ||
+          e.code == '42883') {
+        // Fallback في حال لم تكن دالة الـ RPC منشورة بعد على الخادم
+        final vStock = await _client
+            .from('vehicle_stock')
+            .select('quantity')
+            .eq('vehicle_id', vehicleId)
+            .eq('product_id', productId)
+            .maybeSingle();
+        final currentVQty = (vStock?['quantity'] as num?)?.toInt() ?? 0;
+        if (currentVQty < quantity) {
+          throw AppException(
+              'الكمية المراد إرجاعها ($quantity) أكبر من المتوفر في السيارة ($currentVQty)');
+        }
+        final newVQty = currentVQty - quantity;
+        await _client
+            .from('vehicle_stock')
+            .update({
+              'quantity': newVQty,
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('vehicle_id', vehicleId)
+            .eq('product_id', productId);
+
+        final cStock = await _client
+            .from('central_stock')
+            .select('quantity')
+            .eq('product_id', productId)
+            .maybeSingle();
+        final currentCQty = (cStock?['quantity'] as num?)?.toInt() ?? 0;
+        final newCQty = currentCQty + quantity;
+        await _client.from('central_stock').upsert({
+          'product_id': productId,
+          'quantity': newCQty,
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+
+        final prod = await _client
+            .from('products')
+            .select('name')
+            .eq('id', productId)
+            .maybeSingle();
+        final prodName = prod?['name'] as String? ?? '';
+        final userId = _client.auth.currentUser?.id;
+
+        await _client.from('stock_movements').insert({
+          'movement_type': 'return',
+          'product_id': productId,
+          'product_name': prodName,
+          'quantity': quantity,
+          'vehicle_id': vehicleId,
+          'central_stock_after': newCQty,
+          'vehicle_stock_after': newVQty,
+          'note': note ?? 'إرجاع من السيارة إلى المخزن العام',
+          'created_by': userId,
+        });
+
+        return {
+          'ok': true,
+          'central_stock': newCQty,
+          'vehicle_stock': newVQty,
+        };
+      }
+      rethrow;
+    }
+  }
+
   /// مخزون سيارة معيّنة (RLS: المندوب يرى سيارته فقط)
   Future<List<VehicleStockRow>> listVehicleStock(
     String vehicleId, {
