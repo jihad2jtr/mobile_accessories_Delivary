@@ -147,6 +147,7 @@ class _VehiclesTab extends ConsumerWidget {
                       ),
                       onAssign: () => _assign(context, ref, v),
                       onToggleActive: () => _toggleActive(ref, v),
+                      onDelete: () => _deleteVehicle(context, ref, v),
                     ),
                 ],
               ),
@@ -181,6 +182,37 @@ class _VehiclesTab extends ConsumerWidget {
       onChanged();
     } catch (e) {
       // يُتجاهل بصمت؛ سيظهر الخطأ عند التحديث
+    }
+  }
+
+  Future<void> _deleteVehicle(
+    BuildContext context,
+    WidgetRef ref,
+    Vehicle vehicle,
+  ) async {
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'حذف السيارة',
+      message:
+          'هل أنت متأكد من حذف سيارة "${vehicle.name} (${vehicle.plateNumber})"؟ لا يمكن التراجع عن هذا الإجراء.',
+      confirmLabel: 'تأكيد الحذف',
+      destructive: true,
+    );
+    if (!confirmed) return;
+
+    try {
+      await ref.read(fleetRepositoryProvider).deleteVehicle(vehicle.id);
+      onChanged();
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'تم حذف سيارة "${vehicle.name}" بنجاح',
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.fromError(context, e);
+      }
     }
   }
 
@@ -222,12 +254,14 @@ class _VehicleRow extends StatelessWidget {
     required this.onViewStock,
     required this.onAssign,
     required this.onToggleActive,
+    required this.onDelete,
   });
 
   final Vehicle vehicle;
   final VoidCallback onViewStock;
   final VoidCallback onAssign;
   final VoidCallback onToggleActive;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +329,9 @@ class _VehicleRow extends StatelessWidget {
                   case 'toggle':
                     onToggleActive();
                     break;
+                  case 'delete':
+                    onDelete();
+                    break;
                 }
               },
               itemBuilder: (_) => [
@@ -326,6 +363,20 @@ class _VehicleRow extends StatelessWidget {
                       SizedBox(width: 8),
                       Text(
                         vehicle.isActive ? 'إيقاف السيارة' : 'تنشيط السيارة',
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline_rounded,
+                          size: 18, color: AppColors.danger),
+                      SizedBox(width: 8),
+                      Text(
+                        'حذف السيارة',
+                        style: TextStyle(color: AppColors.danger),
                       ),
                     ],
                   ),

@@ -38,6 +38,13 @@ class ShopDetailPage extends ConsumerWidget {
               onPressed: () => _editDebt(context, ref, shop),
               icon: const Icon(Icons.edit_outlined),
             ),
+          if (shop != null)
+            IconButton(
+              tooltip: 'حذف المحل',
+              onPressed: () => _deleteShop(context, ref, shop),
+              icon: const Icon(Icons.delete_outline_rounded,
+                  color: AppColors.danger),
+            ),
         ],
       ),
       body: RefreshIndicator(
@@ -152,6 +159,35 @@ class ShopDetailPage extends ConsumerWidget {
       if (s.id == shopId) return s;
     }
     return null;
+  }
+
+  Future<void> _deleteShop(
+    BuildContext context,
+    WidgetRef ref,
+    Shop shop,
+  ) async {
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'حذف المحل',
+      message:
+          'هل أنت متأكد من حذف محل "${shop.name}"؟ لا يمكن التراجع عن هذا الإجراء.',
+      confirmLabel: 'تأكيد الحذف',
+      destructive: true,
+    );
+    if (!confirmed) return;
+
+    try {
+      await ref.read(salesRepositoryProvider).deleteShop(shop.id);
+      ref.invalidate(shopsProvider);
+      if (context.mounted) {
+        AppFeedback.success(context, 'تم حذف محل "${shop.name}" بنجاح');
+        context.pop();
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.fromError(context, e);
+      }
+    }
   }
 
   Future<void> _editDebt(BuildContext context, WidgetRef ref, Shop shop) async {

@@ -86,7 +86,11 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
                     children: [
                       UnifiedList(
                         children: [
-                          for (final shop in shops) _ShopTile(shop: shop),
+                          for (final shop in shops)
+                            _ShopTile(
+                              shop: shop,
+                              onDelete: () => _deleteShop(shop),
+                            ),
                         ],
                       ),
                     ],
@@ -103,6 +107,30 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
         label: const Text('محل جديد'),
       ),
     );
+  }
+
+  Future<void> _deleteShop(Shop shop) async {
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'حذف المحل',
+      message:
+          'هل أنت متأكد من حذف محل "${shop.name}"؟ لا يمكن التراجع عن هذا الإجراء.',
+      confirmLabel: 'تأكيد الحذف',
+      destructive: true,
+    );
+    if (!confirmed) return;
+
+    try {
+      await ref.read(salesRepositoryProvider).deleteShop(shop.id);
+      ref.invalidate(shopsProvider);
+      if (mounted) {
+        AppFeedback.success(context, 'تم حذف محل "${shop.name}" بنجاح');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.fromError(context, e);
+      }
+    }
   }
 
   Future<void> _addShop() async {
@@ -127,9 +155,10 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
 }
 
 class _ShopTile extends StatelessWidget {
-  const _ShopTile({required this.shop});
+  const _ShopTile({required this.shop, this.onDelete});
 
   final Shop shop;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -202,8 +231,42 @@ class _ShopTile extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_left, color: AppColors.muted),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onSelected: (val) {
+                if (val == 'details') {
+                  context.push('/shop/${shop.id}');
+                } else if (val == 'delete') {
+                  onDelete?.call();
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'details',
+                  child: Row(
+                    children: [
+                      Icon(Icons.visibility_outlined, size: 18),
+                      SizedBox(width: 8),
+                      Text('عرض التفاصيل'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline_rounded,
+                          size: 18, color: AppColors.danger),
+                      SizedBox(width: 8),
+                      Text('حذف المحل',
+                          style: TextStyle(color: AppColors.danger)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

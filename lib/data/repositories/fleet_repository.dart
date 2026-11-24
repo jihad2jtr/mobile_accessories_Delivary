@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/app_error.dart';
 import '../models/fleet_models.dart';
 
 /// السيارات + الإسنادات + الرحلات + التتبع.
@@ -39,6 +40,48 @@ class FleetRepository {
     final row =
         await _client.from('vehicles').update(updates).eq('id', id).select().single();
     return Vehicle.fromJson(row);
+  }
+
+  Future<void> deleteVehicle(String id) async {
+    try {
+      await _client.rpc('delete_vehicle', params: {'p_vehicle_id': id});
+      return;
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' ||
+          e.message.contains('delete_vehicle') ||
+          e.message.contains('function') ||
+          e.code == '42883') {
+        // فحص وجود بضاعة في مخزون السيارة
+        final stock = await _client
+            .from('vehicle_stock')
+            .select('quantity')
+            .eq('vehicle_id', id)
+            .gt('quantity', 0)
+            .limit(1);
+        if (stock.isNotEmpty) {
+          throw AppException(
+              'لا يمكن حذف السيارة لوجود بضاعة في مخزونها. يرجى تفريغ أو تصفير المخزون أولاً.');
+        }
+
+        // فحص وجود رحلات مفتوحة
+        final openRoutes = await _client
+            .from('routes')
+            .select('id')
+            .eq('vehicle_id', id)
+            .eq('status', 'open')
+            .limit(1);
+        if (openRoutes.isNotEmpty) {
+          throw AppException(
+              'لا يمكن حذف السيارة لوجود رحلة توزيع جارية مفتوحة حالياً.');
+        }
+
+        // حذف قيود المخزون الصفرية إن وجدت
+        await _client.from('vehicle_stock').delete().eq('vehicle_id', id);
+        await _client.from('vehicles').delete().eq('id', id);
+        return;
+      }
+      rethrow;
+    }
   }
 
   // ==========================================================

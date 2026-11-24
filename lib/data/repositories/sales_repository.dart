@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/enums.dart';
+import '../../core/errors/app_error.dart';
 import '../models/sales_models.dart';
 import '../models/user_models.dart';
 
@@ -40,6 +41,45 @@ class SalesRepository {
     final row =
         await _client.from('shops').update(updates).eq('id', id).select().single();
     return Shop.fromJson(row);
+  }
+
+  Future<void> deleteShop(String id) async {
+    try {
+      await _client.rpc('delete_shop', params: {'p_shop_id': id});
+      return;
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' ||
+          e.message.contains('delete_shop') ||
+          e.message.contains('function') ||
+          e.code == '42883') {
+        // فحص الفواتير أولاً لتجنب خطأ القيود الغامض
+        final invoices = await _client
+            .from('invoices')
+            .select('id')
+            .eq('shop_id', id)
+            .limit(1);
+        if (invoices.isNotEmpty) {
+          throw AppException('لا يمكن حذف هذا المحل لوجود فواتير مسجلة مرتبطة به.');
+        }
+
+        // فحص الديون
+        final shopRow = await _client
+            .from('shops')
+            .select('previous_debt')
+            .eq('id', id)
+            .maybeSingle();
+        if (shopRow != null) {
+          final debt = (shopRow['previous_debt'] as num?)?.toDouble() ?? 0.0;
+          if (debt > 0) {
+            throw AppException('لا يمكن حذف المحل لوجود دين سابق مسجل عليه.');
+          }
+        }
+
+        await _client.from('shops').delete().eq('id', id);
+        return;
+      }
+      rethrow;
+    }
   }
 
   /// حساب المحل (الديون) عبر RPC

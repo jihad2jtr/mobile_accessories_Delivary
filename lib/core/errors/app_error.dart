@@ -20,6 +20,16 @@ String describeError(Object error) {
 
   if (error is PostgrestException) {
     final msg = error.message.trim();
+    if (msg.contains('violates foreign key constraint') ||
+        error.code == '23503') {
+      if (msg.contains('invoices') || msg.contains('shop_id')) {
+        return 'لا يمكن حذف المحل لوجود فواتير مسجلة مرتبطة به.';
+      }
+      if (msg.contains('vehicle_stock') || msg.contains('vehicle_id')) {
+        return 'لا يمكن حذف السيارة لوجود سجلات مخزون أو بيانات مرتبطة بها.';
+      }
+      return 'لا يمكن إتمام عملية الحذف لارتباط هذا السجل ببيانات أخرى في النظام.';
+    }
     if (msg.isNotEmpty) return msg;
     return 'خطأ في قاعدة البيانات (${error.code ?? '-'})';
   }

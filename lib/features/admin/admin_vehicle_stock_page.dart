@@ -34,6 +34,35 @@ class _AdminVehicleStockPageState
     super.dispose();
   }
 
+  Future<void> _deleteVehicle(BuildContext context) async {
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'حذف السيارة',
+      message:
+          'هل أنت متأكد من حذف سيارة "${widget.vehicle.name} (${widget.vehicle.plateNumber})"؟ لا يمكن التراجع عن هذا الإجراء.',
+      confirmLabel: 'تأكيد الحذف',
+      destructive: true,
+    );
+    if (!confirmed) return;
+
+    try {
+      await ref.read(fleetRepositoryProvider).deleteVehicle(widget.vehicle.id);
+      ref.invalidate(vehiclesProvider);
+      ref.invalidate(activeVehiclesProvider);
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'تم حذف سيارة "${widget.vehicle.name}" بنجاح',
+        );
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.fromError(context, e);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final vehicleId = widget.vehicle.id;
@@ -57,6 +86,12 @@ class _AdminVehicleStockPageState
             tooltip: 'تحديث',
             onPressed: () => ref.invalidate(vehicleStockProvider(vehicleId)),
             icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'حذف السيارة',
+            icon: const Icon(Icons.delete_outline_rounded,
+                color: AppColors.danger),
+            onPressed: () => _deleteVehicle(context),
           ),
         ],
       ),
