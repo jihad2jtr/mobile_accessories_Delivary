@@ -168,7 +168,7 @@ class VehicleStockRow {
   final double defaultPrice;
   final DateTime? updatedAt;
 
-  bool get isLow => quantity <= minStock;
+  bool get isLow => quantity > 0 && quantity <= minStock;
   bool get isOut => quantity <= 0;
 
   factory VehicleStockRow.fromJson(Map<String, dynamic> json) {

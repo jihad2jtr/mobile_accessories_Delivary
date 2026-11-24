@@ -1,5 +1,6 @@
 -- ============================================================
 -- مسار (Masar) — الملف 09 : إرجاع بضاعة من السيارة إلى المخزن العام
+-- وحذف المنتج من مخزون السيارة تلقائياً عند وصول رصيده إلى 0
 -- ============================================================
 
 create or replace function public.admin_return_from_vehicle(
@@ -58,9 +59,16 @@ begin
 
   v_new_vehicle := v_vehicle_qty - p_quantity;
 
-  update public.vehicle_stock
-     set quantity = v_new_vehicle, updated_at = now()
-   where vehicle_id = p_vehicle_id and product_id = p_product_id;
+  -- إذا نفذت الكمية في السيارة (أصبحت 0 أو أقل)، يُحذف الصف تلقائياً من مخزون السيارة
+  if v_new_vehicle <= 0 then
+    delete from public.vehicle_stock
+     where vehicle_id = p_vehicle_id and product_id = p_product_id;
+    v_new_vehicle := 0;
+  else
+    update public.vehicle_stock
+       set quantity = v_new_vehicle, updated_at = now()
+     where vehicle_id = p_vehicle_id and product_id = p_product_id;
+  end if;
 
   -- التأكد من وجود صف في المخزن العام وقفل الصف
   insert into public.central_stock (product_id, quantity)
@@ -95,3 +103,28 @@ end;
 $$;
 
 grant execute on function public.admin_return_from_vehicle(uuid, uuid, integer, text) to authenticated;
+
+-- تنظيف أي سجلات قديمة في مخزون السيارات رصيدها صفر أو أقل
+delete from public.vehicle_stock where quantity <= 0;
+
+-- دالة وزناد (Trigger) لضمان حذف أي صف من vehicle_stock فور وصول كميته إلى 0
+create or replace function public.trg_clean_zero_vehicle_stock()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.quantity <= 0 then
+    delete from public.vehicle_stock where id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_vehicle_stock_delete_zero on public.vehicle_stock;
+create trigger trg_vehicle_stock_delete_zero
+after update on public.vehicle_stock
+for each row
+when (new.quantity <= 0)
+execute function public.trg_clean_zero_vehicle_stock();

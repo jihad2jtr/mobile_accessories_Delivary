@@ -302,14 +302,23 @@ class CatalogRepository {
               'الكمية المراد إرجاعها ($quantity) أكبر من المتوفر في السيارة ($currentVQty)');
         }
         final newVQty = currentVQty - quantity;
-        await _client
-            .from('vehicle_stock')
-            .update({
-              'quantity': newVQty,
-              'updated_at': DateTime.now().toIso8601String(),
-            })
-            .eq('vehicle_id', vehicleId)
-            .eq('product_id', productId);
+        if (newVQty <= 0) {
+          // إذا نفذت الكمية في السيارة بالكامل (0)، يُحذف الصف من مخزون السيارة
+          await _client
+              .from('vehicle_stock')
+              .delete()
+              .eq('vehicle_id', vehicleId)
+              .eq('product_id', productId);
+        } else {
+          await _client
+              .from('vehicle_stock')
+              .update({
+                'quantity': newVQty,
+                'updated_at': DateTime.now().toIso8601String(),
+              })
+              .eq('vehicle_id', vehicleId)
+              .eq('product_id', productId);
+        }
 
         final cStock = await _client
             .from('central_stock')
@@ -354,7 +363,7 @@ class CatalogRepository {
     }
   }
 
-  /// مخزون سيارة معيّنة (RLS: المندوب يرى سيارته فقط)
+  /// مخزون سيارة معيّنة (RLS: المندوب يرى سيارته فقط — يُستثنى أي منتج كميته 0)
   Future<List<VehicleStockRow>> listVehicleStock(
     String vehicleId, {
     String? search,
@@ -363,9 +372,13 @@ class CatalogRepository {
       var query = _client
           .from('vehicle_stock')
           .select('*, products(*)')
-          .eq('vehicle_id', vehicleId);
+          .eq('vehicle_id', vehicleId)
+          .gt('quantity', 0);
       final rows = await query.order('updated_at', ascending: false);
-      final list = rows.map((e) => VehicleStockRow.fromJson(e)).toList();
+      final list = rows
+          .map((e) => VehicleStockRow.fromJson(e))
+          .where((e) => e.quantity > 0)
+          .toList();
       if (search != null && search.trim().isNotEmpty) {
         final term = search.trim().toLowerCase();
         return list
@@ -383,8 +396,12 @@ class CatalogRepository {
             .from('vehicle_stock')
             .select('*')
             .eq('vehicle_id', vehicleId)
+            .gt('quantity', 0)
             .order('updated_at', ascending: false);
-        return rows.map((e) => VehicleStockRow.fromJson(e)).toList();
+        return rows
+            .map((e) => VehicleStockRow.fromJson(e))
+            .where((e) => e.quantity > 0)
+            .toList();
       } catch (_) {
         rethrow;
       }
