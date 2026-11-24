@@ -132,10 +132,14 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
                 child: Row(
                   children: [
-                    const AppIconTile(
-                      icon: Icons.receipt_long_outlined,
-                      size: 38,
-                      color: AppColors.primary,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(

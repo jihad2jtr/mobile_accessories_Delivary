@@ -16,12 +16,16 @@ class AppProductThumbnail extends StatelessWidget {
     this.size = 40,
     this.borderRadius = 8,
     this.color = AppColors.primary,
+    this.transparent = false,
+    this.fit = BoxFit.cover,
   });
 
   final String? imageUrl;
   final double size;
   final double borderRadius;
   final Color color;
+  final bool transparent;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -53,19 +57,21 @@ class AppProductThumbnail extends StatelessWidget {
         child: Container(
           width: size,
           height: size,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: AppColors.border.withValues(alpha: 0.8),
-              width: 0.8,
-            ),
-          ),
+          decoration: transparent
+              ? const BoxDecoration(color: Colors.transparent)
+              : BoxDecoration(
+                  color: color.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(borderRadius),
+                  border: Border.all(
+                    color: AppColors.border.withValues(alpha: 0.8),
+                    width: 0.8,
+                  ),
+                ),
           child: Image.network(
             url,
             width: size,
             height: size,
-            fit: BoxFit.cover,
+            fit: fit,
             loadingBuilder: (_, child, progress) {
               if (progress == null) return child;
               return Center(
@@ -75,7 +81,8 @@ class AppProductThumbnail extends StatelessWidget {
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     value: progress.expectedTotalBytes != null
-                        ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
+                        ? progress.cumulativeBytesLoaded /
+                            progress.expectedTotalBytes!
                         : null,
                   ),
                 ),
@@ -96,19 +103,21 @@ class AppProductThumbnail extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(borderRadius),
-          border: Border.all(
-            color: AppColors.border.withValues(alpha: 0.8),
-            width: 0.8,
-          ),
-        ),
+        decoration: transparent
+            ? const BoxDecoration(color: Colors.transparent)
+            : BoxDecoration(
+                color: color.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(borderRadius),
+                border: Border.all(
+                  color: AppColors.border.withValues(alpha: 0.8),
+                  width: 0.8,
+                ),
+              ),
         child: Image.memory(
           bytes,
           width: size,
           height: size,
-          fit: BoxFit.cover,
+          fit: fit,
           errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
         ),
       ),
@@ -119,18 +128,23 @@ class AppProductThumbnail extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: color.withValues(alpha: 0.25),
-          width: 0.8,
-        ),
-      ),
+      decoration: transparent
+          ? BoxDecoration(
+              color: color.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(borderRadius),
+            )
+          : BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(borderRadius),
+              border: Border.all(
+                color: color.withValues(alpha: 0.25),
+                width: 0.8,
+              ),
+            ),
       child: Center(
         child: Icon(
           Icons.inventory_2_outlined,
-          color: color,
+          color: color.withValues(alpha: 0.7),
           size: size * 0.5,
         ),
       ),

@@ -38,12 +38,30 @@ class ProductImageService {
     }
   }
 
-  /// ضغط الصورة قبل الرفع لتوفير المساحة وسرعة التحميل
-  /// يقوم بتصغير الأبعاد إلى أقصى حد 800px وضغط الجودة بصيغة JPEG
-  static Uint8List compressImage(Uint8List rawBytes, {int maxDimension = 800, int quality = 75}) {
+  /// فحص ما إذا كانت الصورة تحتوي على شفافية أو بصيغة PNG
+  static bool isPngOrHasAlpha(Uint8List rawBytes, img.Image? decoded) {
+    if (decoded != null && decoded.hasAlpha) return true;
+    if (rawBytes.length >= 8 &&
+        rawBytes[0] == 0x89 &&
+        rawBytes[1] == 0x50 &&
+        rawBytes[2] == 0x4E &&
+        rawBytes[3] == 0x47) {
+      return true;
+    }
+    return false;
+  }
+
+  /// ضغط الصورة قبل الرفع لتوفير المساحة وسرعة التحميل مع الحفاظ التام على شفافية PNG
+  static (Uint8List bytes, bool isPng) compressImage(
+    Uint8List rawBytes, {
+    int maxDimension = 800,
+    int quality = 75,
+  }) {
     try {
       final decoded = img.decodeImage(rawBytes);
-      if (decoded == null) return rawBytes;
+      if (decoded == null) return (rawBytes, false);
+
+      final hasAlpha = isPngOrHasAlpha(rawBytes, decoded);
 
       img.Image processed = decoded;
 
@@ -56,24 +74,32 @@ class ProductImageService {
         }
       }
 
-      // ضغط الصورة إلى JPEG بجودة 75%
-      final compressed = img.encodeJpg(processed, quality: quality);
-      debugPrint('Product image compressed: ${rawBytes.length} bytes -> ${compressed.length} bytes');
-      return Uint8List.fromList(compressed);
+      Uint8List compressed;
+      if (hasAlpha) {
+        // الحفاظ على شفافية صورة PNG
+        compressed = Uint8List.fromList(img.encodePng(processed, level: 6));
+        debugPrint('PNG product image preserved with transparency: ${rawBytes.length} -> ${compressed.length} bytes');
+      } else {
+        // ضغط الصورة إلى JPEG بجودة 75% للصور غير الشفافة
+        compressed = Uint8List.fromList(img.encodeJpg(processed, quality: quality));
+        debugPrint('JPEG product image compressed: ${rawBytes.length} -> ${compressed.length} bytes');
+      }
+      return (compressed, hasAlpha);
     } catch (e) {
       debugPrint('Image compression error, using raw bytes: $e');
-      return rawBytes;
+      return (rawBytes, false);
     }
   }
 
   /// معالجة ورفع صورة المنتج إلى Supabase Storage مع توفير بديل تلقائي Base64 في حال عدم إنشاء الوعاء
   Future<String> processAndUploadImage(Uint8List rawBytes) async {
-    // 1) ضغط الصورة أولاً
-    final compressedBytes = compressImage(rawBytes);
+    // 1) ضغط ومعالجة الصورة أولاً مع مراعاة صيغة PNG والشفافية
+    final (compressedBytes, isPng) = compressImage(rawBytes);
+    final ext = isPng ? 'png' : 'jpg';
+    final contentType = isPng ? 'image/png' : 'image/jpeg';
 
     // 2) محاولة الرفع إلى Supabase Storage (product-images bucket)
     try {
-      final ext = 'jpg';
       final fileName = 'p_${DateTime.now().millisecondsSinceEpoch}_${const Uuid().v4().substring(0, 6)}.$ext';
       final path = 'products/$fileName';
 
@@ -81,8 +107,8 @@ class ProductImageService {
       await storage.uploadBinary(
         path,
         compressedBytes,
-        fileOptions: const FileOptions(
-          contentType: 'image/jpeg',
+        fileOptions: FileOptions(
+          contentType: contentType,
           upsert: true,
         ),
       );
@@ -97,6 +123,6 @@ class ProductImageService {
 
     // 3) بديل ذكي: حفظ الصورة المضغوطة مباشرة كـ Data URI (Base64) داخل قاعدة البيانات
     final base64String = base64Encode(compressedBytes);
-    return 'data:image/jpeg;base64,$base64String';
+    return 'data:$contentType;base64,$base64String';
   }
 }

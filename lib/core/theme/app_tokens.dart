@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// مقاييس التصميم المركزية لنظام «مسار» / «الجملاني».
+/// مقاييس التصميم المركزية لنظام «مسار» / «الجملاني» — هوية «الدمعة العضوية (Organic Teardrop)».
 ///
-/// توفر هذه الفئة قياسات موحّدة للزوايا، المسافات، الظلال، أحجام الأيقونات
-/// والارتفاعات لتفادي القيم العشوائية وضمان التناسق البصري الكامل عبر التطبيق.
+/// توفر هذه الفئة قياسات موحّدة للزوايا، المنحنيات العضوية غير المتماثلة،
+/// المسافات، الظلال المشتتة، والارتفاعات لضمان التناسق البصري الكامل.
 class AppRadius {
   AppRadius._();
 
@@ -12,6 +12,7 @@ class AppRadius {
   static const double md = 12.0;
   static const double lg = 16.0;
   static const double xl = 20.0;
+  static const double xxl = 28.0;
   static const double full = 999.0;
 
   static const BorderRadius borderXs = BorderRadius.all(Radius.circular(xs));
@@ -20,6 +21,48 @@ class AppRadius {
   static const BorderRadius borderLg = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius borderXl = BorderRadius.all(Radius.circular(xl));
   static const BorderRadius borderFull = BorderRadius.all(Radius.circular(full));
+
+  // ─── زوايا الدمعة العضوية (Organic Teardrop Radii) ───
+
+  /// زوايا كرت المنتج الدمعي الأساسي (نمط A: 40px 14px 40px 14px)
+  static const BorderRadius teardropCardA = BorderRadius.only(
+    topLeft: Radius.circular(40),
+    topRight: Radius.circular(14),
+    bottomRight: Radius.circular(40),
+    bottomLeft: Radius.circular(14),
+  );
+
+  /// زوايا كرت المنتج الدمعي المتناوب (نمط B: 14px 40px 14px 40px)
+  static const BorderRadius teardropCardB = BorderRadius.only(
+    topLeft: Radius.circular(14),
+    topRight: Radius.circular(40),
+    bottomRight: Radius.circular(14),
+    bottomLeft: Radius.circular(40),
+  );
+
+  /// زوايا هيكل الشريط السفلي العائم (32px 14px 32px 14px)
+  static const BorderRadius teardropBar = BorderRadius.only(
+    topLeft: Radius.circular(32),
+    topRight: Radius.circular(14),
+    bottomRight: Radius.circular(32),
+    bottomLeft: Radius.circular(14),
+  );
+
+  /// زوايا زر إنشاء فاتورة المركزي العائم (28px 28px 6px 28px)
+  static const BorderRadius teardropFab = BorderRadius.only(
+    topLeft: Radius.circular(28),
+    topRight: Radius.circular(28),
+    bottomRight: Radius.circular(6),
+    bottomLeft: Radius.circular(28),
+  );
+
+  /// زوايا كبسولة التبويب النشط في الشريط السفلي (14px 4px 14px 4px)
+  static const BorderRadius teardropActiveTab = BorderRadius.only(
+    topLeft: Radius.circular(14),
+    topRight: Radius.circular(4),
+    bottomRight: Radius.circular(14),
+    bottomLeft: Radius.circular(4),
+  );
 }
 
 class AppSpacing {
@@ -46,7 +89,7 @@ class AppHeights {
   static const double button = 46.0;
   static const double buttonSm = 36.0;
   static const double input = 48.0;
-  static const double bottomBar = 68.0;
+  static const double bottomBar = 70.0;
   static const double appBar = 56.0;
   static const double iconTile = 40.0;
   static const double chip = 28.0;
@@ -84,16 +127,43 @@ class AppShadows {
     ),
   ];
 
-  /// ظل بطاقات القوائم والأقسام (شبه مسطح)
+  /// ظل كروت المنتجات العضوية (مشتت وفائق النعومة)
+  static const List<BoxShadow> teardropCard = [
+    BoxShadow(
+      color: Color(0x0A000000),
+      blurRadius: 20,
+      offset: Offset(0, 4),
+    ),
+  ];
+
+  /// ظل بطاقات القوائم والأقسام
   static const List<BoxShadow> card = [
     BoxShadow(
       color: Color(0x07000000),
-      blurRadius: 6,
+      blurRadius: 8,
       offset: Offset(0, 2),
     ),
   ];
 
-  /// ظل العناصر المرتفعة كالأزرار البارزة والشريط السفلي
+  /// ظل المنصة العائمة للشريط السفلي (عميق وفخم)
+  static const List<BoxShadow> floatingBar = [
+    BoxShadow(
+      color: Color(0x1F192231),
+      blurRadius: 30,
+      offset: Offset(0, 12),
+    ),
+  ];
+
+  /// وهج دافئ لزر إنشاء الفاتورة (+)
+  static const List<BoxShadow> fabGlow = [
+    BoxShadow(
+      color: Color(0x73F37A20),
+      blurRadius: 22,
+      offset: Offset(0, 10),
+    ),
+  ];
+
+  /// ظل العناصر المرتفعة
   static const List<BoxShadow> elevated = [
     BoxShadow(
       color: Color(0x0A000000),

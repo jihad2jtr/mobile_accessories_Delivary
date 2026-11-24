@@ -46,10 +46,10 @@ class AppTheme {
       onErrorContainer: AppColors.danger,
       outline: AppColors.borderStrong,
       outlineVariant: AppColors.border,
-      shadow: const Color(0x1A2B211C),
-      scrim: const Color(0x662B211C),
-      inverseSurface: AppColors.navy,
-      onInverseSurface: const Color(0xFFF7F3EF),
+      shadow: const Color(0x1A192231),
+      scrim: const Color(0x66192231),
+      inverseSurface: AppColors.darkSlate,
+      onInverseSurface: AppColors.background,
       inversePrimary: AppColors.primaryLight,
     );
 

@@ -1,6 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/config/app_env.dart';
 import '../../core/errors/app_error.dart';
@@ -218,6 +224,8 @@ class _ProductRow extends StatelessWidget {
               imageUrl: product.imageUrl,
               size: 38,
               borderRadius: 8,
+              transparent: true,
+              fit: BoxFit.contain,
               color: product.isActive ? AppColors.primary : AppColors.muted,
             ),
             const SizedBox(width: 10),
@@ -420,6 +428,185 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
       } else {
         _duplicateSkuProduct = found;
       }
+    }
+  }
+
+  bool _isDownloading = false;
+
+  Future<void> _downloadImage() async {
+    final url = _imageUrl?.trim();
+    if (url == null || url.isEmpty) {
+      AppFeedback.info(context, 'لا توجد صورة لتنزيلها');
+      return;
+    }
+
+    setState(() => _isDownloading = true);
+    HapticFeedback.lightImpact();
+
+    try {
+      Uint8List? bytes;
+
+      if (url.startsWith('data:image')) {
+        final commaIdx = url.indexOf(',');
+        if (commaIdx != -1) {
+          bytes = base64Decode(url.substring(commaIdx + 1));
+        }
+      } else if (url.startsWith('http://') || url.startsWith('https://')) {
+        final client = HttpClient();
+        final request = await client.getUrl(Uri.parse(url));
+        final response = await request.close();
+        if (response.statusCode == 200) {
+          bytes = await consolidateHttpClientResponseBytes(response);
+        } else {
+          throw Exception('تعذر جلب الصورة من الخادم (${response.statusCode})');
+        }
+      }
+
+      if (bytes == null || bytes.isEmpty) {
+        throw Exception('تعذر استخراج بيانات الصورة');
+      }
+
+      final rawName = _name.text.trim().isNotEmpty
+          ? _name.text.trim()
+          : (_sku.text.trim().isNotEmpty ? _sku.text.trim() : 'product');
+      final cleanName = rawName.replaceAll(RegExp(r'[\\/:*?"<>| ]'), '_');
+      final fileName = 'product_${cleanName}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      // 1. محاولة الحفظ في مجلد Download العام (أندرويد)
+      final androidDownload = Directory('/storage/emulated/0/Download');
+      if (await androidDownload.exists()) {
+        final file = File('${androidDownload.path}/$fileName');
+        await file.writeAsBytes(bytes);
+      } else {
+        // 2. محاولة الحفظ في مجلد Pictures العام
+        final androidPictures = Directory('/storage/emulated/0/Pictures');
+        if (await androidPictures.exists()) {
+          final file = File('${androidPictures.path}/$fileName');
+          await file.writeAsBytes(bytes);
+        } else {
+          // 3. مجلد التنزيلات/المستندات عبر path_provider
+          final dir = await getDownloadsDirectory() ??
+              await getApplicationDocumentsDirectory();
+          final file = File('${dir.path}/$fileName');
+          await file.writeAsBytes(bytes);
+        }
+      }
+
+      setState(() => _isDownloading = false);
+
+      if (mounted) {
+        AppFeedback.success(
+          context,
+          'تم تنزيل الصورة بنجاح في مجلد التنزيلات (Downloads):\n$fileName',
+        );
+      }
+    } catch (e) {
+      setState(() => _isDownloading = false);
+      if (mounted) {
+        AppFeedback.error(context, 'فشل تنزيل الصورة: $e');
+      }
+    }
+  }
+
+  Future<void> _showChangeImagePickerOptions() async {
+    HapticFeedback.lightImpact();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'تغيير صورة المنتج',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.primary,
+                  ),
+                ),
+                title: const Text(
+                  'اختيار من المعرض',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'اختر صورة واضحة من ألبوم الصور بالهاتف',
+                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                ),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+              const SizedBox(height: 4),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: AppColors.primary,
+                  ),
+                ),
+                title: const Text(
+                  'التقاط بالكاميرا',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'تصوير المنتج مباشرة بكاميرا الهاتف',
+                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                ),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (source != null) {
+      await _pickImage(source);
     }
   }
 
@@ -764,6 +951,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         imageUrl: _imageUrl,
                         size: 64,
                         borderRadius: 10,
+                        transparent: true,
+                        fit: BoxFit.contain,
                       ),
                       Positioned(
                         bottom: 2,
@@ -817,13 +1006,60 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         const SizedBox(height: 6),
                         Row(
                           children: [
+                            // 1. زر تنزيل الصورة
                             InkWell(
                               borderRadius: BorderRadius.circular(6),
-                              onTap: () => _pickImage(ImageSource.camera),
+                              onTap: _isDownloading ? null : _downloadImage,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_isDownloading)
+                                      const SizedBox(
+                                        width: 11,
+                                        height: 11,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.5,
+                                          color: AppColors.navy,
+                                        ),
+                                      )
+                                    else
+                                      const Icon(
+                                        Icons.file_download_outlined,
+                                        size: 13,
+                                        color: AppColors.navy,
+                                      ),
+                                    const SizedBox(width: 4),
+                                    const Text(
+                                      'تنزيل',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.navy,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // 2. زر تغيير الصورة (يدعم المعرض والكاميرا)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: _showChangeImagePickerOptions,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
                                   color: AppColors.surface,
@@ -831,17 +1067,18 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.camera_alt_outlined,
-                                      size: 12,
+                                      Icons.edit_outlined,
+                                      size: 13,
                                       color: AppColors.primary,
                                     ),
-                                    SizedBox(width: 3),
+                                    SizedBox(width: 4),
                                     Text(
                                       'تغيير',
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.primary,
                                       ),
@@ -851,13 +1088,14 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               ),
                             ),
                             const SizedBox(width: 6),
+                            // 3. زر إزالة الصورة
                             InkWell(
                               borderRadius: BorderRadius.circular(6),
                               onTap: () => setState(() => _imageUrl = null),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
                                   color: AppColors.danger.withValues(
@@ -866,17 +1104,18 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       Icons.delete_outline_rounded,
-                                      size: 12,
+                                      size: 13,
                                       color: AppColors.danger,
                                     ),
-                                    SizedBox(width: 3),
+                                    SizedBox(width: 4),
                                     Text(
                                       'إزالة',
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.danger,
                                       ),

@@ -8,6 +8,7 @@ import '../../data/models/catalog_models.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/app_barcode_scanner.dart';
+import '../../widgets/app_product_image.dart';
 import '../shell/app_shell.dart';
 
 class VehicleStockPage extends ConsumerStatefulWidget {
@@ -20,6 +21,8 @@ class VehicleStockPage extends ConsumerStatefulWidget {
 class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
   final _searchCtrl = TextEditingController();
   String _query = '';
+  bool _isGrid = true;
+  bool _filterSpecialOnly = false;
 
   @override
   void dispose() {
@@ -33,6 +36,16 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
 
     return AppShell(
       title: 'مخزون السيارة',
+      actions: [
+        IconButton(
+          tooltip: _isGrid ? 'عرض كقائمة' : 'عرض ككروت دمعية',
+          icon: Icon(
+            _isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            color: AppColors.primary,
+          ),
+          onPressed: () => setState(() => _isGrid = !_isGrid),
+        ),
+      ],
       body: ctxAsync.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(
@@ -47,117 +60,180 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
             );
           }
           final vehicleId = ctx.vehicle!.id;
-          return Column(
-            children: [
-              _SearchBar(
-                controller: _searchCtrl,
-                query: _query,
-                vehicleName:
-                    '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
-                onChanged: (v) => setState(() => _query = v),
-                onClear: () {
-                  _searchCtrl.clear();
-                  setState(() => _query = '');
-                },
-                onScan: (scanned) {
-                  _searchCtrl.text = scanned;
-                  setState(() => _query = scanned);
-                },
-              ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: () async {
-                    ref.invalidate(vehicleStockProvider(vehicleId));
-                    await ref.read(vehicleStockProvider(vehicleId).future);
-                  },
-                  child: ref.watch(vehicleStockProvider(vehicleId)).when(
-                        loading: () => const LoadingView(),
-                        error: (e, _) => ErrorView(
-                          message: describeError(e),
-                          onRetry: () =>
-                              ref.invalidate(vehicleStockProvider(vehicleId)),
-                        ),
-                        data: (rows) {
-                          final term = _query.trim().toLowerCase();
-                          final filtered = term.isEmpty
-                              ? rows
-                              : rows
-                                  .where((r) =>
-                                      r.productName
-                                          .toLowerCase()
-                                          .contains(term) ||
-                                      (r.barcode ?? '')
-                                          .toLowerCase()
-                                          .contains(term) ||
-                                      (r.sku ?? '')
-                                          .toLowerCase()
-                                          .contains(term))
-                                  .toList();
+          final vehicleInfo =
+              '${ctx.vehicle!.name} (${ctx.vehicle!.plateNumber})';
 
-                          if (filtered.isEmpty) {
-                            return const EmptyState(
-                              message: 'لا توجد أصناف في السيارة',
-                              icon: Icons.inventory_2_outlined,
-                            );
-                          }
-
-                          final totalQty = filtered.fold<int>(
-                              0, (s, r) => s + r.quantity);
-                          final lowCount =
-                              filtered.where((r) => r.isLow).length;
-
-                          return ListView(
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: StatTile(
-                                      label: 'عدد الأصناف',
-                                      value: '${filtered.length}',
-                                      icon: Icons.category_outlined,
-                                      color: AppColors.info,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: StatTile(
-                                      label: 'إجمالي القطع',
-                                      value: Fmt.qty(totalQty),
-                                      icon: Icons.inventory_2_outlined,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: StatTile(
-                                      label: 'أصناف منخفضة',
-                                      value: '$lowCount',
-                                      icon: Icons.warning_amber_rounded,
-                                      color: lowCount > 0
-                                          ? AppColors.danger
-                                          : AppColors.success,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              UnifiedList(
-                                children: [
-                                  for (final row in filtered)
-                                    _StockRow(row: row),
-                                ],
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+          return ref.watch(vehicleStockProvider(vehicleId)).when(
+                loading: () => const LoadingView(),
+                error: (e, _) => ErrorView(
+                  message: describeError(e),
+                  onRetry: () =>
+                      ref.invalidate(vehicleStockProvider(vehicleId)),
                 ),
-              ),
-            ],
-          );
+                data: (rows) {
+                  final term = _query.trim().toLowerCase();
+                  var filtered = term.isEmpty
+                      ? rows
+                      : rows
+                          .where((r) =>
+                              r.productName.toLowerCase().contains(term) ||
+                              (r.barcode ?? '').toLowerCase().contains(term) ||
+                              (r.sku ?? '').toLowerCase().contains(term))
+                          .toList();
+
+                  final lowCount = rows.where((r) => r.isLow).length;
+
+                  if (_filterSpecialOnly) {
+                    filtered = filtered.where((r) => r.isLow).toList();
+                  }
+
+                  final totalQty =
+                      filtered.fold<int>(0, (s, r) => s + r.quantity);
+
+                  return Column(
+                    children: [
+                      // شريط البحث المصغر + بطاقات الإحصائيات المصغرة في أعلى الصفحة
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _SearchBar(
+                              controller: _searchCtrl,
+                              query: _query,
+                              vehicleName: vehicleInfo,
+                              onChanged: (v) => setState(() => _query = v),
+                              onClear: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
+                              onScan: (scanned) {
+                                _searchCtrl.text = scanned;
+                                setState(() => _query = scanned);
+                              },
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: CompactStatChip(
+                                    label: 'عدد الأصناف',
+                                    value: '${filtered.length}',
+                                    icon: Icons.category_outlined,
+                                    color: AppColors.info,
+                                    isActive: !_filterSpecialOnly,
+                                    onTap: () {
+                                      if (_filterSpecialOnly) {
+                                        setState(
+                                            () => _filterSpecialOnly = false);
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: CompactStatChip(
+                                    label: 'إجمالي القطع',
+                                    value: Fmt.qty(totalQty),
+                                    icon: Icons.inventory_2_outlined,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: CompactStatChip(
+                                    label: 'أصناف خاصة',
+                                    value: '$lowCount',
+                                    icon: Icons.star_rounded,
+                                    color: lowCount > 0
+                                        ? AppColors.warning
+                                        : AppColors.success,
+                                    isActive: _filterSpecialOnly,
+                                    onTap: () {
+                                      setState(() => _filterSpecialOnly =
+                                          !_filterSpecialOnly);
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      // قائمة المنتجات مع التمرير المستقل
+                      Expanded(
+                        child: RefreshIndicator(
+                          onRefresh: () async {
+                            ref.invalidate(vehicleStockProvider(vehicleId));
+                            await ref
+                                .read(vehicleStockProvider(vehicleId).future);
+                          },
+                          child: filtered.isEmpty
+                              ? Center(
+                                  child: SingleChildScrollView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    child: EmptyState(
+                                      message: _filterSpecialOnly
+                                          ? 'لا توجد أصناف خاصة أو منخفضة في السيارة'
+                                          : _query.isNotEmpty
+                                              ? 'لا توجد أصناف مطابقة للبحث'
+                                              : 'لا توجد أصناف في السيارة',
+                                      icon: _filterSpecialOnly
+                                          ? Icons.verified_rounded
+                                          : Icons.inventory_2_outlined,
+                                    ),
+                                  ),
+                                )
+                              : _isGrid
+                                  ? GridView.builder(
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 6, 16, 90),
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                        childAspectRatio: 0.70,
+                                      ),
+                                      itemCount: filtered.length,
+                                      itemBuilder: (context, index) {
+                                        final row = filtered[index];
+                                        return TeardropProductCard(
+                                          name: row.productName,
+                                          price: row.defaultPrice,
+                                          quantity: row.quantity,
+                                          sku: row.sku,
+                                          barcode: row.barcode,
+                                          category: row.category,
+                                          imageUrl: row.imageUrl,
+                                          isAlt: index % 2 == 1,
+                                          salt: index,
+                                          showAddButton: false,
+                                        );
+                                      },
+                                    )
+                                  : ListView.builder(
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 6, 16, 90),
+                                      itemCount: filtered.length,
+                                      itemBuilder: (context, index) {
+                                        final row = filtered[index];
+                                        return _StockRow(row: row);
+                                      },
+                                    ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              );
         },
       ),
     );
@@ -183,52 +259,41 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSearchField(
+      controller: controller,
+      hintText: 'ابحث في $vehicleName...',
+      onChanged: onChanged,
+      isCompact: true,
+      suffixWidget: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            vehicleName,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.muted,
+          if (query.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.clear_rounded, size: 16),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: onClear,
             ),
-          ),
-          const SizedBox(height: 5),
-          AppSearchField(
-            controller: controller,
-            hintText: 'ابحث بالاسم أو الباركود...',
-            onChanged: onChanged,
-            suffixWidget: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (query.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.clear_rounded, size: 16),
-                    onPressed: onClear,
-                  ),
-                IconButton(
-                  tooltip: 'مسح الباركود للبحث',
-                  icon: const Icon(
-                    Icons.qr_code_scanner_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  onPressed: () async {
-                    final scanned = await showBarcodeScanner(
-                      context,
-                      title: 'مسح باركود صنف بالسيارة',
-                    );
-                    if (scanned != null && scanned.isNotEmpty) {
-                      onScan(scanned);
-                    }
-                  },
-                ),
-              ],
+          IconButton(
+            tooltip: 'مسح الباركود للبحث',
+            icon: const Icon(
+              Icons.qr_code_scanner_rounded,
+              color: AppColors.primary,
+              size: 18,
             ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () async {
+              final scanned = await showBarcodeScanner(
+                context,
+                title: 'مسح باركود صنف بالسيارة',
+              );
+              if (scanned != null && scanned.isNotEmpty) {
+                onScan(scanned);
+              }
+            },
           ),
+          const SizedBox(width: 4),
         ],
       ),
     );
@@ -252,20 +317,29 @@ class _StockRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
       child: Row(
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: color.withValues(alpha: 0.3)),
+          if (row.imageUrl != null && row.imageUrl!.isNotEmpty)
+            AppProductThumbnail(
+              imageUrl: row.imageUrl,
+              size: 28,
+              borderRadius: 6,
+              transparent: true,
+              fit: BoxFit.contain,
+            )
+          else
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: color.withValues(alpha: 0.3)),
+              ),
+              child: Icon(
+                Icons.inventory_2_outlined,
+                color: color,
+                size: 15,
+              ),
             ),
-            child: Icon(
-              Icons.inventory_2_outlined,
-              color: color,
-              size: 15,
-            ),
-          ),
           const SizedBox(width: 9),
           Expanded(
             child: Column(

@@ -25,6 +25,7 @@ class CentralStockPage extends ConsumerStatefulWidget {
 class _CentralStockPageState extends ConsumerState<CentralStockPage> {
   final _searchCtrl = TextEditingController();
   String _query = '';
+  bool _filterSpecialOnly = false;
 
   @override
   void dispose() {
@@ -50,138 +51,175 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
           icon: const Icon(Icons.refresh),
         ),
       ],
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: AppSearchField(
-              controller: _searchCtrl,
-              hintText: 'ابحث بالاسم أو الباركود...',
-              onChanged: (v) => setState(() => _query = v),
-              suffixWidget: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_query.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
-                  IconButton(
-                    tooltip: 'مسح الباركود للبحث',
-                    icon: const Icon(
-                      Icons.qr_code_scanner_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                    onPressed: () async {
-                      final scanned = await showBarcodeScanner(
-                        context,
-                        title: 'مسح باركود منتج في المستودع',
-                      );
-                      if (scanned != null && scanned.isNotEmpty) {
-                        _searchCtrl.text = scanned;
-                        setState(() => _query = scanned);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async {
-                ref.invalidate(centralStockProvider);
-                await ref.read(centralStockProvider.future);
-              },
-              child: async.when(
-                loading: () => const LoadingView(),
-                error: (e, _) => ErrorView(
-                  message: describeError(e),
-                  onRetry: () => ref.invalidate(centralStockProvider),
-                ),
-                data: (all) {
-                  final term = _query.trim().toLowerCase();
-                  final rows = term.isEmpty
-                      ? all
-                      : all
-                          .where((r) =>
-                              r.product.name.toLowerCase().contains(term) ||
-                              (r.product.sku ?? '')
-                                  .toLowerCase()
-                                  .contains(term))
-                          .toList();
+      body: async.when(
+        loading: () => const LoadingView(),
+        error: (e, _) => ErrorView(
+          message: describeError(e),
+          onRetry: () => ref.invalidate(centralStockProvider),
+        ),
+        data: (all) {
+          final term = _query.trim().toLowerCase();
+          var rows = term.isEmpty
+              ? all
+              : all
+                  .where((r) =>
+                      r.product.name.toLowerCase().contains(term) ||
+                      (r.product.sku ?? '').toLowerCase().contains(term) ||
+                      (r.product.barcode ?? '').toLowerCase().contains(term))
+                  .toList();
 
-                  if (rows.isEmpty) {
-                    return const EmptyState(
-                      message: 'لا توجد منتجات',
-                      icon: Icons.warehouse_outlined,
-                    );
-                  }
+          final lowCount = all.where((r) => r.isLow).length;
 
-                  final totalQty =
-                      rows.fold<int>(0, (s, r) => s + r.quantity);
-                  final lowCount = rows.where((r) => r.isLow).length;
+          if (_filterSpecialOnly) {
+            rows = rows.where((r) => r.isLow).toList();
+          }
 
-                  return ListView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
-                    children: [
-                      Row(
+          final totalQty = rows.fold<int>(0, (s, r) => s + r.quantity);
+
+          return Column(
+            children: [
+              // شريط البحث المصغر + الإحصائيات المصغرة في أعلى الصفحة
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppSearchField(
+                      controller: _searchCtrl,
+                      hintText: 'ابحث بالاسم أو الباركود أو الرمز...',
+                      onChanged: (v) => setState(() => _query = v),
+                      isCompact: true,
+                      suffixWidget: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: StatTile(
-                              label: 'الأصناف',
-                              value: '${rows.length}',
-                              icon: Icons.category_outlined,
-                              color: AppColors.info,
+                          if (_query.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 16),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                  minWidth: 28, minHeight: 28),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: StatTile(
-                              label: 'إجمالي القطع',
-                              value: Fmt.qty(totalQty),
-                              icon: Icons.inventory_outlined,
+                          IconButton(
+                            tooltip: 'مسح الباركود للبحث',
+                            icon: const Icon(
+                              Icons.qr_code_scanner_rounded,
                               color: AppColors.primary,
+                              size: 18,
                             ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                                minWidth: 28, minHeight: 28),
+                            onPressed: () async {
+                              final scanned = await showBarcodeScanner(
+                                context,
+                                title: 'مسح باركود منتج في المستودع',
+                              );
+                              if (scanned != null && scanned.isNotEmpty) {
+                                _searchCtrl.text = scanned;
+                                setState(() => _query = scanned);
+                              }
+                            },
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: StatTile(
-                              label: 'منخفضة',
-                              value: '$lowCount',
-                              icon: Icons.warning_amber_rounded,
-                              color: lowCount > 0
-                                  ? AppColors.danger
-                                  : AppColors.success,
-                            ),
-                          ),
+                          const SizedBox(width: 4),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      UnifiedList(
-                        children: [
-                          for (final row in rows)
-                            _StockRow(
-                              row: row,
-                              onReceive: () => _receive(row),
-                              onAdjust: () => _adjust(row),
-                              onLoadToVehicle: () => _loadToVehicle(row),
-                            ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CompactStatChip(
+                            label: 'عدد الأصناف',
+                            value: '${rows.length}',
+                            icon: Icons.category_outlined,
+                            color: AppColors.info,
+                            isActive: !_filterSpecialOnly,
+                            onTap: () {
+                              if (_filterSpecialOnly) {
+                                setState(() => _filterSpecialOnly = false);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: CompactStatChip(
+                            label: 'إجمالي القطع',
+                            value: Fmt.qty(totalQty),
+                            icon: Icons.inventory_outlined,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: CompactStatChip(
+                            label: 'أصناف خاصة',
+                            value: '$lowCount',
+                            icon: Icons.star_rounded,
+                            color: lowCount > 0
+                                ? AppColors.warning
+                                : AppColors.success,
+                            isActive: _filterSpecialOnly,
+                            onTap: () {
+                              setState(
+                                  () => _filterSpecialOnly = !_filterSpecialOnly);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ],
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(centralStockProvider);
+                    await ref.read(centralStockProvider.future);
+                  },
+                  child: rows.isEmpty
+                      ? Center(
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: EmptyState(
+                              message: _filterSpecialOnly
+                                  ? 'لا توجد أصناف خاصة أو منخفضة في المستودع'
+                                  : _query.isNotEmpty
+                                      ? 'لا توجد أصناف مطابقة للبحث'
+                                      : 'لا توجد منتجات',
+                              icon: _filterSpecialOnly
+                                  ? Icons.verified_rounded
+                                  : Icons.warehouse_outlined,
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                          children: [
+                            UnifiedList(
+                              children: [
+                                for (final row in rows)
+                                  _StockRow(
+                                    row: row,
+                                    onReceive: () => _receive(row),
+                                    onAdjust: () => _adjust(row),
+                                    onLoadToVehicle: () => _loadToVehicle(row),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
 import '../../core/utils/formatters.dart';
@@ -29,7 +30,20 @@ class ReceiptBuilder {
     final doc = _Document(width: widthPx, padding: _padding);
     final base = widthPx >= width80 ? 20.0 : 17.0;
 
-    // ---------- الرأس ----------
+    // ---------- شعار الفاتورة والرأس ----------
+    try {
+      final logoBytes = await rootBundle.load('assets/images/logo.png');
+      final codec = await ui.instantiateImageCodec(
+        logoBytes.buffer.asUint8List(),
+        targetWidth: (widthPx >= width80 ? 140 : 100).round(),
+      );
+      final frame = await codec.getNextFrame();
+      doc.add(_ImageNode(frame.image, targetHeight: widthPx >= width80 ? 90 : 68));
+      doc.add(_SpaceNode(4));
+    } catch (e) {
+      debugPrint('Receipt logo load error: $e');
+    }
+
     doc.add(
       _TextNode(
         companyName,
@@ -98,7 +112,7 @@ class ReceiptBuilder {
       _TableRowNode(
         cells: [
           _Cell(
-            'الصنف',
+            'الصنف / الرمز',
             flex: 5,
             bold: true,
             size: base,
@@ -132,13 +146,16 @@ class ReceiptBuilder {
     doc.add(_DividerNode(padY: 3, dashed: true));
 
     for (final item in invoice.items) {
+      final skuPart = (item.sku != null && item.sku!.trim().isNotEmpty)
+          ? '\n[${item.sku!.trim()}]'
+          : '';
       doc.add(
         _TableRowNode(
           cells: [
             _Cell(
-              item.productName,
+              '${item.productName}$skuPart',
               flex: 5,
-              size: base,
+              size: base * 0.95,
               align: TextAlign.right,
             ),
             _Cell(
@@ -338,6 +355,40 @@ abstract class _Node {
   void paint(Canvas canvas, double y, double padX, double contentWidth);
 }
 
+class _ImageNode extends _Node {
+  _ImageNode(this.image, {this.targetHeight = 90});
+
+  final ui.Image image;
+  final double targetHeight;
+  double _drawWidth = 0;
+  double _drawHeight = 0;
+
+  @override
+  void measure(double contentWidth) {
+    final aspect = image.width / image.height;
+    _drawHeight = targetHeight;
+    _drawWidth = _drawHeight * aspect;
+    if (_drawWidth > contentWidth) {
+      _drawWidth = contentWidth;
+      _drawHeight = _drawWidth / aspect;
+    }
+    height = _drawHeight + 6;
+  }
+
+  @override
+  void paint(Canvas canvas, double y, double padX, double contentWidth) {
+    final x = padX + (contentWidth - _drawWidth) / 2;
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    final dst = Rect.fromLTWH(x, y + 2, _drawWidth, _drawHeight);
+    canvas.drawImageRect(image, src, dst, Paint());
+  }
+}
+
 class _SpaceNode extends _Node {
   _SpaceNode(this.space);
   final double space;
@@ -467,7 +518,7 @@ class _TableRowNode extends _Node {
         ),
         textDirection: TextDirection.rtl,
         textAlign: cell.align,
-        maxLines: 2,
+        maxLines: 4,
         ellipsis: '…',
       )..layout(minWidth: w, maxWidth: w);
       _painters.add(p);

@@ -1,76 +1,116 @@
 import 'package:flutter/material.dart';
 
-/// لوحة ألوان «مسار» / «الجملاني» — هوية «الورق الدافئ والتراكوتا».
+/// لوحة ألوان «مسار» / «الجملاني» — هوية «الدمعة العضوية والباستيل الداكن».
 ///
-/// نظام لوني هادئ ومتماسك: برتقالي محروق مائل للحمرة كلون أساسي،
-/// ورمادي دافئ عميق للنصوص، وخلفيات ورقية كريمية، مع ألوان حالة
-/// منخفضة التشبّع تحافظ على الوضوح دون إجهاد العين.
-///
-/// جميع الألوان تُدار من هنا فقط. لتغيير الهوية لاحقاً يكفي تعديل
-/// قيم هذه الفئة، وستنعكس تلقائياً على كل الشاشات والمكوّنات.
+/// نظام لوني عصري فخم:
+/// - برتقالي حيوي متوهج #F37A20 مع تدرج للزر الرئيسي (+).
+/// - كحلي فحمي عميق #192231 للنصوص والكبسولات الداكنة.
+/// - خلفية ورقية عاجية دافئة #FBF9F5 مريحة تحت أشعة الشمس.
+/// - خلفيات باستيل ناعمة لكروت المنتجات (نعناعي، خوخي، ثلجي، ليلكي).
+/// - ألوان حالات دلالية واضحة ومتوازنة.
 class AppColors {
   AppColors._();
 
-  // ─── الأساسية: برتقالي تراكوتا محروق ───
-  static const Color primary = Color(0xFFBE4B2A); // لون العلامة الأساسي
-  static const Color primaryDark = Color(0xFF9C3A1F); // حالة الضغط
-  static const Color primaryLight = Color(0xFFD96F4C); // لمسات فاتحة
-  static const Color primarySoft = Color(0xFFFBEEE8); // خلفية ناعمة للعناصر النشطة
-  static const Color primaryBorder = Color(0xFFEEC9B9);
+  // ─── الأساسية: برتقالي حيوي وتدرجه ───
+  static const Color primary = Color(0xFFF37A20); // لون العلامة وأزرار الحث على الشراء
+  static const Color primaryDark = Color(0xFFE66C12); // حالة الضغط ونهاية التدرج
+  static const Color primaryLight = Color(0xFFFF8C38); // بداية التدرج ولمسات فاتحة
+  static const Color primarySoft = Color(0xFFFEF3EB); // خلفية ناعمة خفيفة بلون الخوخ
+  static const Color primaryBorder = Color(0xFFFCD9C0);
 
-  // ─── الحبر الدافئ (بديل الكحلي القديم بنفس الأسماء للتوافق) ───
-  static const Color navy = Color(0xFF2B211C); // نص أساسي بنّي فحمي عميق
-  static const Color navyLight = Color(0xFF3D3029);
-  static const Color navyMuted = Color(0xFF5A4B42);
+  /// تدرج الزر الرئيسي العائم (+)
+  static const LinearGradient primaryGradient = LinearGradient(
+    colors: [Color(0xFFFF8C38), Color(0xFFE66C12)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  // ─── الكحلي الفحمي العميق (Dark Slate / Charcoal) ───
+  static const Color darkSlate = Color(0xFF192231); // نصوص أساسية وكبسولات السعر
+  static const Color darkSlateCard = Color(0xFF1F2937); // الرؤوس الداكنة
+  static const Color darkSlateMuted = Color(0xFF2D3748);
+
+  // أسماء التوافق القديمة (navy)
+  static const Color navy = Color(0xFF192231);
+  static const Color navyLight = Color(0xFF1F2937);
+  static const Color navyMuted = Color(0xFF4B5563);
 
   // ─── الخلفيات والأسطح الورقية ───
-  static const Color background = Color(0xFFF7F3EF); // ورق دافئ مريح
+  static const Color background = Color(0xFFFBF9F5); // خلفية دافئة عاجية ناعمة مريحة للشمس
   static const Color surface = Color(0xFFFFFFFF); // أسطح بيضاء نقية
-  static const Color surfaceSubtle = Color(0xFFF2ECE6); // أسطح ثانوية دافئة
-  static const Color surfaceMuted = Color(0xFFECE4DC);
+  static const Color surfaceSubtle = Color(0xFFF7F5F0); // أسطح ثانوية ناعمة
+  static const Color surfaceMuted = Color(0xFFECEAE4);
 
-  // ─── الحالات الدلالية (درجات أرضية متزنة) ───
-  static const Color success = Color(0xFF2F7D5C);
-  static const Color successSoft = Color(0xFFEDF6F1);
-  static const Color successBorder = Color(0xFFC6E3D4);
+  // ─── خلفيات كروت المنتجات الباستيل (Product Card Pastels) ───
+  static const Color pastelMint = Color(0xFFEBF6F2);    // سماعات وملحقات صوت
+  static const Color pastelPeach = Color(0xFFFDF1E6);   // شواحن جدارية وبطاريات
+  static const Color pastelIceGray = Color(0xFFECEEF2); // كيابل وتوصيلات
+  static const Color pastelLilac = Color(0xFFEFEFF8);   // كفرات وحمايات
 
-  static const Color warning = Color(0xFFA76A14);
-  static const Color warningSoft = Color(0xFFFBF3E3);
-  static const Color warningBorder = Color(0xFFECD8AE);
+  // ─── الحالات الدلالية ───
+  static const Color success = Color(0xFF10B981);
+  static const Color successSoft = Color(0xFFE6F8EF);
+  static const Color successBorder = Color(0xFFA7F3D0);
 
-  static const Color danger = Color(0xFFB33939);
-  static const Color dangerSoft = Color(0xFFFBEDED);
-  static const Color dangerBorder = Color(0xFFEDC6C6);
+  static const Color warning = Color(0xFFF59E0B);
+  static const Color warningSoft = Color(0xFFFEF3C7);
+  static const Color warningBorder = Color(0xFFFDE68A);
 
-  static const Color info = Color(0xFF3F6C8A);
-  static const Color infoSoft = Color(0xFFEEF3F7);
-  static const Color infoBorder = Color(0xFFCADBE5);
+  static const Color danger = Color(0xFFEF4444);
+  static const Color dangerSoft = Color(0xFFFEE2E2);
+  static const Color dangerBorder = Color(0xFFFECACA);
 
-  static const Color accent = Color(0xFF4E7A72); // أخضر مزرق هادئ
-  static const Color accentSoft = Color(0xFFEEF5F3);
-  static const Color accentBorder = Color(0xFFC9DED9);
+  static const Color draft = Color(0xFF6B7280);
+  static const Color draftSoft = Color(0xFFF3F4F6);
 
-  static const Color purple = Color(0xFF6E5A86);
-  static const Color purpleSoft = Color(0xFFF3EFF7);
-  static const Color purpleBorder = Color(0xFFDCD2E8);
+  static const Color info = Color(0xFF3B82F6);
+  static const Color infoSoft = Color(0xFFEFF6FF);
+  static const Color infoBorder = Color(0xFFBFDBFE);
+
+  static const Color accent = Color(0xFF10B981);
+  static const Color accentSoft = Color(0xFFE6F8EF);
+  static const Color accentBorder = Color(0xFFA7F3D0);
+
+  static const Color purple = Color(0xFF8B5CF6);
+  static const Color purpleSoft = Color(0xFFF5F3FF);
+  static const Color purpleBorder = Color(0xFFDDD6FE);
 
   // ─── المحايدة والحدود ───
-  static const Color textPrimary = Color(0xFF2B211C);
-  static const Color textSecondary = Color(0xFF6B5A50);
-  static const Color muted = Color(0xFF857166);
-  static const Color border = Color(0xFFE7DED6);
-  static const Color borderSubtle = Color(0xFFF1EAE4);
-  static const Color borderStrong = Color(0xFFD5C8BD);
-  static const Color divider = Color(0xFFEFE8E1);
+  static const Color textPrimary = Color(0xFF192231);
+  static const Color textSecondary = Color(0xFF4B5563);
+  static const Color muted = Color(0xFF9CA3AF);
+  static const Color border = Color(0xFFE5E7EB);
+  static const Color borderSubtle = Color(0xFFF3F4F6);
+  static const Color borderStrong = Color(0xFFD1D5DB);
+  static const Color divider = Color(0xFFE5E7EB);
 
   // ─── الأسطح الداكنة ───
-  static const Color deepInk = Color(0xFF2B211C);
+  static const Color deepInk = Color(0xFF192231);
+
+  /// لون الباستيل المناسب للمنتج بناءً على تصنيفه أو اسمه
+  static Color productPastel(String? category, [int salt = 0]) {
+    final cat = (category ?? '').toLowerCase();
+    if (cat.contains('سماع') || cat.contains('audio') || cat.contains('head') || cat.contains('ear')) {
+      return pastelMint;
+    }
+    if (cat.contains('شاحن') || cat.contains('charger') || cat.contains('power') || cat.contains('بطار')) {
+      return pastelPeach;
+    }
+    if (cat.contains('كيبل') || cat.contains('كابل') || cat.contains('cable') || cat.contains('سلك')) {
+      return pastelIceGray;
+    }
+    if (cat.contains('كفر') || cat.contains('غطاء') || cat.contains('حماي') || cat.contains('case') || cat.contains('glass')) {
+      return pastelLilac;
+    }
+    const pastels = [pastelMint, pastelPeach, pastelIceGray, pastelLilac];
+    return pastels[(salt.abs()) % pastels.length];
+  }
 
   /// لون الحالة حسب نوع الفاتورة
   static Color invoiceStatus(String dbStatus) => switch (dbStatus) {
         'reviewed' => success,
         'sent_to_admin' => info,
-        'draft' => warning,
+        'draft' => draft,
         'approved' => success,
         'printed' => accent,
         'cancelled' => danger,
@@ -82,7 +122,7 @@ class AppColors {
   static Color invoiceStatusBg(String dbStatus) => switch (dbStatus) {
         'reviewed' => successSoft,
         'sent_to_admin' => infoSoft,
-        'draft' => warningSoft,
+        'draft' => draftSoft,
         'approved' => successSoft,
         'printed' => accentSoft,
         'cancelled' => dangerSoft,
@@ -90,14 +130,14 @@ class AppColors {
         _ => surfaceSubtle,
       };
 
-  /// لون خلفية بطاقة الفاتورة (تظليل خفيف جداً)
+  /// لون خلفية بطاقة الفاتورة
   static Color invoiceCardBg(String dbStatus) => switch (dbStatus) {
         'reviewed' => const Color(0xFFF4FAF7),
-        'sent_to_admin' => const Color(0xFFF4F7F9),
-        'draft' => const Color(0xFFFCF7EC),
+        'sent_to_admin' => const Color(0xFFF4F7FB),
+        'draft' => const Color(0xFFFAFAFA),
         'approved' => const Color(0xFFF4FAF7),
-        'printed' => const Color(0xFFF2F7F5),
-        'cancelled' => const Color(0xFFFCF4F4),
+        'printed' => const Color(0xFFF2F9F5),
+        'cancelled' => const Color(0xFFFDF4F4),
         'partially_returned' => const Color(0xFFF8F4FA),
         _ => surface,
       };
@@ -106,7 +146,7 @@ class AppColors {
   static Color invoiceCardBorder(String dbStatus) => switch (dbStatus) {
         'reviewed' => successBorder,
         'sent_to_admin' => infoBorder,
-        'draft' => warningBorder,
+        'draft' => border,
         'approved' => successBorder,
         'printed' => accentBorder,
         'cancelled' => dangerBorder,

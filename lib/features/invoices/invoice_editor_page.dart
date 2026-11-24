@@ -1384,6 +1384,8 @@ class _LineEditor extends StatelessWidget {
                     ),
                     Text(
                       [
+                        if ((line.sku ?? '').trim().isNotEmpty)
+                          'رمز: ${line.sku!.trim()}',
                         if ((line.barcode ?? '').isNotEmpty)
                           'بار: ${line.barcode}',
                         'متوفر: ${line.available}',

@@ -81,18 +81,28 @@ class AuthScaffold extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            width: 48,
-                            height: 48,
-                            padding: const EdgeInsets.all(9),
+                            width: 52,
+                            height: 52,
+                            padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.5),
+                                color: const Color(0xFFFED7AA),
                                 width: 1,
                               ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x1F000000),
+                                  blurRadius: 10,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
                             ),
-                            child: const BrandLogo(),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: const BrandLogo(),
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(

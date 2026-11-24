@@ -2,28 +2,32 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// الشعار الرسمي لـ «الجملاني».
-///
-/// ثلاثة أشرطة مائلة متوازية — تمثل مسارات التوزيع الذكي.
-/// يُرسم برمجياً بلا ملف صورة، لذلك يبقى حاداً بأي دقة.
+/// الشعار الرسمي لـ «الجملاني للأكسسوارات».
 class BrandLogo extends StatelessWidget {
   const BrandLogo({
     super.key,
     this.size = 56,
-    this.color = AppColors.primary,
+    this.color,
   });
 
   /// البعد (العرض والارتفاع).
   final double size;
 
-  /// لون الشعار (افتراضيًا الأزرق الملكي النيلي).
-  final Color color;
+  /// لون اختياري لفلترة الشعار.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(size, size),
-      painter: _BrandLogoPainter(color: color),
+    return Image.asset(
+      'assets/images/logo.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      color: color,
+      errorBuilder: (_, _, _) => CustomPaint(
+        size: Size(size, size),
+        painter: _BrandLogoPainter(color: color ?? AppColors.primary),
+      ),
     );
   }
 }

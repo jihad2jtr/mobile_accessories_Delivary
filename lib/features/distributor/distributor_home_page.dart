@@ -31,8 +31,12 @@ class DistributorHomePage extends ConsumerWidget {
     ref.listen(myContextProvider, (prev, next) {
       final currentCtx = next.valueOrNull;
       if (currentCtx != null && currentCtx.hasOpenRoute && !tracking.active) {
-        ref.read(trackingControllerProvider.notifier).start(currentCtx.route!.id);
-      } else if (currentCtx != null && !currentCtx.hasOpenRoute && tracking.active) {
+        ref
+            .read(trackingControllerProvider.notifier)
+            .start(currentCtx.route!.id);
+      } else if (currentCtx != null &&
+          !currentCtx.hasOpenRoute &&
+          tracking.active) {
         ref.read(trackingControllerProvider.notifier).stop();
       }
     });
@@ -40,35 +44,59 @@ class DistributorHomePage extends ConsumerWidget {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final currentCtx = ref.read(myContextProvider).valueOrNull;
       if (currentCtx != null && currentCtx.hasOpenRoute && !tracking.active) {
-        ref.read(trackingControllerProvider.notifier).start(currentCtx.route!.id);
+        ref
+            .read(trackingControllerProvider.notifier)
+            .start(currentCtx.route!.id);
       }
     });
 
     return AppShell(
-      titleWidget: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      titleWidget: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            profile?.displayName ?? 'المندوب',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              'assets/images/logo.png',
+              width: 32,
+              height: 32,
+              fit: BoxFit.contain,
             ),
           ),
-          ctxAsync.maybeWhen(
-            data: (ctx) => ctx.hasVehicle
-                ? Text(
-                    '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.muted,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  )
-                : const SizedBox.shrink(),
-            orElse: () => const SizedBox.shrink(),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                profile?.displayName ?? 'الجملاني للأكسسوارات',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              ctxAsync.maybeWhen(
+                data: (ctx) => ctx.hasVehicle
+                    ? Text(
+                        '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      )
+                    : const Text(
+                        'الجملاني للأكسسوارات',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                orElse: () => const SizedBox.shrink(),
+              ),
+            ],
           ),
         ],
       ),
@@ -109,7 +137,10 @@ class DistributorHomePage extends ConsumerWidget {
             children: [
               if (!ctx.hasVehicle) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.warningSoft,
                     borderRadius: AppRadius.borderSm,
@@ -179,11 +210,17 @@ class DistributorHomePage extends ConsumerWidget {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.successBorder, width: 0.8),
+                            border: Border.all(
+                              color: AppColors.successBorder,
+                              width: 0.8,
+                            ),
                           ),
                           child: const Text(
                             'التتبع نشط',
@@ -223,9 +260,9 @@ Future<void> _startRoute(BuildContext context, WidgetRef ref) async {
 
   final startOdometer = int.tryParse(odometerStr.trim());
   try {
-    final routeId = await ref.read(fleetRepositoryProvider).startMyRoute(
-          startOdometer: startOdometer,
-        );
+    final routeId = await ref
+        .read(fleetRepositoryProvider)
+        .startMyRoute(startOdometer: startOdometer);
     ref.invalidate(myContextProvider);
     ref.read(trackingControllerProvider.notifier).start(routeId);
     if (context.mounted) {
@@ -265,9 +302,9 @@ Future<void> _endRoute(
 
   final endOdometer = int.tryParse(odometerStr.trim());
   try {
-    await ref.read(fleetRepositoryProvider).endMyRoute(
-          endOdometer: endOdometer,
-        );
+    await ref
+        .read(fleetRepositoryProvider)
+        .endMyRoute(endOdometer: endOdometer);
     ref.read(trackingControllerProvider.notifier).stop();
     ref.invalidate(myContextProvider);
     if (context.mounted) {
@@ -330,11 +367,12 @@ class _CompactRouteSlideActionState extends State<_CompactRouteSlideAction>
   }
 
   void _reset() {
-    _animation = Tween<double>(begin: _dragOffset, end: 0.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
-    )..addListener(() {
-        setState(() => _dragOffset = _animation.value);
-      });
+    _animation =
+        Tween<double>(begin: _dragOffset, end: 0.0).animate(
+          CurvedAnimation(parent: _animController, curve: Curves.easeOut),
+        )..addListener(() {
+          setState(() => _dragOffset = _animation.value);
+        });
     _animController.forward(from: 0.0);
   }
 
@@ -354,14 +392,16 @@ class _CompactRouteSlideActionState extends State<_CompactRouteSlideAction>
         ? _padding + (maxDrag - _dragOffset)
         : _padding + _dragOffset;
 
-    final progress =
-        maxDrag > 0 ? (_dragOffset / maxDrag).clamp(0.0, 1.0) : 0.0;
+    final progress = maxDrag > 0
+        ? (_dragOffset / maxDrag).clamp(0.0, 1.0)
+        : 0.0;
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 10),
       child: Tooltip(
-        message:
-            isEnding ? 'اسحب لليسار لإنهاء الرحلة' : 'اسحب لليمين لبدء الرحلة',
+        message: isEnding
+            ? 'اسحب لليسار لإنهاء الرحلة'
+            : 'اسحب لليمين لبدء الرحلة',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onHorizontalDragUpdate: (details) {
@@ -507,22 +547,54 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final canInvoice = ctx.hasOpenRoute;
     final actions = [
-      _Action(Icons.receipt_long_outlined, 'فاتورة جديدة', AppColors.primary,
-          canInvoice ? () => context.push('/invoice/new') : null),
-      _Action(Icons.list_alt_outlined, 'فواتيري', AppColors.info,
-          () => context.go('/invoices')),
-      _Action(Icons.inventory_2_outlined, 'مخزوني', AppColors.success,
-          () => context.go('/stock')),
-      _Action(Icons.account_balance_wallet_outlined, 'المصروفات',
-          AppColors.warning, () => context.push('/expenses')),
-      _Action(Icons.storefront_outlined, 'المحلات', AppColors.accent,
-          () => context.push('/shops')),
-      _Action(Icons.map_outlined, 'الخريطة', AppColors.navyMuted,
-          () => context.push('/live-map')),
-      _Action(Icons.notifications_outlined, 'الإشعارات',
-          AppColors.primaryLight, () => context.go('/notifications')),
-      _Action(Icons.print_outlined, 'الطابعة', AppColors.muted,
-          () => context.push('/printer')),
+      _Action(
+        Icons.receipt_long_outlined,
+        'فاتورة جديدة',
+        AppColors.primary,
+        canInvoice ? () => context.push('/invoice/new') : null,
+      ),
+      _Action(
+        Icons.list_alt_outlined,
+        'فواتيري',
+        AppColors.info,
+        () => context.go('/invoices'),
+      ),
+      _Action(
+        Icons.inventory_2_outlined,
+        'مخزوني',
+        AppColors.success,
+        () => context.go('/stock'),
+      ),
+      _Action(
+        Icons.account_balance_wallet_outlined,
+        'المصروفات',
+        AppColors.warning,
+        () => context.push('/expenses'),
+      ),
+      _Action(
+        Icons.storefront_outlined,
+        'المحلات',
+        AppColors.accent,
+        () => context.push('/shops'),
+      ),
+      _Action(
+        Icons.map_outlined,
+        'الخريطة',
+        AppColors.navyMuted,
+        () => context.push('/live-map'),
+      ),
+      _Action(
+        Icons.notifications_outlined,
+        'الإشعارات',
+        AppColors.primaryLight,
+        () => context.go('/notifications'),
+      ),
+      _Action(
+        Icons.print_outlined,
+        'الطابعة',
+        AppColors.muted,
+        () => context.push('/printer'),
+      ),
     ];
 
     return GridView.count(

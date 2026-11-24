@@ -25,6 +25,14 @@ class AdminVehicleStockPage extends ConsumerStatefulWidget {
 class _AdminVehicleStockPageState
     extends ConsumerState<AdminVehicleStockPage> {
   String _query = '';
+  bool _filterSpecialOnly = false;
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,108 +65,140 @@ class _AdminVehicleStockPageState
         icon: const Icon(Icons.add),
         label: const Text('تحميل من المخزن العام'),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                hintText: 'ابحث عن منتج في السيارة...',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
-              ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async {
-                ref.invalidate(vehicleStockProvider(vehicleId));
-                await ref.read(vehicleStockProvider(vehicleId).future);
-              },
-              child: stockAsync.when(
-                loading: () => const LoadingView(),
-                error: (e, _) => ErrorView(
-                  message: describeError(e),
-                  onRetry: () =>
-                      ref.invalidate(vehicleStockProvider(vehicleId)),
+      body: stockAsync.when(
+        loading: () => const LoadingView(),
+        error: (e, _) => ErrorView(
+          message: describeError(e),
+          onRetry: () => ref.invalidate(vehicleStockProvider(vehicleId)),
+        ),
+        data: (allRows) {
+          final term = _query.trim().toLowerCase();
+          var rows = term.isEmpty
+              ? allRows
+              : allRows
+                  .where((r) =>
+                      r.productName.toLowerCase().contains(term) ||
+                      (r.barcode ?? '').toLowerCase().contains(term) ||
+                      (r.sku ?? '').toLowerCase().contains(term))
+                  .toList();
+
+          final lowCount = allRows.where((r) => r.isLow).length;
+
+          if (_filterSpecialOnly) {
+            rows = rows.where((r) => r.isLow).toList();
+          }
+
+          final totalQty = rows.fold<int>(0, (s, r) => s + r.quantity);
+
+          return Column(
+            children: [
+              // شريط البحث المصغر + الإحصائيات المصغرة في أعلى الصفحة
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppSearchField(
+                      controller: _searchCtrl,
+                      hintText: 'ابحث عن منتج في السيارة...',
+                      onChanged: (v) => setState(() => _query = v),
+                      isCompact: true,
+                      onClear: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CompactStatChip(
+                            label: 'عدد الأصناف',
+                            value: '${rows.length}',
+                            icon: Icons.category_outlined,
+                            color: AppColors.info,
+                            isActive: !_filterSpecialOnly,
+                            onTap: () {
+                              if (_filterSpecialOnly) {
+                                setState(() => _filterSpecialOnly = false);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: CompactStatChip(
+                            label: 'إجمالي القطع',
+                            value: Fmt.qty(totalQty),
+                            icon: Icons.inventory_outlined,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: CompactStatChip(
+                            label: 'أصناف خاصة',
+                            value: '$lowCount',
+                            icon: Icons.star_rounded,
+                            color: lowCount > 0
+                                ? AppColors.warning
+                                : AppColors.success,
+                            isActive: _filterSpecialOnly,
+                            onTap: () {
+                              setState(
+                                  () => _filterSpecialOnly = !_filterSpecialOnly);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                data: (allRows) {
-                  final term = _query.trim().toLowerCase();
-                  final rows = term.isEmpty
-                      ? allRows
-                      : allRows
-                          .where((r) =>
-                              r.productName.toLowerCase().contains(term) ||
-                              (r.barcode ?? '').toLowerCase().contains(term) ||
-                              (r.sku ?? '').toLowerCase().contains(term))
-                          .toList();
-
-                  if (rows.isEmpty) {
-                    return const EmptyState(
-                      message: 'لا توجد بضاعة في هذه السيارة حالياً',
-                      icon: Icons.inventory_2_outlined,
-                    );
-                  }
-
-                  final totalQty =
-                      rows.fold<int>(0, (s, r) => s + r.quantity);
-                  final lowCount = rows.where((r) => r.isLow).length;
-
-                  return ListView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: StatTile(
-                              label: 'الأصناف',
-                              value: '${rows.length}',
-                              icon: Icons.category_outlined,
-                              color: AppColors.info,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: StatTile(
-                              label: 'إجمالي القطع',
-                              value: Fmt.qty(totalQty),
-                              icon: Icons.inventory_outlined,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: StatTile(
-                              label: 'منخفضة',
-                              value: '$lowCount',
-                              icon: Icons.warning_amber_rounded,
-                              color: lowCount > 0
-                                  ? AppColors.danger
-                                  : AppColors.success,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      UnifiedList(
-                        children: [
-                          for (final row in rows)
-                            _VehicleStockRowItem(
-                              row: row,
-                              onLoadMore: () => _loadSpecificProduct(row),
-                            ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
               ),
-            ),
-          ),
-        ],
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(vehicleStockProvider(vehicleId));
+                    await ref.read(vehicleStockProvider(vehicleId).future);
+                  },
+                  child: rows.isEmpty
+                      ? Center(
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: EmptyState(
+                              message: _filterSpecialOnly
+                                  ? 'لا توجد أصناف خاصة أو منخفضة في السيارة'
+                                  : _query.isNotEmpty
+                                      ? 'لا توجد أصناف مطابقة للبحث'
+                                      : 'لا توجد بضاعة في هذه السيارة حالياً',
+                              icon: _filterSpecialOnly
+                                  ? Icons.verified_rounded
+                                  : Icons.inventory_2_outlined,
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                          children: [
+                            UnifiedList(
+                              children: [
+                                for (final row in rows)
+                                  _VehicleStockRowItem(
+                                    row: row,
+                                    onLoadMore: () =>
+                                        _loadSpecificProduct(row),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

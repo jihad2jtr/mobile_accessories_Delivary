@@ -35,7 +35,7 @@ class AppEnv {
       _read('SUPABASE_PUBLISHABLE_KEY');
 
   static String get companyName =>
-      _read('COMPANY_NAME', fallback: 'مسـار لتوزيع إكسسوارات الهواتف');
+      _read('COMPANY_NAME', fallback: 'الجملاني للأكسسوارات');
 
   static String get currency => _read('CURRENCY', fallback: r'$');
 

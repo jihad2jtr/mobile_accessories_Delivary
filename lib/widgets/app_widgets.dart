@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
 
+export 'teardrop_product_card.dart';
+
 // ============================================================
 //  مكتبة المكونات الموحدة لنظام التصميم (Design System Widgets)
 // ============================================================
@@ -245,6 +247,7 @@ class AppSearchField extends StatelessWidget {
     this.onClear,
     this.prefixIcon = Icons.search_rounded,
     this.suffixWidget,
+    this.isCompact = false,
   });
 
   final TextEditingController? controller;
@@ -253,6 +256,7 @@ class AppSearchField extends StatelessWidget {
   final VoidCallback? onClear;
   final IconData prefixIcon;
   final Widget? suffixWidget;
+  final bool isCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -260,24 +264,37 @@ class AppSearchField extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
-      style: const TextStyle(
-        fontSize: 13.5,
+      style: TextStyle(
+        fontSize: isCompact ? 12.5 : 13.5,
         color: AppColors.textPrimary,
         fontWeight: FontWeight.w500,
-        height: 1.4,
+        height: isCompact ? 1.3 : 1.4,
       ),
       decoration: InputDecoration(
         hintText: hintText,
+        hintStyle: isCompact
+            ? const TextStyle(fontSize: 12, color: AppColors.muted)
+            : null,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 42),
-        suffixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 42),
-        prefixIcon: Icon(prefixIcon, size: AppIconSizes.md, color: AppColors.muted),
+        contentPadding: isCompact
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        prefixIconConstraints: isCompact
+            ? const BoxConstraints(minWidth: 34, minHeight: 34)
+            : const BoxConstraints(minWidth: 42, minHeight: 42),
+        suffixIconConstraints: isCompact
+            ? const BoxConstraints(minWidth: 34, minHeight: 34)
+            : const BoxConstraints(minWidth: 42, minHeight: 42),
+        prefixIcon: Icon(
+          prefixIcon,
+          size: isCompact ? 17 : AppIconSizes.md,
+          color: AppColors.muted,
+        ),
         suffixIcon: suffixWidget ??
             (onClear != null && (controller?.text.isNotEmpty ?? false)
                 ? IconButton(
                     tooltip: 'مسح',
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: Icon(Icons.close_rounded, size: isCompact ? 16 : 18),
                     onPressed: onClear,
                   )
                 : null),
@@ -1066,6 +1083,109 @@ class _StatTileState extends State<StatTile> {
         duration: AppMotion.fast,
         curve: AppMotion.curve,
         child: tileContent,
+      ),
+    );
+  }
+}
+
+/// كبسولة إحصائية مصغرة ومضغوطة لشاشات المخزون والقوائم توضع في أعلى الشاشات.
+class CompactStatChip extends StatelessWidget {
+  const CompactStatChip({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.color = AppColors.primary,
+    this.isActive = false,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final bool isActive;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5.5),
+      decoration: BoxDecoration(
+        color: isActive ? color.withValues(alpha: 0.12) : AppColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isActive ? color : AppColors.border,
+          width: isActive ? 1.4 : 1.0,
+        ),
+        boxShadow: isActive
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.15),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 12, color: color),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: isActive ? color : AppColors.textPrimary,
+                    height: 1.1,
+                    fontFeatures: AppTypography.tabularFigures,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: isActive ? color : AppColors.textSecondary,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return chip;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap?.call();
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: chip,
       ),
     );
   }
