@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors/app_error.dart';
-import '../../core/theme/app_colors.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../invoices/invoice_preview_dialog.dart';
@@ -47,44 +46,16 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               children: [
-                ChoiceChip(
-                  label: const Text('بانتظار المراجعة'),
+                AppFilterChip(
+                  label: 'بانتظار المراجعة',
                   selected: _pendingOnly,
                   onSelected: (_) => setState(() => _pendingOnly = true),
-                  selectedColor: AppColors.primarySoft,
-                  backgroundColor: AppColors.surface,
-                  side: BorderSide(
-                    color: _pendingOnly ? AppColors.primary : AppColors.border,
-                    width: _pendingOnly ? 1.2 : 0.9,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: _pendingOnly ? FontWeight.w700 : FontWeight.w500,
-                    color: _pendingOnly ? AppColors.primaryDark : AppColors.textSecondary,
-                  ),
                 ),
                 const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('كل الفواتير'),
+                AppFilterChip(
+                  label: 'كل الفواتير',
                   selected: !_pendingOnly,
                   onSelected: (_) => setState(() => _pendingOnly = false),
-                  selectedColor: AppColors.primarySoft,
-                  backgroundColor: AppColors.surface,
-                  side: BorderSide(
-                    color: !_pendingOnly ? AppColors.primary : AppColors.border,
-                    width: !_pendingOnly ? 1.2 : 0.9,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: !_pendingOnly ? FontWeight.w700 : FontWeight.w500,
-                    color: !_pendingOnly ? AppColors.primaryDark : AppColors.textSecondary,
-                  ),
                 ),
               ],
             ),

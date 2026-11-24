@@ -216,7 +216,7 @@ class _QuickGrid extends StatelessWidget {
       (
         Icons.account_balance_wallet_outlined,
         'المصروفات',
-        const Color(0xFF10B981),
+        AppColors.success,
         0,
         () => context.push('/expenses'),
       ),

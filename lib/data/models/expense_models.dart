@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
+
 /// فئات المصروفات الخاصة بالمندوبين وسيارات التوزيع
 enum ExpenseCategory {
-  fuel('fuel', 'وقود وبنزين', Icons.local_gas_station_rounded, Color(0xFFF59E0B)),
-  maintenance('maintenance', 'صيانة وتصليح', Icons.build_circle_rounded, Color(0xFFEF4444)),
-  food('food', 'طعام ووجبات', Icons.restaurant_rounded, Color(0xFF10B981)),
-  wash('wash', 'غسيل ومواقف', Icons.local_car_wash_rounded, Color(0xFF3B82F6)),
-  other('other', 'نثريات وأخرى', Icons.receipt_long_rounded, Color(0xFF8B5CF6));
+  fuel('fuel', 'وقود وبنزين', Icons.local_gas_station_rounded, AppColors.warning),
+  maintenance('maintenance', 'صيانة وتصليح', Icons.build_circle_rounded, AppColors.danger),
+  food('food', 'طعام ووجبات', Icons.restaurant_rounded, AppColors.success),
+  wash('wash', 'غسيل ومواقف', Icons.local_car_wash_rounded, AppColors.info),
+  other('other', 'نثريات وأخرى', Icons.receipt_long_rounded, AppColors.accent);
 
   const ExpenseCategory(this.db, this.label, this.icon, this.color);
 

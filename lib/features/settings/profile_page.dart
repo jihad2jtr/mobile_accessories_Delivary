@@ -157,9 +157,11 @@ class _ProfileHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: AppColors.navyGradient,
+        color: AppColors.deepInk,
         borderRadius: AppRadius.borderLg,
-        boxShadow: AppShadows.card,
+        border: const Border(
+          bottom: BorderSide(color: AppColors.primary, width: 3),
+        ),
       ),
       child: Row(
         children: [
@@ -168,22 +170,19 @@ class _ProfileHeader extends StatelessWidget {
             height: 58,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.35),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.18),
+                width: 1,
+              ),
             ),
             child: Text(
               initial,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 24,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -197,7 +196,7 @@ class _ProfileHeader extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -205,7 +204,7 @@ class _ProfileHeader extends StatelessWidget {
                   label: profile.role.label,
                   color: profile.isAdmin
                       ? AppColors.primaryLight
-                      : AppColors.success,
+                      : AppColors.successBorder,
                   icon: profile.isAdmin
                       ? Icons.shield_outlined
                       : Icons.local_shipping_outlined,

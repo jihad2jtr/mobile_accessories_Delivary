@@ -4,7 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/brand_logo.dart';
 
-/// قالب موحّد لشاشات المصادقة بتصميم عصري وفخم مع رأس هادئ وبطاقة نموذج متناسقة.
+/// قالب موحّد لشاشات المصادقة: رأس داكن بهوية «الجملاني» وبطاقة نموذج ورقية.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
@@ -27,99 +27,114 @@ class AuthScaffold extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          // الرأس العلوي الفخم
+          // الرأس الداكن بلون الإسبريسو مع زخرفة أشرطة الشعار.
           Container(
             width: double.infinity,
+            clipBehavior: Clip.antiAlias,
             decoration: const BoxDecoration(
-              gradient: AppColors.navyGradient,
+              color: AppColors.deepInk,
               borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(32),
-                bottomRight: Radius.circular(32),
+                bottomLeft: Radius.circular(AppRadius.xl),
+                bottomRight: Radius.circular(AppRadius.xl),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x180F172A),
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
-                ),
-              ],
+              border: Border(
+                bottom: BorderSide(color: AppColors.primary, width: 3),
+              ),
             ),
-            padding: EdgeInsets.fromLTRB(
-              20,
-              topPadding + (showBack ? 8 : 36),
-              20,
-              28,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                if (showBack)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: IconButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      alignment: AlignmentDirectional.centerStart,
-                    ),
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(painter: _AuthHeaderPattern()),
                   ),
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x20000000),
-                            blurRadius: 10,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const BrandLogo(),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    topPadding + (showBack ? 8 : 34),
+                    20,
+                    26,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (showBack)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Material(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            child: IconButton(
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              icon: const Icon(
+                                Icons.arrow_back_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints:
+                                  const BoxConstraints.tightFor(width: 36, height: 36),
+                              alignment: AlignmentDirectional.center,
                             ),
                           ),
-                          if (subtitle != null) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              subtitle!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
+                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.5),
+                                width: 1,
                               ),
                             ),
-                          ],
+                            child: const BrandLogo(),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.35,
+                                  ),
+                                ),
+                                if (subtitle != null) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    subtitle!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.72),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
 
-          // محتوى النموذج داخل بطاقة أنيقة
+          // محتوى النموذج داخل بطاقة ورقية أنيقة.
           Expanded(
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -140,4 +155,39 @@ class AuthScaffold extends StatelessWidget {
       ),
     );
   }
+}
+
+/// زخرفة خفيفة تعيد رسم أشرطة الشعار المائلة خلف رأس المصادقة.
+class _AuthHeaderPattern extends CustomPainter {
+  const _AuthHeaderPattern();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.primary.withValues(alpha: 0.16);
+
+    canvas
+      ..save()
+      ..translate(size.width * 0.86, size.height * 0.42)
+      ..rotate(-0.5);
+
+    const barWidth = 16.0;
+    const gap = 12.0;
+    final barHeight = size.height * 1.2;
+    final startX = -(barWidth * 3 + gap * 2) / 2;
+
+    for (var i = 0; i < 3; i++) {
+      final left = startX + i * (barWidth + gap);
+      final rrect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, -barHeight / 2, barWidth, barHeight),
+        Radius.circular(barWidth / 2),
+      );
+      canvas.drawRRect(rrect, paint);
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

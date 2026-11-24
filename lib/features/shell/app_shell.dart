@@ -91,14 +91,10 @@ class _DistributorBottomBar extends StatelessWidget {
     final isStock = location == '/stock';
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        border: Border.all(
-          color: AppColors.border,
-          width: 0.9,
-        ),
-        boxShadow: AppShadows.elevated,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+        border: Border(top: BorderSide(color: AppColors.border, width: 0.9)),
       ),
       child: SafeArea(
         top: false,
@@ -191,27 +187,27 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                shape: BoxShape.circle,
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
                   color: AppColors.surface,
-                  width: 3.5,
+                  width: 3,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: _pressed ? 0.25 : 0.40),
-                    blurRadius: _pressed ? 8 : 14,
-                    offset: Offset(0, _pressed ? 2 : 5),
+                    color: AppColors.primary.withValues(alpha: _pressed ? 0.16 : 0.28),
+                    blurRadius: _pressed ? 6 : 12,
+                    offset: Offset(0, _pressed ? 2 : 4),
                   ),
                 ],
               ),
               child: const Icon(
                 Icons.add_rounded,
                 color: Colors.white,
-                size: 30,
+                size: 28,
               ),
             ),
             const SizedBox(height: 3),
@@ -252,18 +248,18 @@ class _DistributorBarItem extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+                duration: AppMotion.normal,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primarySoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(icon, color: color, size: 22),
               ),
@@ -271,8 +267,8 @@ class _DistributorBarItem extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: color,
                 ),
               ),
@@ -366,11 +362,11 @@ class AppDrawer extends ConsumerWidget {
     final isAdmin = profile?.isAdmin ?? false;
 
     return Drawer(
-      width: 275,
+      width: 280,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadiusDirectional.horizontal(
-          end: Radius.circular(20),
+          end: Radius.circular(AppRadius.xl),
         ),
       ),
       child: Column(
@@ -580,7 +576,10 @@ class _DrawerHeader extends StatelessWidget {
         14,
       ),
       decoration: const BoxDecoration(
-        gradient: AppColors.navyGradient,
+        color: AppColors.deepInk,
+        border: Border(
+          bottom: BorderSide(color: AppColors.primary, width: 3),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -591,22 +590,19 @@ class _DrawerHeader extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    width: 1,
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   initial,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 18,
                   ),
                 ),
@@ -635,13 +631,13 @@ class _DrawerHeader extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: isAdmin
-                            ? AppColors.infoSoft.withValues(alpha: 0.25)
-                            : AppColors.successSoft.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(6),
+                            ? AppColors.info.withValues(alpha: 0.22)
+                            : AppColors.success.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                         border: Border.all(
                           color: isAdmin
-                              ? AppColors.infoBorder.withValues(alpha: 0.45)
-                              : AppColors.successBorder.withValues(alpha: 0.45),
+                              ? AppColors.infoBorder.withValues(alpha: 0.40)
+                              : AppColors.successBorder.withValues(alpha: 0.40),
                           width: 0.8,
                         ),
                       ),
@@ -654,18 +650,18 @@ class _DrawerHeader extends StatelessWidget {
                                 : Icons.verified_user_rounded,
                             size: 11,
                             color: isAdmin
-                                ? const Color(0xFF93C5FD)
-                                : const Color(0xFF86EFAC),
+                                ? AppColors.infoBorder
+                                : AppColors.successBorder,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             isAdmin ? 'مدير النظام' : 'مندوب توزيع معتمد',
                             style: TextStyle(
                               color: isAdmin
-                                  ? const Color(0xFF93C5FD)
-                                  : const Color(0xFF86EFAC),
+                                  ? AppColors.infoBorder
+                                  : AppColors.successBorder,
                               fontSize: 10,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -722,7 +718,7 @@ class _DrawerHeader extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.success.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -730,15 +726,15 @@ class _DrawerHeader extends StatelessWidget {
                           Icon(
                             Icons.circle,
                             size: 5,
-                            color: AppColors.success,
+                            color: AppColors.successBorder,
                           ),
                           SizedBox(width: 3.5),
                           Text(
                             'رحلة نشطة',
                             style: TextStyle(
-                              color: Color(0xFF86EFAC),
+                              color: AppColors.successBorder,
                               fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -786,19 +782,15 @@ class _DrawerTile extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: AppMotion.normal,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? effectiveColor.withValues(alpha: 0.10)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              color: isSelected ? AppColors.primarySoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(
-                color: isSelected
-                    ? effectiveColor.withValues(alpha: 0.30)
-                    : Colors.transparent,
+                color: isSelected ? AppColors.primaryBorder : Colors.transparent,
                 width: 1,
               ),
             ),
@@ -810,8 +802,8 @@ class _DrawerTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isSelected
                         ? effectiveColor
-                        : AppColors.background,
-                    borderRadius: BorderRadius.circular(8),
+                        : AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                     border: Border.all(
                       color: isSelected
                           ? effectiveColor
@@ -821,7 +813,7 @@ class _DrawerTile extends StatelessWidget {
                   ),
                   child: Icon(
                     isSelected ? (selectedIcon ?? icon) : icon,
-                    color: isSelected ? Colors.white : AppColors.navy,
+                    color: isSelected ? Colors.white : AppColors.textSecondary,
                     size: 16,
                   ),
                 ),
@@ -836,8 +828,10 @@ class _DrawerTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color: isSelected ? effectiveColor : AppColors.navy,
+                              isSelected ? FontWeight.w700 : FontWeight.w600,
+                          color: isSelected
+                              ? AppColors.primaryDark
+                              : AppColors.textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -848,8 +842,9 @@ class _DrawerTile extends StatelessWidget {
                           subtitle!,
                           style: TextStyle(
                             fontSize: 10,
+                            height: 1.4,
                             color: isSelected
-                                ? effectiveColor.withValues(alpha: 0.8)
+                                ? AppColors.primaryDark.withValues(alpha: 0.75)
                                 : AppColors.muted,
                           ),
                           maxLines: 1,

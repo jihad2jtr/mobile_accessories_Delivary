@@ -289,7 +289,7 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
               decoration: BoxDecoration(
                 color: _latitude != null
                     ? AppColors.accent.withValues(alpha: 0.08)
-                    : Colors.grey.withValues(alpha: 0.06),
+                    : AppColors.surfaceSubtle,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: _latitude != null

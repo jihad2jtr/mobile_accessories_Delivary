@@ -902,7 +902,10 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                             }
                             _openProductPicker(stock);
                           },
-                          icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.playlist_add_rounded,
+                            size: 18,
+                          ),
                           label: const Text(
                             'إضافة يدوية',
                             style: TextStyle(
@@ -919,7 +922,9 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                     curve: Curves.easeOutCubic,
                     child: _isShopDropdownOpen
                         ? _ShopDropdownPanel(
-                            shops: ref.watch(shopsProvider).valueOrNull ?? const [],
+                            shops:
+                                ref.watch(shopsProvider).valueOrNull ??
+                                const [],
                             userPosition: _userPosition,
                             selectedShopId: _shop?.id,
                             onSelect: (picked) {
@@ -927,7 +932,8 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                 _shop = picked;
                                 _isAutoSelected = false;
                                 _isShopDropdownOpen = false;
-                                if (_userPosition != null && picked.hasLocation) {
+                                if (_userPosition != null &&
+                                    picked.hasLocation) {
                                   _distanceToShop = Geolocator.distanceBetween(
                                     _userPosition!.latitude,
                                     _userPosition!.longitude,
@@ -939,7 +945,8 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                 }
                               });
                             },
-                            onClose: () => setState(() => _isShopDropdownOpen = false),
+                            onClose: () =>
+                                setState(() => _isShopDropdownOpen = false),
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -957,92 +964,94 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                 child: ListView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                children: [
-                  SectionTitle(
-                    'الأصناف (${_lines.length})',
-                    icon: Icons.inventory_2_outlined,
-                  ),
-                  const SizedBox(height: 4),
-                  if (_lines.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.add_shopping_cart_outlined,
-                                size: 26,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            const Text(
-                              'لا توجد أصناف في الفاتورة بعد',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              stock.isEmpty
-                                  ? 'لا يوجد مخزون متاح في سيارتك حالياً'
-                                  : 'المخزون المتاح في سيارتك: ${stock.where((r) => r.quantity > 0).length} صنف جاهز للبيع',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.muted,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Column(
-                      children: [
-                        for (final line in _lines)
-                          _LineEditor(
-                            key: ValueKey(line.productId),
-                            line: line,
-                            onChanged: () => setState(() {}),
-                            onRemove: () {
-                              HapticFeedback.lightImpact();
-                              setState(() => _lines.remove(line));
-                            },
-                          ),
-                      ],
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  children: [
+                    SectionTitle(
+                      'الأصناف (${_lines.length})',
+                      icon: Icons.inventory_2_outlined,
                     ),
-                  const SizedBox(height: 12),
-                  _PaymentSection(
-                    payment: _payment,
-                    paid: _paid,
-                    total: _total,
-                    paidValue: _paidValue,
-                    notes: _notes,
-                    onPaymentChanged: (p) => setState(() => _payment = p),
-                    onPaidChanged: () => setState(() {}),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    if (_lines.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.add_shopping_cart_outlined,
+                                  size: 26,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'لا توجد أصناف في الفاتورة بعد',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                stock.isEmpty
+                                    ? 'لا يوجد مخزون متاح في سيارتك حالياً'
+                                    : 'المخزون المتاح في سيارتك: ${stock.where((r) => r.quantity > 0).length} صنف جاهز للبيع',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.muted,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Column(
+                        children: [
+                          for (final line in _lines)
+                            _LineEditor(
+                              key: ValueKey(line.productId),
+                              line: line,
+                              onChanged: () => setState(() {}),
+                              onRemove: () {
+                                HapticFeedback.lightImpact();
+                                setState(() => _lines.remove(line));
+                              },
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 12),
+                    _PaymentSection(
+                      payment: _payment,
+                      paid: _paid,
+                      total: _total,
+                      paidValue: _paidValue,
+                      notes: _notes,
+                      onPaymentChanged: (p) => setState(() => _payment = p),
+                      onPaidChanged: () => setState(() {}),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          // الشريط السفلي: المجاميع المصغرة + أزرار الإجراءات
+            // الشريط السفلي: المجاميع المصغرة + أزرار الإجراءات
             Container(
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -1218,10 +1227,10 @@ class _ShopSelector extends StatelessWidget {
             color: isOpen
                 ? AppColors.primary
                 : (shop == null
-                    ? AppColors.primary
-                    : (isAutoSelected
-                        ? AppColors.success.withValues(alpha: 0.6)
-                        : AppColors.border)),
+                      ? AppColors.primary
+                      : (isAutoSelected
+                            ? AppColors.success.withValues(alpha: 0.6)
+                            : AppColors.border)),
             width: (isOpen || shop == null || isAutoSelected) ? 1.4 : 1,
           ),
         ),
@@ -1295,7 +1304,9 @@ class _ShopSelector extends StatelessWidget {
                                   ? '${distance!.round()} م'
                                   : '${(distance! / 1000).toStringAsFixed(1)} كم',
                           ].join(' · ')
-                        : (isOpen ? 'اختر من القائمة أدناه' : 'انقر لفتح القائمة المنسدلة'),
+                        : (isOpen
+                              ? 'اختر من القائمة أدناه'
+                              : 'انقر لفتح القائمة المنسدلة'),
                     style: TextStyle(
                       fontSize: 10,
                       color: isAutoSelected
@@ -2223,7 +2234,9 @@ class _PaymentSection extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w800
+                          : FontWeight.w600,
                       color: isSelected ? activeColor : AppColors.muted,
                     ),
                     maxLines: 1,
@@ -2342,8 +2355,15 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                     style: const TextStyle(fontSize: 12.5),
                     decoration: InputDecoration(
                       hintText: 'ابحث باسم المحل أو المنطقة...',
-                      hintStyle: const TextStyle(fontSize: 11.5, color: AppColors.muted),
-                      prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.muted),
+                      hintStyle: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        size: 18,
+                        color: AppColors.muted,
+                      ),
                       suffixIcon: _q.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 16),
@@ -2354,7 +2374,10 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                             )
                           : null,
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       filled: true,
                       fillColor: AppColors.background,
                       border: OutlineInputBorder(
@@ -2385,7 +2408,11 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: const Icon(Icons.close, size: 18, color: AppColors.muted),
+                  child: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
                 ),
               ),
             ],
@@ -2407,7 +2434,8 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                     shrinkWrap: true,
                     padding: EdgeInsets.zero,
                     itemCount: list.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1, color: AppColors.divider),
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1, color: AppColors.divider),
                     itemBuilder: (context, i) {
                       final s = list[i];
                       final dist = distances[s.id];
@@ -2418,7 +2446,10 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                         onTap: () => widget.onSelect(s),
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? AppColors.primary.withValues(alpha: 0.08)
@@ -2431,13 +2462,13 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                 icon: isSelected
                                     ? Icons.check_circle
                                     : (isNearest
-                                        ? Icons.near_me
-                                        : Icons.storefront_outlined),
+                                          ? Icons.near_me
+                                          : Icons.storefront_outlined),
                                 color: isSelected
                                     ? AppColors.primary
                                     : (isNearest
-                                        ? AppColors.accent
-                                        : AppColors.primary),
+                                          ? AppColors.accent
+                                          : AppColors.primary),
                                 size: 32,
                               ),
                               const SizedBox(width: 8),
@@ -2452,7 +2483,8 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                             s.name,
                                             style: TextStyle(
                                               fontSize: 12.5,
-                                              fontWeight: (isSelected || isNearest)
+                                              fontWeight:
+                                                  (isSelected || isNearest)
                                                   ? FontWeight.w800
                                                   : FontWeight.w600,
                                               color: isSelected
@@ -2471,10 +2503,13 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                               vertical: 1.5,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: AppColors.accent.withValues(alpha: 0.15),
-                                              borderRadius: BorderRadius.circular(4),
+                                              color: AppColors.accent
+                                                  .withValues(alpha: 0.15),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                               border: Border.all(
-                                                color: AppColors.accent.withValues(alpha: 0.4),
+                                                color: AppColors.accent
+                                                    .withValues(alpha: 0.4),
                                               ),
                                             ),
                                             child: const Text(
@@ -2492,10 +2527,17 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                     const SizedBox(height: 2),
                                     Text(
                                       [
-                                        if (s.area != null && s.area!.isNotEmpty) s.area!,
-                                        if (s.phone != null && s.phone!.isNotEmpty) s.phone!,
+                                        if (s.area != null &&
+                                            s.area!.isNotEmpty)
+                                          s.area!,
+                                        if (s.phone != null &&
+                                            s.phone!.isNotEmpty)
+                                          s.phone!,
                                       ].join(' · '),
-                                      style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        color: AppColors.muted,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -2505,11 +2547,16 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                               if (dist != null) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: isNearest
-                                        ? AppColors.accent.withValues(alpha: 0.1)
-                                        : Colors.grey.withValues(alpha: 0.1),
+                                        ? AppColors.accent.withValues(
+                                            alpha: 0.1,
+                                          )
+                                        : AppColors.surfaceSubtle,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Row(
@@ -2518,7 +2565,9 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                       Icon(
                                         Icons.location_on,
                                         size: 10,
-                                        color: isNearest ? AppColors.accent : Colors.grey[700],
+                                        color: isNearest
+                                            ? AppColors.accent
+                                            : AppColors.textSecondary,
                                       ),
                                       const SizedBox(width: 2),
                                       Text(
@@ -2526,7 +2575,9 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
-                                          color: isNearest ? AppColors.accent : Colors.grey[700],
+                                          color: isNearest
+                                              ? AppColors.accent
+                                              : AppColors.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -2546,7 +2597,11 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                               ],
                               if (isSelected) ...[
                                 const SizedBox(width: 4),
-                                const Icon(Icons.check, size: 18, color: AppColors.primary),
+                                const Icon(
+                                  Icons.check,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
                               ],
                             ],
                           ),

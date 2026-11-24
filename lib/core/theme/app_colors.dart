@@ -1,83 +1,78 @@
 import 'package:flutter/material.dart';
 
-/// لوحة ألوان «مسار» / «الجملاني» — هوية حديثة فاخرة وهادئة للعين (Royal Sapphire & Cool Slate).
+/// لوحة ألوان «مسار» / «الجملاني» — هوية «الورق الدافئ والتراكوتا».
 ///
-/// تم استبدال الألوان القديمة بالكامل بنظام ألوان عصري يجمع بين الأزرق الملكي النيلي (Royal Sapphire)،
-/// ودرجات الرمادي الكحلي الهادئ (Slate Titanium)، وخلفيات باردة نقية ومريحة تقلل إجهاد العين
-/// بنسبة 100% أثناء العمل اليومي وتمنح التطبيق طابعاً تقنياً ومؤسسياً رفيع المستوى.
+/// نظام لوني هادئ ومتماسك: برتقالي محروق مائل للحمرة كلون أساسي،
+/// ورمادي دافئ عميق للنصوص، وخلفيات ورقية كريمية، مع ألوان حالة
+/// منخفضة التشبّع تحافظ على الوضوح دون إجهاد العين.
+///
+/// جميع الألوان تُدار من هنا فقط. لتغيير الهوية لاحقاً يكفي تعديل
+/// قيم هذه الفئة، وستنعكس تلقائياً على كل الشاشات والمكوّنات.
 class AppColors {
   AppColors._();
 
-  // ─── الأساسية (الأزرق الملكي والنيلي الفاخر) ───
-  static const Color primary = Color(0xFF2563EB); // أزرق ملكي عصري ومريح للعين
-  static const Color primaryDark = Color(0xFF1D4ED8);
-  static const Color primaryLight = Color(0xFF3B82F6);
-  static const Color primarySoft = Color(0xFFEFF6FF); // خلفية ناعمة جداً للعناصر النشطة
-  static const Color primaryBorder = Color(0xFFBFDBFE);
+  // ─── الأساسية: برتقالي تراكوتا محروق ───
+  static const Color primary = Color(0xFFBE4B2A); // لون العلامة الأساسي
+  static const Color primaryDark = Color(0xFF9C3A1F); // حالة الضغط
+  static const Color primaryLight = Color(0xFFD96F4C); // لمسات فاتحة
+  static const Color primarySoft = Color(0xFFFBEEE8); // خلفية ناعمة للعناصر النشطة
+  static const Color primaryBorder = Color(0xFFEEC9B9);
 
-  // ─── درجات الكحلي / Slate Titanium ───
-  static const Color navy = Color(0xFF0F172A); // كحلي غامق فخم للنصوص والعناوين
-  static const Color navyLight = Color(0xFF1E293B);
-  static const Color navyMuted = Color(0xFF334155);
+  // ─── الحبر الدافئ (بديل الكحلي القديم بنفس الأسماء للتوافق) ───
+  static const Color navy = Color(0xFF2B211C); // نص أساسي بنّي فحمي عميق
+  static const Color navyLight = Color(0xFF3D3029);
+  static const Color navyMuted = Color(0xFF5A4B42);
 
-  // ─── الخلفيات والأسطح ───
-  static const Color background = Color(0xFFF8FAFC); // خلفية التطبيق العامة الباردة والمريحة
-  static const Color surface = Color(0xFFFFFFFF); // أسطح الكروت والقوائم البيضاء النقية
-  static const Color surfaceSubtle = Color(0xFFF1F5F9); // أسطح ناعمة محايدة
+  // ─── الخلفيات والأسطح الورقية ───
+  static const Color background = Color(0xFFF7F3EF); // ورق دافئ مريح
+  static const Color surface = Color(0xFFFFFFFF); // أسطح بيضاء نقية
+  static const Color surfaceSubtle = Color(0xFFF2ECE6); // أسطح ثانوية دافئة
+  static const Color surfaceMuted = Color(0xFFECE4DC);
 
-  // ─── الحالات الدلالية المتزنة ───
-  static const Color success = Color(0xFF10B981); // أخضر زمردي هادئ
-  static const Color successSoft = Color(0xFFECFDF5);
-  static const Color successBorder = Color(0xFFA7F3D0);
+  // ─── الحالات الدلالية (درجات أرضية متزنة) ───
+  static const Color success = Color(0xFF2F7D5C);
+  static const Color successSoft = Color(0xFFEDF6F1);
+  static const Color successBorder = Color(0xFFC6E3D4);
 
-  static const Color accent = Color(0xFF0EA5E9); // سماوي حديث
-  static const Color accentSoft = Color(0xFFF0F9FF);
+  static const Color warning = Color(0xFFA76A14);
+  static const Color warningSoft = Color(0xFFFBF3E3);
+  static const Color warningBorder = Color(0xFFECD8AE);
 
-  static const Color warning = Color(0xFFF59E0B); // كهرماني ذهبي متزن
-  static const Color warningSoft = Color(0xFFFFFBEB);
-  static const Color warningBorder = Color(0xFFFDE68A);
+  static const Color danger = Color(0xFFB33939);
+  static const Color dangerSoft = Color(0xFFFBEDED);
+  static const Color dangerBorder = Color(0xFFEDC6C6);
 
-  static const Color danger = Color(0xFFEF4444); // أحمر قرمزي ناعم غير حاد
-  static const Color dangerSoft = Color(0xFFFEF2F2);
-  static const Color dangerBorder = Color(0xFFFECACA);
+  static const Color info = Color(0xFF3F6C8A);
+  static const Color infoSoft = Color(0xFFEEF3F7);
+  static const Color infoBorder = Color(0xFFCADBE5);
 
-  static const Color info = Color(0xFF0284C7); // أزرق بحري
-  static const Color infoSoft = Color(0xFFF0F9FF);
-  static const Color infoBorder = Color(0xFFBAE6FD);
+  static const Color accent = Color(0xFF4E7A72); // أخضر مزرق هادئ
+  static const Color accentSoft = Color(0xFFEEF5F3);
+  static const Color accentBorder = Color(0xFFC9DED9);
 
-  static const Color purple = Color(0xFF8B5CF6); // بنفسجي خزامى
-  static const Color purpleSoft = Color(0xFFF5F3FF);
-  static const Color purpleBorder = Color(0xFFDDD6FE);
+  static const Color purple = Color(0xFF6E5A86);
+  static const Color purpleSoft = Color(0xFFF3EFF7);
+  static const Color purpleBorder = Color(0xFFDCD2E8);
 
   // ─── المحايدة والحدود ───
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF475569);
-  static const Color muted = Color(0xFF94A3B8);
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color borderSubtle = Color(0xFFF1F5F9);
-  static const Color borderStrong = Color(0xFFCBD5E1);
-  static const Color divider = Color(0xFFF1F5F9);
+  static const Color textPrimary = Color(0xFF2B211C);
+  static const Color textSecondary = Color(0xFF6B5A50);
+  static const Color muted = Color(0xFF857166);
+  static const Color border = Color(0xFFE7DED6);
+  static const Color borderSubtle = Color(0xFFF1EAE4);
+  static const Color borderStrong = Color(0xFFD5C8BD);
+  static const Color divider = Color(0xFFEFE8E1);
 
-  // ─── التدرجات المدروسة ───
-  static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF1D4ED8), Color(0xFF2563EB)],
-    begin: AlignmentDirectional.centerStart,
-    end: AlignmentDirectional.centerEnd,
-  );
-
-  static const LinearGradient navyGradient = LinearGradient(
-    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-  );
+  // ─── الأسطح الداكنة ───
+  static const Color deepInk = Color(0xFF2B211C);
 
   /// لون الحالة حسب نوع الفاتورة
   static Color invoiceStatus(String dbStatus) => switch (dbStatus) {
         'reviewed' => success,
-        'sent_to_admin' => primary,
+        'sent_to_admin' => info,
         'draft' => warning,
-        'approved' => const Color(0xFF0284C7),
-        'printed' => const Color(0xFF6366F1),
+        'approved' => success,
+        'printed' => accent,
         'cancelled' => danger,
         'partially_returned' => purple,
         _ => muted,
@@ -86,34 +81,34 @@ class AppColors {
   /// خلفية الطرف المخصص لحالة الطلب/الفاتورة
   static Color invoiceStatusBg(String dbStatus) => switch (dbStatus) {
         'reviewed' => successSoft,
-        'sent_to_admin' => primarySoft,
+        'sent_to_admin' => infoSoft,
         'draft' => warningSoft,
-        'approved' => const Color(0xFFF0F9FF),
-        'printed' => const Color(0xFFEEF2FF),
+        'approved' => successSoft,
+        'printed' => accentSoft,
         'cancelled' => dangerSoft,
         'partially_returned' => purpleSoft,
-        _ => const Color(0xFFF8FAFC),
+        _ => surfaceSubtle,
       };
 
-  /// لون خلفية بطاقة الفاتورة
+  /// لون خلفية بطاقة الفاتورة (تظليل خفيف جداً)
   static Color invoiceCardBg(String dbStatus) => switch (dbStatus) {
-        'reviewed' => const Color(0xFFF0FDF4),
-        'sent_to_admin' => const Color(0xFFEFF6FF),
-        'draft' => const Color(0xFFFFFBEB),
-        'approved' => const Color(0xFFF0F9FF),
-        'printed' => const Color(0xFFEEF2FF),
-        'cancelled' => const Color(0xFFFEF2F2),
-        'partially_returned' => const Color(0xFFFAF5FF),
+        'reviewed' => const Color(0xFFF4FAF7),
+        'sent_to_admin' => const Color(0xFFF4F7F9),
+        'draft' => const Color(0xFFFCF7EC),
+        'approved' => const Color(0xFFF4FAF7),
+        'printed' => const Color(0xFFF2F7F5),
+        'cancelled' => const Color(0xFFFCF4F4),
+        'partially_returned' => const Color(0xFFF8F4FA),
         _ => surface,
       };
 
   /// لون إطار بطاقة الفاتورة
   static Color invoiceCardBorder(String dbStatus) => switch (dbStatus) {
         'reviewed' => successBorder,
-        'sent_to_admin' => primaryBorder,
+        'sent_to_admin' => infoBorder,
         'draft' => warningBorder,
-        'approved' => const Color(0xFFBAE6FD),
-        'printed' => const Color(0xFFC7D2FE),
+        'approved' => successBorder,
+        'printed' => accentBorder,
         'cancelled' => dangerBorder,
         'partially_returned' => purpleBorder,
         _ => border,
@@ -132,7 +127,7 @@ class AppColors {
         'paid' => successSoft,
         'partial' => warningSoft,
         'unpaid' => dangerSoft,
-        _ => const Color(0xFFF8FAFC),
+        _ => surfaceSubtle,
       };
 
   /// لون حركة المخزون

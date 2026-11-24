@@ -35,14 +35,12 @@ class _BrandLogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // التدرج البرتقالي يمنح اللوغو نفس الطابع في الصور الأصلية.
-    final rect = Offset.zero & size;
-    final paint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [AppColors.primary, AppColors.primaryLight],
-      ).createShader(rect);
+    // أشرطة مسطحة بثلاث درجات من لون العلامة (بدون تدرجات).
+    final paints = [
+      Paint()..color = color.withValues(alpha: 0.55),
+      Paint()..color = color.withValues(alpha: 0.78),
+      Paint()..color = color,
+    ];
 
     // نسب الأبعاد بالنسبة للشعار.
     final barWidth = size.width * 0.16;
@@ -66,7 +64,7 @@ class _BrandLogoPainter extends CustomPainter {
         Rect.fromLTWH(left, top, barWidth, barHeight),
         Radius.circular(cornerRadius),
       );
-      canvas.drawRRect(rrect, paint);
+      canvas.drawRRect(rrect, paints[i]);
     }
 
     canvas.restore();

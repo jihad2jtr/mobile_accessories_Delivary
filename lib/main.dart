@@ -125,13 +125,14 @@ class _SetupRequiredApp extends StatelessWidget {
                     width: 78,
                     height: 78,
                     decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(22),
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.primaryBorder),
                     ),
                     child: const Icon(
                       Icons.settings_suggest_outlined,
-                      color: Colors.white,
-                      size: 42,
+                      color: AppColors.primary,
+                      size: 38,
                     ),
                   ),
                   const SizedBox(height: 22),

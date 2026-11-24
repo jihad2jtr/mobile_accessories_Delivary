@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
-import '../../core/theme/app_colors.dart';
 import '../../state/auth_controller.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
@@ -134,24 +133,10 @@ class _FilterBar extends StatelessWidget {
         itemBuilder: (context, i) {
           final (status, label) = options[i];
           final selected = status == value;
-          return ChoiceChip(
-            label: Text(label),
+          return AppFilterChip(
+            label: label,
             selected: selected,
             onSelected: (_) => onChanged(status),
-            selectedColor: AppColors.primarySoft,
-            backgroundColor: AppColors.surface,
-            side: BorderSide(
-              color: selected ? AppColors.primary : AppColors.border,
-              width: selected ? 1.2 : 0.9,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            labelStyle: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? AppColors.primaryDark : AppColors.textSecondary,
-            ),
           );
         },
       ),

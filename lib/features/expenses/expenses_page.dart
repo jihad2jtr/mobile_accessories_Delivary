@@ -254,15 +254,11 @@ class _ExpenseSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: AppColors.navyGradient,
+        color: AppColors.deepInk,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.18),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: const Border(
+          top: BorderSide(color: AppColors.primary, width: 3),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,7 +328,7 @@ class _ExpenseSummaryCard extends StatelessWidget {
                 child: _MetricItem(
                   label: 'مصاريف اليوم',
                   value: Fmt.moneyWithCurrency(summary.todayAmount),
-                  color: const Color(0xFF34D399),
+                  color: AppColors.successBorder,
                 ),
               ),
               Container(
@@ -344,7 +340,7 @@ class _ExpenseSummaryCard extends StatelessWidget {
                 child: _MetricItem(
                   label: 'مصاريف الشهر',
                   value: Fmt.moneyWithCurrency(summary.monthAmount),
-                  color: const Color(0xFF60A5FA),
+                  color: AppColors.infoBorder,
                 ),
               ),
             ],
@@ -426,9 +422,9 @@ class _AdminFiltersBar extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadius.borderSm,
                 border: Border.all(
-                  color: AppColors.border.withValues(alpha: 0.7),
+                  color: AppColors.border,
                   width: 0.8,
                 ),
               ),
@@ -532,26 +528,22 @@ class _DateChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: AppMotion.fast,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
+          color: selected ? AppColors.primarySoft : AppColors.surface,
+          borderRadius: AppRadius.borderSm,
           border: Border.all(
-            color: selected
-                ? AppColors.primary
-                : AppColors.border.withValues(alpha: 0.8),
-            width: 0.8,
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 1.1 : 0.8,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.white : AppColors.muted,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? AppColors.primaryDark : AppColors.textSecondary,
           ),
         ),
       ),
@@ -617,19 +609,17 @@ class _CatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: AppRadius.borderSm,
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: AppMotion.fast,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected
-              ? color.withValues(alpha: 0.12)
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+          color: selected ? color.withValues(alpha: 0.10) : AppColors.surface,
+          borderRadius: AppRadius.borderSm,
           border: Border.all(
-            color: selected ? color : AppColors.border.withValues(alpha: 0.7),
-            width: selected ? 1.2 : 0.8,
+            color: selected ? color.withValues(alpha: 0.55) : AppColors.border,
+            width: selected ? 1.1 : 0.8,
           ),
         ),
         child: Row(
@@ -641,8 +631,8 @@ class _CatChip extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                color: selected ? color : AppColors.muted,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? color : AppColors.textSecondary,
               ),
             ),
           ],
@@ -911,19 +901,6 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // مقبض السحب العلوي
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
               // العنوان
               Row(
                 children: [
@@ -975,16 +952,25 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                   children: [
                     for (final cat in ExpenseCategory.values) ...[
                       ChoiceChip(
-                        avatar: Icon(cat.icon,
-                            size: 16,
-                            color: _category == cat ? Colors.white : cat.color),
+                        avatar: Icon(cat.icon, size: 16, color: cat.color),
                         label: Text(cat.label),
                         selected: _category == cat,
-                        selectedColor: cat.color,
+                        selectedColor: cat.color.withValues(alpha: 0.10),
+                        side: BorderSide(
+                          color: _category == cat
+                              ? cat.color.withValues(alpha: 0.55)
+                              : AppColors.border,
+                          width: _category == cat ? 1.1 : 0.9,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.borderSm,
+                        ),
                         labelStyle: TextStyle(
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: _category == cat ? Colors.white : AppColors.navy,
+                          fontWeight: FontWeight.w600,
+                          color: _category == cat
+                              ? cat.color
+                              : AppColors.textPrimary,
                         ),
                         onSelected: (selected) {
                           if (selected) {
