@@ -147,10 +147,11 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                  color: AppColors.warningSoft,
+                  borderRadius: AppRadius.borderSm,
                   border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.3),
+                    color: AppColors.warningBorder,
+                    width: 1.0,
                   ),
                 ),
                 child: Row(
@@ -377,8 +378,9 @@ class _StatusCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderRadius: AppRadius.borderMd,
         border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

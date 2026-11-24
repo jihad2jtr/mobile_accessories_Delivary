@@ -197,42 +197,36 @@ class _SearchBar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
-          TextField(
+          AppSearchField(
             controller: controller,
+            hintText: 'ابحث بالاسم أو الباركود...',
             onChanged: onChanged,
-            decoration: InputDecoration(
-              hintText: 'ابحث بالاسم أو الباركود...',
-              prefixIcon: const Icon(Icons.search, size: 18),
-              suffixIcon: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (query.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.clear, size: 16),
-                      onPressed: onClear,
-                    ),
+            suffixWidget: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (query.isNotEmpty)
                   IconButton(
-                    tooltip: 'مسح الباركود للبحث',
-                    icon: const Icon(
-                      Icons.qr_code_scanner_rounded,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                    onPressed: () async {
-                      final scanned = await showBarcodeScanner(
-                        context,
-                        title: 'مسح باركود صنف بالسيارة',
-                      );
-                      if (scanned != null && scanned.isNotEmpty) {
-                        onScan(scanned);
-                      }
-                    },
+                    icon: const Icon(Icons.clear_rounded, size: 16),
+                    onPressed: onClear,
                   ),
-                ],
-              ),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                IconButton(
+                  tooltip: 'مسح الباركود للبحث',
+                  icon: const Icon(
+                    Icons.qr_code_scanner_rounded,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                  onPressed: () async {
+                    final scanned = await showBarcodeScanner(
+                      context,
+                      title: 'مسح باركود صنف بالسيارة',
+                    );
+                    if (scanned != null && scanned.isNotEmpty) {
+                      onScan(scanned);
+                    }
+                  },
+                ),
+              ],
             ),
           ),
         ],

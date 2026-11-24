@@ -54,44 +54,41 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: AppSearchField(
               controller: _searchCtrl,
+              hintText: 'ابحث بالاسم أو الرمز أو الباركود...',
               onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: 'ابحث بالاسم أو الرمز أو الباركود...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_query.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
+              suffixWidget: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_query.isNotEmpty)
                     IconButton(
-                      tooltip: 'مسح الباركود للبحث',
-                      icon: const Icon(
-                        Icons.qr_code_scanner_rounded,
-                        color: AppColors.primary,
-                      ),
-                      onPressed: () async {
-                        final scanned = await showBarcodeScanner(
-                          context,
-                          title: 'مسح باركود المنتج',
-                        );
-                        if (scanned != null && scanned.isNotEmpty) {
-                          _searchCtrl.text = scanned;
-                          setState(() => _query = scanned);
-                        }
+                      icon: const Icon(Icons.clear_rounded, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
                       },
                     ),
-                  ],
-                ),
-                isDense: true,
+                  IconButton(
+                    tooltip: 'مسح الباركود للبحث',
+                    icon: const Icon(
+                      Icons.qr_code_scanner_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    onPressed: () async {
+                      final scanned = await showBarcodeScanner(
+                        context,
+                        title: 'مسح باركود المنتج',
+                      );
+                      if (scanned != null && scanned.isNotEmpty) {
+                        _searchCtrl.text = scanned;
+                        setState(() => _query = scanned);
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
           ),

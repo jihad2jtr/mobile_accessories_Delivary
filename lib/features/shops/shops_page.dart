@@ -43,14 +43,10 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: AppSearchField(
+              hintText: 'ابحث بالاسم أو المنطقة أو الهاتف...',
               onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                hintText: 'ابحث بالاسم أو المنطقة أو الهاتف...',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
-              ),
             ),
           ),
           Expanded(

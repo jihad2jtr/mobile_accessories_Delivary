@@ -85,14 +85,12 @@ class ProfilePage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 22),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.danger,
-              side: const BorderSide(color: AppColors.danger),
-            ),
+          AppButton(
+            label: 'تسجيل الخروج',
+            icon: Icons.logout_rounded,
+            variant: AppButtonVariant.danger,
+            isFullWidth: true,
             onPressed: () => _signOut(context, ref),
-            icon: const Icon(Icons.logout, size: 19),
-            label: const Text('تسجيل الخروج'),
           ),
         ],
       ),
@@ -157,10 +155,11 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final initial = profile.displayName.characters.first;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: AppColors.navyGradient,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderRadius: AppRadius.borderLg,
+        boxShadow: AppShadows.card,
       ),
       child: Row(
         children: [
@@ -169,8 +168,15 @@ class _ProfileHeader extends StatelessWidget {
             height: 58,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(18),
+              gradient: AppColors.primaryGradient,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.35),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Text(
               initial,

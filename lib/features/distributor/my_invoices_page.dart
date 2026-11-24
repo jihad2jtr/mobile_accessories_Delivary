@@ -138,11 +138,19 @@ class _FilterBar extends StatelessWidget {
             label: Text(label),
             selected: selected,
             onSelected: (_) => onChanged(status),
-            selectedColor: AppColors.primary.withValues(alpha: 0.15),
+            selectedColor: AppColors.primarySoft,
+            backgroundColor: AppColors.surface,
+            side: BorderSide(
+              color: selected ? AppColors.primary : AppColors.border,
+              width: selected ? 1.2 : 0.9,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             labelStyle: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: selected ? AppColors.primaryDark : AppColors.navy,
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? AppColors.primaryDark : AppColors.textSecondary,
             ),
           );
         },

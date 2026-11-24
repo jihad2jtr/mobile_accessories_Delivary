@@ -51,12 +51,19 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                   label: const Text('بانتظار المراجعة'),
                   selected: _pendingOnly,
                   onSelected: (_) => setState(() => _pendingOnly = true),
-                  selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                  selectedColor: AppColors.primarySoft,
+                  backgroundColor: AppColors.surface,
+                  side: BorderSide(
+                    color: _pendingOnly ? AppColors.primary : AppColors.border,
+                    width: _pendingOnly ? 1.2 : 0.9,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   labelStyle: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color:
-                        _pendingOnly ? AppColors.primaryDark : AppColors.navy,
+                    fontSize: 12,
+                    fontWeight: _pendingOnly ? FontWeight.w700 : FontWeight.w500,
+                    color: _pendingOnly ? AppColors.primaryDark : AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -64,12 +71,19 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                   label: const Text('كل الفواتير'),
                   selected: !_pendingOnly,
                   onSelected: (_) => setState(() => _pendingOnly = false),
-                  selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                  selectedColor: AppColors.primarySoft,
+                  backgroundColor: AppColors.surface,
+                  side: BorderSide(
+                    color: !_pendingOnly ? AppColors.primary : AppColors.border,
+                    width: !_pendingOnly ? 1.2 : 0.9,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   labelStyle: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color:
-                        !_pendingOnly ? AppColors.primaryDark : AppColors.navy,
+                    fontSize: 12,
+                    fontWeight: !_pendingOnly ? FontWeight.w700 : FontWeight.w500,
+                    color: !_pendingOnly ? AppColors.primaryDark : AppColors.textSecondary,
                   ),
                 ),
               ],

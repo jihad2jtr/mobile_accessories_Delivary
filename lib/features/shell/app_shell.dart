@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/user_models.dart';
 import '../../state/auth_controller.dart';
@@ -54,11 +55,11 @@ class AppShell extends ConsumerWidget {
                       }
                       return IconButton(
                         icon: unread > 0
-                            ? Badge(
+                            ? const Badge(
                                 smallSize: 8,
-                                child: const Icon(Icons.menu),
+                                child: Icon(Icons.menu_rounded),
                               )
-                            : const Icon(Icons.menu),
+                            : const Icon(Icons.menu_rounded),
                         tooltip: 'القائمة الجانبية',
                         onPressed: () => Scaffold.of(ctx).openDrawer(),
                       );
@@ -76,7 +77,7 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// الشريط السفلي للمندوب:
+/// الشريط السفلي للمندوب بتصميم متقن وانسيابي:
 /// اليمين: فواتيري | الوسط: إنشاء فاتورة (بارز للأعلى) | اليسار: مخزوني
 class _DistributorBottomBar extends StatelessWidget {
   const _DistributorBottomBar({required this.location});
@@ -94,33 +95,26 @@ class _DistributorBottomBar extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.6),
-          width: 1,
+          color: AppColors.border,
+          width: 0.9,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        boxShadow: AppShadows.elevated,
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 66,
+          height: AppHeights.bottomBar,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              // الصف الأساسي للعناصر الجانبية
               Row(
                 children: [
-                  // 1. Right (في اليمين في RTL): فواتيري
+                  // 1. فواتيري (في اليمين في اتجاه RTL)
                   Expanded(
                     child: _DistributorBarItem(
                       icon: isInvoices
-                          ? Icons.receipt_long
+                          ? Icons.receipt_long_rounded
                           : Icons.receipt_long_outlined,
                       label: 'فواتيري',
                       isSelected: isInvoices,
@@ -131,14 +125,14 @@ class _DistributorBottomBar extends StatelessWidget {
                     ),
                   ),
 
-                  // مساحة في المنتصف للزر البارز
-                  const SizedBox(width: 84),
+                  // مساحة الزر المركزي البارز
+                  const SizedBox(width: 86),
 
-                  // 3. Left (في اليسار في RTL): مخزوني
+                  // 3. مخزوني (في اليسار في اتجاه RTL)
                   Expanded(
                     child: _DistributorBarItem(
                       icon: isStock
-                          ? Icons.inventory_2
+                          ? Icons.inventory_2_rounded
                           : Icons.inventory_2_outlined,
                       label: 'مخزوني',
                       isSelected: isStock,
@@ -151,9 +145,9 @@ class _DistributorBottomBar extends StatelessWidget {
                 ],
               ),
 
-              // 2. Center: زر إنشاء فاتورة البارز للأعلى بتصميم متطور
+              // 2. زر إنشاء فاتورة البارز للأعلى بتصميم عصري فخم
               Positioned(
-                top: -20,
+                top: -18,
                 child: _ElevatedInvoiceButton(
                   onTap: () => context.push('/invoice/new'),
                 ),
@@ -190,17 +184,17 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
         widget.onTap();
       },
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 120),
+        scale: _pressed ? 0.93 : 1.0,
+        duration: const Duration(milliseconds: 110),
         curve: Curves.easeOutCubic,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 56,
-              height: 56,
+              width: 54,
+              height: 54,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                gradient: AppColors.primaryGradient,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: AppColors.surface,
@@ -208,11 +202,9 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary
-                        .withValues(alpha: _pressed ? 0.25 : 0.42),
-                    blurRadius: _pressed ? 8 : 16,
-                    spreadRadius: _pressed ? 0 : 1,
-                    offset: Offset(0, _pressed ? 2 : 6),
+                    color: AppColors.primary.withValues(alpha: _pressed ? 0.25 : 0.40),
+                    blurRadius: _pressed ? 8 : 14,
+                    offset: Offset(0, _pressed ? 2 : 5),
                   ),
                 ],
               ),
@@ -267,13 +259,10 @@ class _DistributorBarItem extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primary.withValues(alpha: 0.12)
-                      : Colors.transparent,
+                  color: isSelected ? AppColors.primarySoft : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(icon, color: color, size: 22),
@@ -303,11 +292,11 @@ class _AdminBottomBar extends StatelessWidget {
   final int unread;
 
   static const _tabs = [
-    _Tab('/dashboard', 'اللوحة', Icons.dashboard_outlined),
-    _Tab('/central-stock', 'المخزن', Icons.warehouse_outlined),
-    _Tab('/orders', 'الفواتير', Icons.receipt_long_outlined, badgeCount: 1),
-    _Tab('/fleet', 'الأسطول', Icons.local_shipping_outlined),
-    _Tab('/more', 'المزيد', Icons.grid_view_outlined),
+    _Tab('/dashboard', 'اللوحة', Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded),
+    _Tab('/central-stock', 'المخزن', Icons.warehouse_outlined, activeIcon: Icons.warehouse_rounded),
+    _Tab('/orders', 'الفواتير', Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, badgeCount: 1),
+    _Tab('/fleet', 'الأسطول', Icons.local_shipping_outlined, activeIcon: Icons.local_shipping_rounded),
+    _Tab('/more', 'المزيد', Icons.grid_view_outlined, activeIcon: Icons.grid_view_rounded),
   ];
 
   @override
@@ -325,15 +314,13 @@ class _AdminBottomBar extends StatelessWidget {
       destinations: [
         for (final tab in _tabs)
           NavigationDestination(
-            icon: tab.badgeCount > 0
-                ? AppIconTile(
-                    icon: tab.icon,
-                    color: AppColors.muted,
-                    size: 34,
-                    badge: unread,
+            icon: tab.badgeCount > 0 && unread > 0
+                ? Badge.count(
+                    count: unread,
+                    child: Icon(tab.icon),
                   )
                 : Icon(tab.icon),
-            selectedIcon: Icon(tab.icon, color: AppColors.primary),
+            selectedIcon: Icon(tab.activeIcon, color: AppColors.primary),
             label: tab.label,
           ),
       ],
@@ -350,7 +337,23 @@ class _AdminBottomBar extends StatelessWidget {
   }
 }
 
-/// القائمة الجانبية للتطبيق بتصميم عصري واحترافي
+class _Tab {
+  const _Tab(
+    this.path,
+    this.label,
+    this.icon, {
+    this.activeIcon = Icons.circle,
+    this.badgeCount = 0,
+  });
+
+  final String path;
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+  final int badgeCount;
+}
+
+/// القائمة الجانبية للتطبيق بتصميم عصري وأنيق
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
 
@@ -363,11 +366,11 @@ class AppDrawer extends ConsumerWidget {
     final isAdmin = profile?.isAdmin ?? false;
 
     return Drawer(
-      width: 255,
+      width: 275,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadiusDirectional.horizontal(
-          end: Radius.circular(18),
+          end: Radius.circular(20),
         ),
       ),
       child: Column(
@@ -375,12 +378,12 @@ class AppDrawer extends ConsumerWidget {
           _DrawerHeader(profile: profile, ctxAsync: ctxAsync),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 12),
               children: [
                 const _DrawerSectionHeader(title: 'العمليات والمبيعات'),
                 _DrawerTile(
                   icon: Icons.dashboard_outlined,
-                  selectedIcon: Icons.dashboard,
+                  selectedIcon: Icons.dashboard_rounded,
                   title: 'الرئيسية',
                   subtitle: 'لوحة التحكم والعمليات',
                   isSelected: location == '/home' || location == '/dashboard',
@@ -391,7 +394,7 @@ class AppDrawer extends ConsumerWidget {
                 ),
                 _DrawerTile(
                   icon: Icons.storefront_outlined,
-                  selectedIcon: Icons.storefront,
+                  selectedIcon: Icons.storefront_rounded,
                   title: 'المحلات والعملاء',
                   subtitle: 'سجل العملاء والديون',
                   isSelected:
@@ -403,7 +406,7 @@ class AppDrawer extends ConsumerWidget {
                 ),
                 _DrawerTile(
                   icon: Icons.map_outlined,
-                  selectedIcon: Icons.map,
+                  selectedIcon: Icons.map_rounded,
                   title: 'الخريطة والمحلات',
                   subtitle: 'تتبع مواقع المحلات والسيارات',
                   isSelected: location == '/live-map',
@@ -414,7 +417,7 @@ class AppDrawer extends ConsumerWidget {
                 ),
                 _DrawerTile(
                   icon: Icons.account_balance_wallet_outlined,
-                  selectedIcon: Icons.account_balance_wallet,
+                  selectedIcon: Icons.account_balance_wallet_rounded,
                   title: 'المصروفات',
                   subtitle: isAdmin
                       ? 'سجل ومتابعة مصروفات المندوبين'
@@ -425,11 +428,11 @@ class AppDrawer extends ConsumerWidget {
                     context.push('/expenses');
                   },
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 const _DrawerSectionHeader(title: 'الأدوات والإعدادات'),
                 _DrawerTile(
                   icon: Icons.notifications_outlined,
-                  selectedIcon: Icons.notifications,
+                  selectedIcon: Icons.notifications_rounded,
                   title: 'التنبيهات',
                   subtitle: 'تنبيهات النظام والإشعارات',
                   badge: unread > 0 ? unread : null,
@@ -441,7 +444,7 @@ class AppDrawer extends ConsumerWidget {
                 ),
                 _DrawerTile(
                   icon: Icons.print_outlined,
-                  selectedIcon: Icons.print,
+                  selectedIcon: Icons.print_rounded,
                   title: 'إعدادات الطابعة',
                   subtitle: 'إدارة أجهزة طباعة الفواتير',
                   isSelected: location == '/printer',
@@ -451,8 +454,8 @@ class AppDrawer extends ConsumerWidget {
                   },
                 ),
                 _DrawerTile(
-                  icon: Icons.person_outline,
-                  selectedIcon: Icons.person,
+                  icon: Icons.person_outline_rounded,
+                  selectedIcon: Icons.person_rounded,
                   title: 'حسابي والملف الشخصي',
                   subtitle: 'بيانات الحساب وتغيير الرمز',
                   isSelected: location == '/profile',
@@ -462,11 +465,11 @@ class AppDrawer extends ConsumerWidget {
                   },
                 ),
                 if (isAdmin) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   const _DrawerSectionHeader(title: 'لوحة الإدارة والمستودع'),
                   _DrawerTile(
                     icon: Icons.warehouse_outlined,
-                    selectedIcon: Icons.warehouse,
+                    selectedIcon: Icons.warehouse_rounded,
                     title: 'المخزن العام',
                     subtitle: 'المستودع الرئيسي والتحميل',
                     isSelected: location == '/central-stock',
@@ -477,7 +480,7 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   _DrawerTile(
                     icon: Icons.local_shipping_outlined,
-                    selectedIcon: Icons.local_shipping,
+                    selectedIcon: Icons.local_shipping_rounded,
                     title: 'الأسطول والسيارات',
                     subtitle: 'إسناد السيارات ومخزون المندوبين',
                     isSelected: location == '/fleet',
@@ -488,7 +491,7 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   _DrawerTile(
                     icon: Icons.inventory_2_outlined,
-                    selectedIcon: Icons.inventory_2,
+                    selectedIcon: Icons.inventory_2_rounded,
                     title: 'إدارة المنتجات',
                     subtitle: 'الأسعار والوحدات والباركود',
                     isSelected: location == '/products',
@@ -498,8 +501,8 @@ class AppDrawer extends ConsumerWidget {
                     },
                   ),
                   _DrawerTile(
-                    icon: Icons.people_outline,
-                    selectedIcon: Icons.people,
+                    icon: Icons.people_outline_rounded,
+                    selectedIcon: Icons.people_rounded,
                     title: 'إدارة المستخدمين',
                     subtitle: 'المندوبين وحسابات الإدارة',
                     isSelected: location == '/users',
@@ -527,22 +530,22 @@ class _DrawerSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 7, 4, 3),
+      padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
       child: Row(
         children: [
           Text(
             title,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 10.5,
               fontWeight: FontWeight.w800,
               color: AppColors.muted,
               letterSpacing: -0.2,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: Divider(
-              color: AppColors.border.withValues(alpha: 0.6),
+              color: AppColors.border,
               thickness: 0.8,
               height: 1,
             ),
@@ -571,34 +574,29 @@ class _DrawerHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        12,
-        MediaQuery.of(context).padding.top + 8,
-        12,
-        10,
+        14,
+        MediaQuery.of(context).padding.top + 10,
+        14,
+        14,
       ),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
+        gradient: AppColors.navyGradient,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              // Avatar
               Container(
-                width: 38,
-                height: 38,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.primary.withValues(alpha: 0.35),
-                      blurRadius: 6,
+                      blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
                   ],
@@ -609,11 +607,11 @@ class _DrawerHeader extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
-                    fontSize: 17,
+                    fontSize: 18,
                   ),
                 ),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,26 +621,27 @@ class _DrawerHeader extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                        fontSize: 14,
+                        letterSpacing: -0.2,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2.5),
+                    const SizedBox(height: 3),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
+                        horizontal: 7,
+                        vertical: 2,
                       ),
                       decoration: BoxDecoration(
                         color: isAdmin
-                            ? const Color(0xFF8B5CF6).withValues(alpha: 0.22)
-                            : AppColors.success.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(5),
+                            ? AppColors.infoSoft.withValues(alpha: 0.25)
+                            : AppColors.successSoft.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: isAdmin
-                              ? const Color(0xFF8B5CF6).withValues(alpha: 0.5)
-                              : AppColors.success.withValues(alpha: 0.5),
+                              ? AppColors.infoBorder.withValues(alpha: 0.45)
+                              : AppColors.successBorder.withValues(alpha: 0.45),
                           width: 0.8,
                         ),
                       ),
@@ -651,21 +650,21 @@ class _DrawerHeader extends StatelessWidget {
                         children: [
                           Icon(
                             isAdmin
-                                ? Icons.admin_panel_settings
+                                ? Icons.admin_panel_settings_rounded
                                 : Icons.verified_user_rounded,
-                            size: 10,
+                            size: 11,
                             color: isAdmin
-                                ? const Color(0xFFA78BFA)
-                                : const Color(0xFF34D399),
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFF86EFAC),
                           ),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Text(
                             isAdmin ? 'مدير النظام' : 'مندوب توزيع معتمد',
                             style: TextStyle(
                               color: isAdmin
-                                  ? const Color(0xFFA78BFA)
-                                  : const Color(0xFF34D399),
-                              fontSize: 9.5,
+                                  ? const Color(0xFF93C5FD)
+                                  : const Color(0xFF86EFAC),
+                              fontSize: 10,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -678,12 +677,12 @@ class _DrawerHeader extends StatelessWidget {
             ],
           ),
           if (vehicle != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(9),
                 border: Border.all(
                   color: Colors.white.withValues(alpha: 0.12),
                 ),
@@ -691,24 +690,24 @@ class _DrawerHeader extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.all(3.5),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Icon(
                       Icons.local_shipping_outlined,
                       color: Colors.white,
-                      size: 12,
+                      size: 13,
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       '${vehicle.name} · ${vehicle.plateNumber}',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
                       maxLines: 1,
@@ -718,12 +717,12 @@ class _DrawerHeader extends StatelessWidget {
                   if (route != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
+                        horizontal: 6,
+                        vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(4),
+                        color: AppColors.success.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(5),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -733,12 +732,12 @@ class _DrawerHeader extends StatelessWidget {
                             size: 5,
                             color: AppColors.success,
                           ),
-                          SizedBox(width: 3),
+                          SizedBox(width: 3.5),
                           Text(
                             'رحلة نشطة',
                             style: TextStyle(
-                              color: Color(0xFF34D399),
-                              fontSize: 9,
+                              color: Color(0xFF86EFAC),
+                              fontSize: 9.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -779,7 +778,7 @@ class _DrawerTile extends StatelessWidget {
     const effectiveColor = AppColors.primary;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -787,49 +786,46 @@ class _DrawerTile extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(10),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: isSelected
-                  ? effectiveColor.withValues(alpha: 0.1)
+                  ? effectiveColor.withValues(alpha: 0.10)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isSelected
-                    ? effectiveColor.withValues(alpha: 0.3)
+                    ? effectiveColor.withValues(alpha: 0.30)
                     : Colors.transparent,
                 width: 1,
               ),
             ),
             child: Row(
               children: [
-                // Squircle Icon Tile
                 Container(
-                  width: 28,
-                  height: 28,
+                  width: 30,
+                  height: 30,
                   decoration: BoxDecoration(
                     color: isSelected
                         ? effectiveColor
                         : AppColors.background,
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isSelected
                           ? effectiveColor
-                          : AppColors.border.withValues(alpha: 0.7),
+                          : AppColors.border,
                       width: 1,
                     ),
                   ),
                   child: Icon(
                     isSelected ? (selectedIcon ?? icon) : icon,
                     color: isSelected ? Colors.white : AppColors.navy,
-                    size: 15,
+                    size: 16,
                   ),
                 ),
-                const SizedBox(width: 8),
-
-                // Title + Subtitle
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -838,7 +834,7 @@ class _DrawerTile extends StatelessWidget {
                       Text(
                         title,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight:
                               isSelected ? FontWeight.w800 : FontWeight.w600,
                           color: isSelected ? effectiveColor : AppColors.navy,
@@ -851,7 +847,7 @@ class _DrawerTile extends StatelessWidget {
                         Text(
                           subtitle!,
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 10,
                             color: isSelected
                                 ? effectiveColor.withValues(alpha: 0.8)
                                 : AppColors.muted,
@@ -863,13 +859,11 @@ class _DrawerTile extends StatelessWidget {
                     ],
                   ),
                 ),
-
-                // Badge / Chevron
                 if (badge != null && badge! > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1.5,
+                      horizontal: 6,
+                      vertical: 2,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.danger,
@@ -879,15 +873,15 @@ class _DrawerTile extends StatelessWidget {
                       '$badge',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 9.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   )
                 else
                   Icon(
-                    Icons.chevron_left,
-                    size: 14,
+                    Icons.chevron_left_rounded,
+                    size: 16,
                     color: isSelected
                         ? effectiveColor
                         : AppColors.muted.withValues(alpha: 0.5),
@@ -910,16 +904,16 @@ class _DrawerFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(
-        10,
-        6,
-        10,
-        MediaQuery.of(context).padding.bottom + 6,
+        12,
+        8,
+        12,
+        MediaQuery.of(context).padding.bottom + 8,
       ),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(
           top: BorderSide(
-            color: AppColors.border.withValues(alpha: 0.7),
+            color: AppColors.border,
             width: 1,
           ),
         ),
@@ -930,7 +924,7 @@ class _DrawerFooter extends StatelessWidget {
           Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(10),
               onTap: () async {
                 final confirm = await AppFeedback.confirm(
                   context,
@@ -954,43 +948,44 @@ class _DrawerFooter extends StatelessWidget {
               },
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.danger.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(9),
+                  color: AppColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: AppColors.danger.withValues(alpha: 0.22),
+                    color: AppColors.dangerBorder,
+                    width: 0.9,
                   ),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.logout, color: AppColors.danger, size: 17),
-                    SizedBox(width: 8),
+                    Icon(Icons.logout_rounded, color: AppColors.danger, size: 18),
+                    SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         'تسجيل الخروج',
                         style: TextStyle(
                           color: AppColors.danger,
                           fontWeight: FontWeight.w800,
-                          fontSize: 12,
+                          fontSize: 12.5,
                         ),
                       ),
                     ),
                     Icon(
-                      Icons.chevron_left,
+                      Icons.chevron_left_rounded,
                       color: AppColors.danger,
-                      size: 14,
+                      size: 16,
                     ),
                   ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           const Text(
             'مسار · لإدارة التوزيع v1.0.0',
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: 10,
               color: AppColors.muted,
               fontWeight: FontWeight.w500,
             ),
@@ -1001,16 +996,7 @@ class _DrawerFooter extends StatelessWidget {
   }
 }
 
-class _Tab {
-  const _Tab(this.path, this.label, this.icon, {this.badgeCount = 0});
-
-  final String path;
-  final String label;
-  final IconData icon;
-  final int badgeCount;
-}
-
-/// شاشة تصفّح بسيطة (بطاقة قابلة للنقر).
+/// شاشة تصفّح بسيطة (بطاقة قابلة للنقر) بتصميم فخم ومتناسق.
 class NavCard extends StatelessWidget {
   const NavCard({
     super.key,
@@ -1031,49 +1017,46 @@ class NavCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return AppCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            AppIconTile(icon: icon, color: color, size: 44, badge: badge),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
+      padding: const EdgeInsets.all(13),
+      child: Row(
+        children: [
+          AppIconTile(icon: icon, color: color, size: 42, badge: badge),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
                   Text(
-                    title,
+                    subtitle!,
                     style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      fontSize: 11.5,
+                      color: AppColors.muted,
                     ),
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
-            const Icon(Icons.chevron_left, color: AppColors.muted),
-          ],
-        ),
+          ),
+          const Icon(
+            Icons.chevron_left_rounded,
+            color: AppColors.muted,
+            size: 20,
+          ),
+        ],
       ),
     );
   }

@@ -4,7 +4,7 @@ import 'app_colors.dart';
 
 /// الشعار الرسمي لـ «الجملاني».
 ///
-/// ثلاثة أشرطة مائلة متوازية باللون البرتقالي — تمثل مسارات التوزيع.
+/// ثلاثة أشرطة مائلة متوازية — تمثل مسارات التوزيع الذكي.
 /// يُرسم برمجياً بلا ملف صورة، لذلك يبقى حاداً بأي دقة.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({
@@ -16,7 +16,7 @@ class BrandLogo extends StatelessWidget {
   /// البعد (العرض والارتفاع).
   final double size;
 
-  /// لون الشعار (افتراضيًا البرتقالي).
+  /// لون الشعار (افتراضيًا الأزرق الملكي النيلي).
   final Color color;
 
   @override

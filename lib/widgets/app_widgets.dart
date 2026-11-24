@@ -7,8 +7,275 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
 
 // ============================================================
-//  عناصر واجهة موحّدة تُستخدم في كل الشاشات
+//  مكتبة المكونات الموحدة لنظام التصميم (Design System Widgets)
 // ============================================================
+
+/// بطاقة موحدة بتصميم حديث ومرن مع تفاعل لمسي ناعم (Tactile Feedback).
+class AppCard extends StatefulWidget {
+  const AppCard({
+    super.key,
+    required this.child,
+    this.padding = AppSpacing.cardPadding,
+    this.margin,
+    this.borderRadius,
+    this.color,
+    this.borderColor,
+    this.onTap,
+    this.isSelected = false,
+    this.shadows,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final BorderRadius? borderRadius;
+  final Color? color;
+  final Color? borderColor;
+  final VoidCallback? onTap;
+  final bool isSelected;
+  final List<BoxShadow>? shadows;
+
+  @override
+  State<AppCard> createState() => _AppCardState();
+}
+
+class _AppCardState extends State<AppCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveRadius = widget.borderRadius ?? AppRadius.borderMd;
+    final effectiveBorderColor = widget.isSelected
+        ? AppColors.primary
+        : (widget.borderColor ?? AppColors.border);
+    final effectiveBg = widget.isSelected
+        ? (widget.color ?? AppColors.surface)
+        : (widget.color ?? AppColors.surface);
+
+    final cardContent = AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      margin: widget.margin,
+      padding: widget.padding,
+      decoration: BoxDecoration(
+        color: effectiveBg,
+        borderRadius: effectiveRadius,
+        border: Border.all(
+          color: effectiveBorderColor,
+          width: widget.isSelected ? 1.5 : 1.0,
+        ),
+        boxShadow: widget.shadows ?? (_pressed ? AppShadows.subtle : AppShadows.card),
+      ),
+      child: widget.child,
+    );
+
+    if (widget.onTap == null) {
+      return cardContent;
+    }
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        widget.onTap!();
+      },
+      child: AnimatedScale(
+        scale: _pressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: cardContent,
+      ),
+    );
+  }
+}
+
+/// زر نظام موحد بجميع أشكاله (أساسي، ثانوي، تحذيري، ناعم).
+class AppButton extends StatefulWidget {
+  const AppButton({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onPressed,
+    this.isLoading = false,
+    this.isFullWidth = false,
+    this.variant = AppButtonVariant.primary,
+    this.height = AppHeights.button,
+    this.padding,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final bool isFullWidth;
+  final AppButtonVariant variant;
+  final double height;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  State<AppButton> createState() => _AppButtonState();
+}
+
+enum AppButtonVariant { primary, secondary, outline, ghost, danger }
+
+class _AppButtonState extends State<AppButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEnabled = widget.onPressed != null && !widget.isLoading;
+
+    Color bg;
+    Color fg;
+    BorderSide border = BorderSide.none;
+
+    switch (widget.variant) {
+      case AppButtonVariant.primary:
+        bg = isEnabled ? AppColors.primary : AppColors.muted.withValues(alpha: 0.3);
+        fg = Colors.white;
+        break;
+      case AppButtonVariant.secondary:
+        bg = isEnabled ? AppColors.primarySoft : AppColors.surfaceSubtle;
+        fg = isEnabled ? AppColors.primaryDark : AppColors.muted;
+        border = BorderSide(color: AppColors.primaryBorder, width: 1);
+        break;
+      case AppButtonVariant.outline:
+        bg = Colors.transparent;
+        fg = isEnabled ? AppColors.navy : AppColors.muted;
+        border = const BorderSide(color: AppColors.border, width: 1.1);
+        break;
+      case AppButtonVariant.ghost:
+        bg = Colors.transparent;
+        fg = isEnabled ? AppColors.primary : AppColors.muted;
+        break;
+      case AppButtonVariant.danger:
+        bg = isEnabled ? AppColors.dangerSoft : AppColors.surfaceSubtle;
+        fg = isEnabled ? AppColors.danger : AppColors.muted;
+        border = const BorderSide(color: AppColors.dangerBorder, width: 1);
+        break;
+    }
+
+    Widget inner = Row(
+      mainAxisSize: widget.isFullWidth ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (widget.isLoading) ...[
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(fg),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ] else if (widget.icon != null) ...[
+          Icon(widget.icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+        ],
+        Text(
+          widget.label,
+          style: TextStyle(
+            color: fg,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ],
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: isEnabled ? (_) => setState(() => _pressed = true) : null,
+      onTapUp: isEnabled ? (_) => setState(() => _pressed = false) : null,
+      onTapCancel: isEnabled ? () => setState(() => _pressed = false) : null,
+      onTap: isEnabled
+          ? () {
+              HapticFeedback.lightImpact();
+              widget.onPressed!();
+            }
+          : null,
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: widget.height,
+          padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: AppRadius.borderSm,
+            border: border == BorderSide.none ? null : Border.fromBorderSide(border),
+          ),
+          alignment: Alignment.center,
+          child: inner,
+        ),
+      ),
+    );
+  }
+}
+
+/// حقل بحث موحد بتصميم ناعم ومريح مع أزرار مسح ومسح باركود سريعة.
+class AppSearchField extends StatelessWidget {
+  const AppSearchField({
+    super.key,
+    this.controller,
+    required this.hintText,
+    this.onChanged,
+    this.onClear,
+    this.prefixIcon = Icons.search_rounded,
+    this.suffixWidget,
+  });
+
+  final TextEditingController? controller;
+  final String hintText;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onClear;
+  final IconData prefixIcon;
+  final Widget? suffixWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.borderSm,
+        border: Border.all(color: AppColors.border, width: 1.0),
+        boxShadow: AppShadows.subtle,
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: const TextStyle(
+          fontSize: 13.5,
+          color: AppColors.navy,
+          fontWeight: FontWeight.w500,
+        ),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          hintText: hintText,
+          hintStyle: const TextStyle(
+            fontSize: 13,
+            color: AppColors.muted,
+            fontWeight: FontWeight.w400,
+          ),
+          prefixIcon: Icon(prefixIcon, size: 20, color: AppColors.muted),
+          suffixIcon: suffixWidget,
+        ),
+      ),
+    );
+  }
+}
 
 /// أيقونة مربعة بحواف دائرية (Squircle) مع تفاعل لمسي وشارة رقمية اختيارية.
 class AppIconTile extends StatefulWidget {
@@ -47,10 +314,10 @@ class _AppIconTileState extends State<AppIconTile> {
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
-            color: widget.color.withValues(alpha: _pressed ? 0.22 : 0.12),
-            borderRadius: BorderRadius.circular(widget.size * 0.32),
+            color: widget.color.withValues(alpha: _pressed ? 0.20 : 0.10),
+            borderRadius: BorderRadius.circular(widget.size * 0.30),
             border: Border.all(
-              color: widget.color.withValues(alpha: _pressed ? 0.40 : 0.0),
+              color: widget.color.withValues(alpha: _pressed ? 0.35 : 0.18),
               width: 1,
             ),
           ),
@@ -125,7 +392,7 @@ class _AppIconTileState extends State<AppIconTile> {
         widget.onTap?.call();
       },
       child: AnimatedScale(
-        scale: _pressed ? 0.93 : 1.0,
+        scale: _pressed ? 0.94 : 1.0,
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOutCubic,
         child: Padding(
@@ -137,12 +404,18 @@ class _AppIconTileState extends State<AppIconTile> {
   }
 }
 
-/// شارة رقمية حمراء
+/// شارة رقمية حمراء/دلالية موحدة
 class AppBadge extends StatelessWidget {
-  const AppBadge({super.key, required this.count, this.max = 99});
+  const AppBadge({
+    super.key,
+    required this.count,
+    this.max = 99,
+    this.color = AppColors.danger,
+  });
 
   final int count;
   final int max;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +424,7 @@ class AppBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
       decoration: BoxDecoration(
-        color: AppColors.danger,
+        color: color,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white, width: 1.5),
       ),
@@ -163,7 +436,7 @@ class AppBadge extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
           height: 1.2,
-          fontFeatures: [FontFeature.tabularFigures()],
+          fontFeatures: AppTypography.tabularFigures,
         ),
       ),
     );
@@ -182,7 +455,6 @@ class StatGauge extends StatelessWidget {
     this.size = 92,
   });
 
-  /// نسبة 0..1
   final double value;
   final String label;
   final String? displayValue;
@@ -220,7 +492,7 @@ class StatGauge extends StatelessWidget {
                       fontSize: size * 0.22,
                       fontWeight: FontWeight.w800,
                       color: AppColors.navy,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontFeatures: AppTypography.tabularFigures,
                     ),
                   ),
                 ],
@@ -286,7 +558,7 @@ class _GaugePainter extends CustomPainter {
       old.progress != progress || old.color != color;
 }
 
-/// حاوية موحّدة لصفوف متلاصقة مفصولة بخطوط رفيعة.
+/// حاوية موحّدة لصفوف متلاصقة مفصولة بخطوط رفيعة بتصميم نظيف.
 class UnifiedList extends StatelessWidget {
   const UnifiedList({
     super.key,
@@ -316,15 +588,9 @@ class UnifiedList extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderRadius: AppRadius.borderMd,
         border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x05000000),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: AppShadows.subtle,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -332,7 +598,7 @@ class UnifiedList extends StatelessWidget {
         children: [
           if (header != null) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
               child: header,
             ),
             const Divider(height: 1, thickness: 1),
@@ -347,7 +613,7 @@ class UnifiedList extends StatelessWidget {
           if (footer != null) ...[
             const Divider(height: 1, thickness: 1),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 7, 12, 9),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
               child: footer,
             ),
           ],
@@ -357,7 +623,7 @@ class UnifiedList extends StatelessWidget {
   }
 }
 
-/// صف بيانات (تسمية / قيمة)
+/// صف بيانات (تسمية / قيمة) مع تنسيق أرقام أنيق.
 class InfoRow extends StatelessWidget {
   const InfoRow({
     super.key,
@@ -379,12 +645,12 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: dense ? 5 : 7.5),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: dense ? 6 : 8.5),
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 15, color: AppColors.muted),
-            const SizedBox(width: 7),
+            Icon(icon, size: 16, color: AppColors.muted),
+            const SizedBox(width: 8),
           ],
           Expanded(
             flex: 4,
@@ -392,7 +658,7 @@ class InfoRow extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: dense ? 11.5 : 12.5,
-                color: AppColors.muted,
+                color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -403,10 +669,10 @@ class InfoRow extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
-                fontSize: dense ? 11.5 : 12.5,
+                fontSize: dense ? 12 : 13,
                 fontWeight: FontWeight.w700,
                 color: valueColor ?? AppColors.navy,
-                fontFeatures: const [FontFeature.tabularFigures()],
+                fontFeatures: AppTypography.tabularFigures,
               ),
             ),
           ),
@@ -417,7 +683,7 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// شريحة حالة ملوّنة (نص + لون)
+/// شريحة حالة ملوّنة (نص + لون + أيقونة) بخلفية ناعمة وحدود متناسقة.
 class StatusChip extends StatelessWidget {
   const StatusChip({
     super.key,
@@ -436,27 +702,28 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 6 : 8,
-        vertical: compact ? 2 : 3.5,
+        horizontal: compact ? 7 : 9,
+        vertical: compact ? 2.5 : 4,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 0.9),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: compact ? 10 : 12, color: color),
-            const SizedBox(width: 3),
+            Icon(icon, size: compact ? 11 : 13, color: color),
+            const SizedBox(width: 3.5),
           ],
           Text(
             label,
             style: TextStyle(
-              fontSize: compact ? 10 : 11,
+              fontSize: compact ? 10.5 : 11.5,
               fontWeight: FontWeight.w700,
               color: color,
+              letterSpacing: -0.1,
             ),
           ),
         ],
@@ -465,7 +732,7 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// عنوان قسم
+/// عنوان قسم مع أيقونة وزر إجراء اختياري
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.title, {super.key, this.action, this.icon});
 
@@ -476,20 +743,21 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 3, 2, 6),
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 15, color: AppColors.primary),
+            Icon(icon, size: 16, color: AppColors.primary),
             const SizedBox(width: 6),
           ],
           Expanded(
             child: Text(
               title,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w800,
                 color: AppColors.navy,
+                letterSpacing: -0.2,
               ),
             ),
           ),
@@ -500,7 +768,7 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// حالة فراغ
+/// حالة فراغ بتصميم عصري وأيقونة محاطة بدائرة ناعمة
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -517,22 +785,31 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: AppColors.border),
-            const SizedBox(height: 14),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSubtle,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border, width: 1),
+              ),
+              child: Icon(icon, size: 34, color: AppColors.muted),
+            ),
+            const SizedBox(height: 16),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
-                color: AppColors.muted,
+                color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            if (action != null) ...[const SizedBox(height: 16), action!],
+            if (action != null) ...[const SizedBox(height: 18), action!],
           ],
         ),
       ),
@@ -540,7 +817,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// مؤشر تحميل
+/// مؤشر تحميل هادئ وغير مزعج
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.message});
 
@@ -552,12 +829,20 @@ class LoadingView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(strokeWidth: 2.6),
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
           if (message != null) ...[
             const SizedBox(height: 14),
             Text(
               message!,
-              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ],
@@ -566,7 +851,7 @@ class LoadingView extends StatelessWidget {
   }
 }
 
-/// عرض خطأ مع إعادة المحاولة
+/// عرض خطأ بتصميم ودود مع خيار إعادة المحاولة
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.message, this.onRetry});
 
@@ -577,27 +862,38 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 52, color: AppColors.danger),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.dangerSoft,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.dangerBorder, width: 1),
+              ),
+              child: const Icon(Icons.error_outline_rounded, size: 30, color: AppColors.danger),
+            ),
             const SizedBox(height: 14),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 13.5,
                 color: AppColors.navy,
                 fontWeight: FontWeight.w600,
               ),
             ),
             if (onRetry != null) ...[
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
+              const SizedBox(height: 16),
+              AppButton(
+                label: 'إعادة المحاولة',
+                icon: Icons.refresh_rounded,
+                variant: AppButtonVariant.secondary,
+                height: 38,
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('إعادة المحاولة'),
               ),
             ],
           ],
@@ -607,7 +903,7 @@ class ErrorView extends StatelessWidget {
   }
 }
 
-/// بطاقة إحصائية مبسّطة مع تفاعل لمسي
+/// بطاقة إحصائية للمؤشرات مع تفاعل لمسي ناعم وتصميم فخم
 class StatTile extends StatefulWidget {
   const StatTile({
     super.key,
@@ -634,42 +930,41 @@ class _StatTileState extends State<StatTile> {
   @override
   Widget build(BuildContext context) {
     final tileContent = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8.5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderRadius: AppRadius.borderMd,
         border: Border.all(
-          color: _pressed
-              ? widget.color.withValues(alpha: 0.45)
-              : AppColors.border,
+          color: _pressed ? widget.color.withValues(alpha: 0.40) : AppColors.border,
+          width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _pressed
-                ? widget.color.withValues(alpha: 0.08)
-                : const Color(0x06000000),
-            blurRadius: _pressed ? 2 : 4,
-            offset: const Offset(0, 1.5),
-          ),
-        ],
+        boxShadow: AppShadows.subtle,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.icon != null) ...[
-            Icon(widget.icon, size: 16, color: widget.color),
-            const SizedBox(height: 5),
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: widget.color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Icon(widget.icon, size: 16, color: widget.color),
+            ),
+            const SizedBox(height: 8),
           ],
           Text(
             widget.value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 16.5,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
-              fontFeatures: [FontFeature.tabularFigures()],
+              letterSpacing: -0.3,
+              fontFeatures: AppTypography.tabularFigures,
             ),
           ),
           const SizedBox(height: 2),
@@ -710,7 +1005,7 @@ class _StatTileState extends State<StatTile> {
   }
 }
 
-/// شريط إجراء سفلي ثابت
+/// شريط إجراء سفلي ثابت لحفظ أو تأكيد العمليات
 class BottomActionBar extends StatelessWidget {
   const BottomActionBar({super.key, required this.children});
 
@@ -719,24 +1014,18 @@ class BottomActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: const Border(top: BorderSide(color: AppColors.border, width: 0.9)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        border: Border(top: BorderSide(color: AppColors.border, width: 0.9)),
+        boxShadow: AppShadows.elevated,
       ),
       child: SafeArea(
         top: false,
         child: Row(
           children: [
             for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
+              if (i > 0) const SizedBox(width: 10),
               Expanded(child: children[i]),
             ],
           ],

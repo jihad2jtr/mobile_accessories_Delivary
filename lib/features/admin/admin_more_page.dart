@@ -53,7 +53,7 @@ class AdminMorePage extends ConsumerWidget {
             icon: Icons.account_balance_wallet_outlined,
             title: 'المصروفات',
             subtitle: 'سجل ومتابعة مصروفات المندوبين والسيارات',
-            color: const Color(0xFF10B981),
+            color: AppColors.success,
             onTap: () => context.push('/expenses'),
           ),
           const SizedBox(height: 10),

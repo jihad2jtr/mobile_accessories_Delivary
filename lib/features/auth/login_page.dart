@@ -5,15 +5,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_env.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../state/auth_controller.dart';
+import '../../widgets/app_widgets.dart';
 import 'auth_scaffold.dart';
 
 /// حسابات التطوير للدخول السريع — تُستخدم في وضع التصحيح (kDebugMode) فقط.
-///
-/// إن لم يكن الحساب موجوداً يُنشَأ تلقائياً بدور «مندوب».
-/// حساب الإدارة يُرقّى بعدها بتنفيذ supabase/05_bootstrap_admin.sql.
 const String _devAdminEmail = 'admin@masar.app';
 const String _devAdminPassword = 'Masar@2026';
 const String _devDistributorEmail = 'distributor@masar.app';
@@ -92,7 +89,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       await notifier.signIn(email: email, password: password);
 
       if (ref.read(authControllerProvider).hasError) {
-        // الحساب غير موجود بعد — أنشئه (الدور الافتراضي: مندوب).
         final hasSession = await notifier.signUp(
           email: email,
           password: password,
@@ -149,7 +145,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(
                 labelText: 'البريد الإلكتروني',
-                prefixIcon: Icon(Icons.mail_outline),
+                hintText: 'example@masar.app',
+                prefixIcon: Icon(Icons.mail_outline_rounded),
               ),
               validator: (v) {
                 final value = v?.trim() ?? '';
@@ -158,7 +155,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _password,
               obscureText: _obscure,
@@ -166,11 +163,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               onFieldSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: 'كلمة المرور',
-                prefixIcon: const Icon(Icons.lock_outline),
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _obscure ? Icons.visibility_off : Icons.visibility,
+                    _obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
                     color: AppColors.muted,
+                    size: 20,
                   ),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
@@ -185,22 +183,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 child: const Text('نسيت كلمة المرور؟'),
               ),
             ),
-            const SizedBox(height: 6),
-            SizedBox(
-              height: AppTheme.buttonHeight,
-              child: FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('دخول'),
-              ),
+            const SizedBox(height: 8),
+            AppButton(
+              label: 'دخول',
+              icon: Icons.login_rounded,
+              isLoading: _busy,
+              isFullWidth: true,
+              onPressed: _submit,
             ),
             const SizedBox(height: 14),
             Row(
@@ -208,11 +197,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               children: [
                 const Text(
                   'ليس لديك حساب؟',
-                  style: TextStyle(color: AppColors.muted),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
                 TextButton(
                   onPressed: _busy ? null : () => context.push('/register'),
-                  child: const Text('إنشاء حساب'),
+                  child: const Text('إنشاء حساب جديد'),
                 ),
               ],
             ),
@@ -225,7 +217,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
                       'وضع التطوير',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ),
                   const Expanded(child: Divider()),
@@ -235,33 +231,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AppButton(
+                      label: 'دخول: إدارة',
+                      icon: Icons.admin_panel_settings_outlined,
+                      variant: AppButtonVariant.secondary,
+                      height: 38,
                       onPressed: _busy
                           ? null
                           : () => _quickLogin(
-                              email: _devAdminEmail,
-                              password: _devAdminPassword,
-                              fullName: 'مدير التطوير',
-                            ),
-                      icon: const Icon(
-                        Icons.admin_panel_settings_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('دخول سريع: إدارة'),
+                                email: _devAdminEmail,
+                                password: _devAdminPassword,
+                                fullName: 'مدير التطوير',
+                              ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AppButton(
+                      label: 'دخول: مندوب',
+                      icon: Icons.local_shipping_outlined,
+                      variant: AppButtonVariant.secondary,
+                      height: 38,
                       onPressed: _busy
                           ? null
                           : () => _quickLogin(
-                              email: _devDistributorEmail,
-                              password: _devDistributorPassword,
-                              fullName: 'مندوب التطوير',
-                            ),
-                      icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                      label: const Text('دخول سريع: مندوب'),
+                                email: _devDistributorEmail,
+                                password: _devDistributorPassword,
+                                fullName: 'مندوب التطوير',
+                              ),
                     ),
                   ),
                 ],

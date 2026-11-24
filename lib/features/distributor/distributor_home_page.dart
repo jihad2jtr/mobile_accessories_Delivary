@@ -109,12 +109,13 @@ class DistributorHomePage extends ConsumerWidget {
             children: [
               if (!ctx.hasVehicle) ...[
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: AppColors.warning.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
+                    color: AppColors.warningSoft,
+                    borderRadius: AppRadius.borderSm,
                     border: Border.all(
-                      color: AppColors.warning.withValues(alpha: 0.3),
+                      color: AppColors.warningBorder,
+                      width: 1.0,
                     ),
                   ),
                   child: const Row(
@@ -124,7 +125,7 @@ class DistributorHomePage extends ConsumerWidget {
                         color: AppColors.warning,
                         size: 20,
                       ),
-                      SizedBox(width: 8),
+                      SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'لم تُسند إليك سيارة بعد — تواصل مع الإدارة',
@@ -144,43 +145,53 @@ class DistributorHomePage extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 9,
+                      vertical: 10,
                     ),
-                    margin: const EdgeInsets.only(bottom: 12),
+                    margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
+                      color: AppColors.successSoft,
+                      borderRadius: AppRadius.borderSm,
                       border: Border.all(
-                        color: AppColors.success.withValues(alpha: 0.25),
+                        color: AppColors.successBorder,
+                        width: 1.0,
                       ),
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 8,
-                          height: 8,
+                          width: 9,
+                          height: 9,
                           decoration: const BoxDecoration(
                             color: AppColors.success,
                             shape: BoxShape.circle,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'رحلة مفتوحة: ${ctx.route!.displayName}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppColors.navy,
-                              fontSize: 12.5,
+                              fontSize: 13,
+                              letterSpacing: -0.1,
                             ),
                           ),
                         ),
-                        const Text(
-                          'التتبع نشط تلقائياً',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.success,
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.successBorder, width: 0.8),
+                          ),
+                          child: const Text(
+                            'التتبع نشط',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.success,
+                            ),
                           ),
                         ),
                       ],

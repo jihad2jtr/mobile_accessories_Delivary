@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../state/auth_controller.dart';
+import '../../widgets/app_widgets.dart';
 import 'auth_scaffold.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
@@ -77,7 +78,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'الاسم الكامل',
-                prefixIcon: Icon(Icons.person_outline),
+                prefixIcon: Icon(Icons.person_outline_rounded),
               ),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'أدخل الاسم' : null,
@@ -89,7 +90,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'البريد الإلكتروني',
-                prefixIcon: Icon(Icons.mail_outline),
+                hintText: 'example@masar.app',
+                prefixIcon: Icon(Icons.mail_outline_rounded),
               ),
               validator: (v) {
                 final value = v?.trim() ?? '';
@@ -115,10 +117,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: 'كلمة المرور',
-                prefixIcon: const Icon(Icons.lock_outline),
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _obscure ? Icons.visibility_off : Icons.visibility,
+                    _obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                    color: AppColors.muted,
+                    size: 20,
                   ),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
@@ -137,27 +141,37 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
                 labelText: 'تأكيد كلمة المرور',
-                prefixIcon: Icon(Icons.lock_outline),
+                prefixIcon: Icon(Icons.lock_outline_rounded),
               ),
-              validator: (v) =>
-                  v != _password.text ? 'كلمتا المرور غير متطابقتين' : null,
+              validator: (v) {
+                if (v != _password.text) return 'كلمتا المرور غير متطابقتين';
+                return null;
+              },
             ),
             const SizedBox(height: 20),
-            SizedBox(
-              height: AppTheme.buttonHeight,
-              child: FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('إنشاء الحساب'),
-              ),
+            AppButton(
+              label: 'إنشاء الحساب',
+              icon: Icons.person_add_rounded,
+              isLoading: _busy,
+              isFullWidth: true,
+              onPressed: _submit,
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'لديك حساب بالفعل؟',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => context.go('/login'),
+                  child: const Text('تسجيل الدخول'),
+                ),
+              ],
             ),
           ],
         ),

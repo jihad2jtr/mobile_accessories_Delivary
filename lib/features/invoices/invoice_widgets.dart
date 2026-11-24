@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/constants/enums.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/sales_models.dart';
 import '../../widgets/app_widgets.dart';
@@ -47,11 +48,10 @@ StatusChip paymentStatusChip(Invoice invoice) {
   );
 }
 
-/// بطاقة مستطيل الفاتورة في القوائم:
-/// - تصميم نحيف وصغير (Compact & Slim).
-/// - عند الضغط على الجزء غير الملوّن: تظهر الفاتورة (معاينة/طباعة onPreview).
+/// بطاقة مستطيل الفاتورة في القوائم بتصميم حديث ومريح:
+/// - تصميم مضغوط وأنيق (Compact & Modern).
+/// - عند الضغط على الجزء غير الملوّن: تظهر الفاتورة للمعاينة والطباعة (onPreview).
 /// - عند الضغط على الجزء الملوّن (الطرف الأيسر): تظهر بيانات وتفاصيل الفاتورة (onTap).
-/// - تمت إزالة أيقونة العين للاعتماد على الضغط المباشر على الجزء غير الملوّن.
 class InvoiceTile extends StatelessWidget {
   const InvoiceTile({
     super.key,
@@ -72,17 +72,12 @@ class InvoiceTile extends StatelessWidget {
     final statusBg = AppColors.invoiceStatusBg(invoice.status.db);
 
     return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2.5),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border, width: 0.85),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x04000000),
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
+        borderRadius: AppRadius.borderSm,
+        border: Border.all(color: AppColors.border, width: 0.9),
+        boxShadow: AppShadows.subtle,
       ),
       clipBehavior: Clip.antiAlias,
       child: Directionality(
@@ -92,7 +87,7 @@ class InvoiceTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. الجزء الملوّن (الطرف الأيسر): عند الضغط عليه تظهر بيانات وتفاصيل الفاتورة
+              // 1. الجزء الملوّن (الطرف الأيسر): تفاصيل الفاتورة
               _OrderStatusSide(
                 invoice: invoice,
                 statusColor: statusColor,
@@ -102,7 +97,7 @@ class InvoiceTile extends StatelessWidget {
                   onTap();
                 },
               ),
-              // 2. الجزء غير الملوّن: عند الضغط عليه تظهر الفاتورة للمعاينة/الطباعة
+              // 2. الجزء غير الملوّن: معاينة وطباعة الفاتورة
               Expanded(
                 child: Material(
                   color: Colors.transparent,
@@ -118,7 +113,7 @@ class InvoiceTile extends StatelessWidget {
                     child: Directionality(
                       textDirection: TextDirection.rtl,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(9, 4.5, 9, 4.5),
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -129,21 +124,22 @@ class InvoiceTile extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.navy,
+                                letterSpacing: -0.1,
                               ),
                             ),
-                            const SizedBox(height: 1.5),
+                            const SizedBox(height: 2),
                             // السطر الأوسط: رقم الفاتورة والوقت والمندوب
                             Row(
                               children: [
                                 Text(
                                   '${invoice.numberLabel} · ${Fmt.since(invoice.createdAt)}',
                                   style: const TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                     color: AppColors.muted,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: AppTypography.tabularFigures,
                                   ),
                                 ),
                                 if (showDistributor &&
@@ -158,7 +154,7 @@ class InvoiceTile extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: 11,
                                         color: AppColors.muted,
                                       ),
                                     ),
@@ -166,24 +162,24 @@ class InvoiceTile extends StatelessWidget {
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 2.5),
+                            const SizedBox(height: 4),
                             // السطر السفلي: المبلغ الإجمالي + شريحة حالة الدفع
                             Row(
                               children: [
                                 const Text(
                                   'الإجمالي: ',
                                   style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: AppColors.muted,
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                                 Text(
                                   Fmt.moneyWithCurrency(invoice.total),
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.navy,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: AppTypography.tabularFigures,
                                   ),
                                 ),
                                 const Spacer(),
@@ -205,8 +201,7 @@ class InvoiceTile extends StatelessWidget {
   }
 }
 
-/// الجزء الأخير الملوّن في الطرف الأيسر من مستطيل الفاتورة:
-/// مقترن بحالة مراجعة الطلب من قبل الأدمن، وعند الضغط عليه تظهر بيانات وتفاصيل الفاتورة.
+/// الجزء الملوّن في الطرف الأيسر من مستطيل الفاتورة
 class _OrderStatusSide extends StatelessWidget {
   const _OrderStatusSide({
     required this.invoice,
@@ -266,17 +261,17 @@ class _OrderStatusSide extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          width: 72,
+          width: 76,
           decoration: BoxDecoration(
             border: Border(
-              left: BorderSide(color: statusColor, width: 3),
+              left: BorderSide(color: statusColor, width: 3.5),
               right: const BorderSide(
                 color: AppColors.divider,
                 width: 1,
               ),
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -284,9 +279,9 @@ class _OrderStatusSide extends StatelessWidget {
               Icon(
                 icon,
                 color: statusColor,
-                size: 15,
+                size: 16,
               ),
-              const SizedBox(height: 1),
+              const SizedBox(height: 2),
               Text(
                 label,
                 textAlign: TextAlign.center,
@@ -296,6 +291,7 @@ class _OrderStatusSide extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                   color: statusColor,
+                  letterSpacing: -0.2,
                 ),
               ),
               Text(
@@ -304,9 +300,9 @@ class _OrderStatusSide extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 8,
+                  fontSize: 8.5,
                   fontWeight: FontWeight.w600,
-                  color: statusColor.withValues(alpha: 0.88),
+                  color: statusColor.withValues(alpha: 0.85),
                 ),
               ),
             ],

@@ -142,20 +142,29 @@ class _Greeting extends StatelessWidget {
               Text(
                 'أهلاً، $name',
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 21,
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy,
+                  letterSpacing: -0.3,
                 ),
               ),
               const SizedBox(height: 3),
               const Text(
-                'نظرة عامة على حركة التوزيع',
-                style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                'نظرة عامة على مؤشرات وعمليات التوزيع',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
         ),
-        const AppIconTile(icon: Icons.dashboard_outlined, size: 44),
+        const AppIconTile(
+          icon: Icons.dashboard_rounded,
+          color: AppColors.primary,
+          size: 44,
+        ),
       ],
     );
   }
