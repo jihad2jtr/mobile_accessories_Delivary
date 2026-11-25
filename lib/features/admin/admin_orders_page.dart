@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors/app_error.dart';
+import '../../core/theme/app_colors.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../invoices/invoice_preview_dialog.dart';
@@ -40,24 +41,34 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
       ],
       body: Column(
         children: [
-          SizedBox(
-            height: 52,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              children: [
-                AppFilterChip(
-                  label: 'بانتظار المراجعة',
-                  selected: _pendingOnly,
-                  onSelected: (_) => setState(() => _pendingOnly = true),
-                ),
-                const SizedBox(width: 8),
-                AppFilterChip(
-                  label: 'كل الفواتير',
-                  selected: !_pendingOnly,
-                  onSelected: (_) => setState(() => _pendingOnly = false),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _OrderSegmentedTab(
+                      label: 'بانتظار المراجعة',
+                      selected: _pendingOnly,
+                      onTap: () => setState(() => _pendingOnly = true),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _OrderSegmentedTab(
+                      label: 'كل الفواتير',
+                      selected: !_pendingOnly,
+                      onTap: () => setState(() => _pendingOnly = false),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -115,6 +126,46 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OrderSegmentedTab extends StatelessWidget {
+  const _OrderSegmentedTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.goldSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.goldBorder : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+          ),
+        ),
       ),
     );
   }

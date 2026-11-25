@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -149,21 +148,44 @@ class _AppShellState extends ConsumerState<AppShell> {
         drawer: widget.drawer,
         appBar: widget.showAppBar
             ? AppBar(
+                centerTitle: false,
+                titleSpacing: 4,
+                backgroundColor: AppColors.background,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
                 title: widget.titleWidget ??
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.asset(
-                            'assets/images/logo.png',
-                            width: 26,
-                            height: 26,
-                            fit: BoxFit.contain,
+                        Container(
+                          width: 30,
+                          height: 30,
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.asset(
+                              'assets/images/logo.png',
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(widget.title),
+                        Flexible(
+                          child: Text(
+                            widget.title,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                 leading: widget.leading ??
@@ -171,21 +193,29 @@ class _AppShellState extends ConsumerState<AppShell> {
                       builder: (ctx) {
                         final canPop = ModalRoute.of(ctx)?.canPop ?? false;
                         if (canPop) {
-                          return const BackButton();
+                          return const BackButton(color: AppColors.textPrimary);
                         }
                         return IconButton(
-                          icon: unread > 0
-                              ? const Badge(
-                                  smallSize: 8,
-                                  child: Icon(Icons.menu_rounded),
-                                )
-                              : const Icon(Icons.menu_rounded),
+                          icon: const Icon(
+                            Icons.menu_rounded,
+                            color: AppColors.textPrimary,
+                            size: 24,
+                          ),
                           tooltip: 'القائمة المنسدلة',
                           onPressed: () => _openDropdownMenu(ctx, location),
                         );
                       },
                     ),
-                actions: widget.actions,
+                actions: widget.actions ??
+                    [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 14),
+                        child: ExecutiveNotificationButton(
+                          unread: unread,
+                          onTap: () => context.push('/notifications'),
+                        ),
+                      ),
+                    ],
               )
             : null,
         body: widget.body,
@@ -198,7 +228,136 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// الشريط السفلي للمندوب بتصميم عائم مع زر إنشاء فاتورة بارز بالكامل بدون أي قص
+/// زر الإشعارات الدائري الداكن مع أيقونة جرس ذهبية ونقطة تنبيه
+class ExecutiveNotificationButton extends StatelessWidget {
+  const ExecutiveNotificationButton({
+    super.key,
+    required this.unread,
+    required this.onTap,
+  });
+
+  final int unread;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: AppColors.obsidian,
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.subtle,
+            ),
+            child: const Icon(
+              Icons.notifications_rounded,
+              color: AppColors.gold,
+              size: 20,
+            ),
+          ),
+          if (unread > 0)
+            PositionedDirectional(
+              top: -1,
+              end: -1,
+              child: Container(
+                width: 11,
+                height: 11,
+                decoration: BoxDecoration(
+                  color: AppColors.badgeOrange,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.background, width: 1.8),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// رسام الشريط السفلي المنحني الفاخر مع نتوء ناعم متصل فوق التبويب النشط
+class _CurvedDockPainter extends CustomPainter {
+  const _CurvedDockPainter({
+    required this.bumpCenterX,
+    required this.color,
+    this.bumpHeight = 16.0,
+    this.bumpHalfWidth = 44.0,
+  });
+
+  final double bumpCenterX;
+  final Color color;
+  final double bumpHeight;
+  final double bumpHalfWidth;
+  static const double cornerRadius = 26.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final topY = bumpHeight;
+    final w = size.width;
+    final h = size.height;
+
+    final path = Path();
+    // البدء من الزاوية اليسرى بعد الانحناء العلوي
+    path.moveTo(0, topY + cornerRadius);
+    path.quadraticBezierTo(0, topY, cornerRadius, topY);
+
+    final leftBump = (bumpCenterX - bumpHalfWidth).clamp(cornerRadius, w - cornerRadius);
+    final rightBump = (bumpCenterX + bumpHalfWidth).clamp(cornerRadius, w - cornerRadius);
+
+    path.lineTo(leftBump, topY);
+
+    // النتوء المنحني الناعم (Cubic Bezier Bump)
+    path.cubicTo(
+      leftBump + bumpHalfWidth * 0.45,
+      topY,
+      bumpCenterX - bumpHalfWidth * 0.45,
+      0,
+      bumpCenterX,
+      0,
+    );
+    path.cubicTo(
+      bumpCenterX + bumpHalfWidth * 0.45,
+      0,
+      rightBump - bumpHalfWidth * 0.45,
+      topY,
+      rightBump,
+      topY,
+    );
+
+    path.lineTo(w - cornerRadius, topY);
+    path.quadraticBezierTo(w, topY, w, topY + cornerRadius);
+    path.lineTo(w, h);
+    path.lineTo(0, h);
+    path.close();
+
+    // ظل علوي ناعم
+    canvas.drawShadow(
+      path,
+      const Color(0x40161616),
+      10,
+      false,
+    );
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CurvedDockPainter oldDelegate) =>
+      oldDelegate.bumpCenterX != bumpCenterX || oldDelegate.color != color;
+}
+
+/// الشريط السفلي للمندوب بتصميم الشريط الداكن المنحني والزر الذهبي العائم
 class _DistributorBottomBar extends StatelessWidget {
   const _DistributorBottomBar({required this.location});
 
@@ -209,90 +368,89 @@ class _DistributorBottomBar extends StatelessWidget {
     final isInvoices =
         location == '/invoices' || location.startsWith('/invoices/');
     final isStock = location == '/stock';
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 92,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: [
-            // 1. هيكل الشريط الزجاجي العائم الحر
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 8,
-              height: 64,
-              child: Container(
-                decoration: const BoxDecoration(
-                  borderRadius: AppRadius.teardropBar,
-                  boxShadow: AppShadows.floatingBar,
-                ),
-                child: ClipRRect(
-                  borderRadius: AppRadius.teardropBar,
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.surface.withValues(alpha: 0.96),
-                        borderRadius: AppRadius.teardropBar,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          // 1. فواتيري (في اليمين في اتجاه RTL)
-                          Expanded(
-                            child: _DistributorBarItem(
-                              icon: isInvoices
-                                  ? Icons.receipt_long_rounded
-                                  : Icons.receipt_long_outlined,
-                              label: 'فواتيري',
-                              isSelected: isInvoices,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                if (!isInvoices) context.go('/invoices');
-                              },
-                            ),
-                          ),
+    return SizedBox(
+      height: 82 + bottomPadding,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final centerX = width / 2;
 
-                          // مساحة مخصصة للزر العائم في المنتصف
-                          const SizedBox(width: 76),
-
-                          // 3. مخزوني (في اليسار في اتجاه RTL)
-                          Expanded(
-                            child: _DistributorBarItem(
-                              icon: isStock
-                                  ? Icons.inventory_2_rounded
-                                  : Icons.inventory_2_outlined,
-                              label: 'مخزوني',
-                              isSelected: isStock,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                if (!isStock) context.go('/stock');
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+          return Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _CurvedDockPainter(
+                    bumpCenterX: centerX,
+                    color: AppColors.dockDark,
+                    bumpHeight: 16,
+                    bumpHalfWidth: 46,
                   ),
                 ),
               ),
-            ),
-
-            // 2. زر إنشاء فاتورة البارز العائم (خارج الـ ClipRRect تماماً لمنع أي قص نهائياً)
-            Positioned(
-              bottom: 12,
-              child: _ElevatedInvoiceButton(
-                onTap: () => context.push('/invoice/new'),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: bottomPadding,
+                height: 64,
+                child: Row(
+                  children: [
+                    // فواتيري (في اليمين في RTL)
+                    Expanded(
+                      child: _DistributorBarItem(
+                        icon: isInvoices
+                            ? Icons.receipt_long_rounded
+                            : Icons.receipt_long_outlined,
+                        label: 'فواتيري',
+                        isSelected: isInvoices,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (!isInvoices) context.go('/invoices');
+                        },
+                      ),
+                    ),
+                    // مساحة للزر الذهبي المركزي
+                    const SizedBox(width: 92),
+                    // مخزوني (في اليسار في RTL)
+                    Expanded(
+                      child: _DistributorBarItem(
+                        icon: isStock
+                            ? Icons.inventory_2_rounded
+                            : Icons.inventory_2_outlined,
+                        label: 'مخزوني',
+                        isSelected: isStock,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (!isStock) context.go('/stock');
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                bottom: 24 + bottomPadding,
+                child: _ElevatedInvoiceButton(
+                  onTap: () => context.push('/invoice/new'),
+                ),
+              ),
+              Positioned(
+                bottom: 6 + bottomPadding,
+                child: const Text(
+                  'إنشاء فاتورة',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.gold,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -325,43 +483,20 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
         scale: _pressed ? 0.92 : 1.0,
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOutCubic,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                borderRadius: AppRadius.teardropFab,
-                border: Border.all(color: Colors.white, width: 2.5),
-                boxShadow: _pressed
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : AppShadows.fabGlow,
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              'إنشاء فاتورة',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ],
+        child: Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            color: AppColors.gold,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.dockDark, width: 3),
+            boxShadow: AppShadows.fabGlow,
+          ),
+          child: const Icon(
+            Icons.add_rounded,
+            color: AppColors.dockDark,
+            size: 28,
+          ),
         ),
       ),
     );
@@ -383,65 +518,35 @@ class _DistributorBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? AppColors.primary : AppColors.muted;
+    final color = isSelected ? AppColors.gold : const Color(0xFF9CA3AF);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: AppRadius.teardropActiveTab,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.normal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primarySoft
-                      : Colors.transparent,
-                  borderRadius: AppRadius.teardropActiveTab,
-                ),
-                child: Icon(icon, color: color, size: 21),
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: color,
               ),
-              const SizedBox(height: 1.5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 1.5),
-              // حجز مساحة النقطة دائماً لمنع أي تغير في الارتفاع أو overflow عند الاختيار
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 150),
-                opacity: isSelected ? 1.0 : 0.0,
-                child: Container(
-                  width: 4,
-                  height: 4,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// شريط التنقل السفلي للإدارة
+/// الشريط السفلي المنحني الفاخر للإدارة (4 تبويبات + نتوء منحني ودائرة ذهبية للتبويب النشط)
 class _AdminBottomBar extends StatelessWidget {
   const _AdminBottomBar({required this.location, required this.unread});
 
@@ -479,25 +584,88 @@ class _AdminBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentIndex = _indexFor(location, _tabs);
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
-    return NavigationBar(
-      selectedIndex: currentIndex,
-      onDestinationSelected: (i) {
-        HapticFeedback.selectionClick();
-        if (i != currentIndex) {
-          context.go(_tabs[i].path);
-        }
-      },
-      destinations: [
-        for (final tab in _tabs)
-          NavigationDestination(
-            icon: tab.badgeCount > 0 && unread > 0
-                ? Badge.count(count: unread, child: Icon(tab.icon))
-                : Icon(tab.icon),
-            selectedIcon: Icon(tab.activeIcon, color: AppColors.primary),
-            label: tab.label,
-          ),
-      ],
+    return SizedBox(
+      height: 82 + bottomPadding,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final slotWidth = width / _tabs.length;
+          final visualIndex =
+              isRtl ? (_tabs.length - 1 - currentIndex) : currentIndex;
+          final bumpCenterX = slotWidth * (visualIndex + 0.5);
+
+          return Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              // خلفية الشريط الداكنة مع النتوء المنحني
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _CurvedDockPainter(
+                    bumpCenterX: bumpCenterX,
+                    color: AppColors.dockDark,
+                    bumpHeight: 16,
+                    bumpHalfWidth: 44,
+                  ),
+                ),
+              ),
+              // عناصر التبويبات
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: bottomPadding,
+                height: 64,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _tabs.length; i++)
+                      Expanded(
+                        child: _AdminDockItem(
+                          tab: _tabs[i],
+                          isSelected: i == currentIndex,
+                          showDot: _tabs[i].badgeCount > 0 && unread > 0,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            if (i != currentIndex) {
+                              context.go(_tabs[i].path);
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // الدائرة الذهبية البارزة فوق التبويب النشط
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                left: bumpCenterX - 27,
+                bottom: 26 + bottomPadding,
+                child: GestureDetector(
+                  onTap: () => HapticFeedback.selectionClick(),
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: AppColors.gold,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.dockDark, width: 3),
+                      boxShadow: AppShadows.fabGlow,
+                    ),
+                    child: Icon(
+                      _tabs[currentIndex].activeIcon,
+                      color: AppColors.dockDark,
+                      size: 25,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -508,6 +676,77 @@ class _AdminBottomBar extends StatelessWidget {
       }
     }
     return 0;
+  }
+}
+
+class _AdminDockItem extends StatelessWidget {
+  const _AdminDockItem({
+    required this.tab,
+    required this.isSelected,
+    required this.showDot,
+    required this.onTap,
+  });
+
+  final _Tab tab;
+  final bool isSelected;
+  final bool showDot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (!isSelected) ...[
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      tab.icon,
+                      color: const Color(0xFF9CA3AF),
+                      size: 22,
+                    ),
+                    if (showDot)
+                      PositionedDirectional(
+                        top: -2,
+                        end: -3,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: AppColors.badgeOrange,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+              ],
+              Text(
+                tab.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected
+                      ? AppColors.gold
+                      : const Color(0xFF9CA3AF),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

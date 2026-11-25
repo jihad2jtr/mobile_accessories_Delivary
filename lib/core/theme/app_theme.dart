@@ -176,11 +176,10 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
+        centerTitle: true,
         toolbarHeight: AppHeights.appBar,
         titleSpacing: 16,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        shape: Border(bottom: BorderSide(color: AppColors.border, width: 0.9)),
         titleTextStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
           color: AppColors.textPrimary,
@@ -193,7 +192,7 @@ class AppTheme {
           size: AppIconSizes.lg,
         ),
         actionsIconTheme: IconThemeData(
-          color: AppColors.textSecondary,
+          color: AppColors.textPrimary,
           size: AppIconSizes.lg,
         ),
       ),

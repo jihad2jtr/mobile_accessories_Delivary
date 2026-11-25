@@ -118,48 +118,48 @@ class AppMotion {
 class AppShadows {
   AppShadows._();
 
-  /// ظل ناعم جداً للعناصر المسطحة والكروت العادية
+  /// ظل ناعم جداً للعناصر المسطحة والكروت العادية (0 2px 10px rgba(24, 24, 27, 0.03))
   static const List<BoxShadow> subtle = [
     BoxShadow(
-      color: Color(0x05000000),
-      blurRadius: 3,
-      offset: Offset(0, 1),
+      color: Color(0x0818181B),
+      blurRadius: 10,
+      offset: Offset(0, 2),
     ),
   ];
 
-  /// ظل كروت المنتجات العضوية (مشتت وفائق النعومة)
+  /// ظل كروت المنتجات
   static const List<BoxShadow> teardropCard = [
     BoxShadow(
-      color: Color(0x0A000000),
-      blurRadius: 20,
-      offset: Offset(0, 4),
+      color: Color(0x0818181B),
+      blurRadius: 10,
+      offset: Offset(0, 2),
     ),
   ];
 
   /// ظل بطاقات القوائم والأقسام
   static const List<BoxShadow> card = [
     BoxShadow(
-      color: Color(0x07000000),
-      blurRadius: 8,
+      color: Color(0x0818181B),
+      blurRadius: 10,
       offset: Offset(0, 2),
     ),
   ];
 
-  /// ظل المنصة العائمة للشريط السفلي (عميق وفخم)
+  /// ظل المنصة العائمة للشريط السفلي
   static const List<BoxShadow> floatingBar = [
     BoxShadow(
-      color: Color(0x1F192231),
-      blurRadius: 30,
-      offset: Offset(0, 12),
+      color: Color(0x26161616),
+      blurRadius: 20,
+      offset: Offset(0, -4),
     ),
   ];
 
-  /// وهج دافئ لزر إنشاء الفاتورة (+)
+  /// وهج ذهبي هادئ للأزرار البارزة
   static const List<BoxShadow> fabGlow = [
     BoxShadow(
-      color: Color(0x73F37A20),
-      blurRadius: 22,
-      offset: Offset(0, 10),
+      color: Color(0x4DE5C158),
+      blurRadius: 16,
+      offset: Offset(0, 6),
     ),
   ];
 

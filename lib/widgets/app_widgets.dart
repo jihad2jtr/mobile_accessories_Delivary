@@ -804,16 +804,16 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 3,
-            height: 14,
+            width: 3.5,
+            height: 15,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: AppColors.gold,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(width: 8),
           if (icon != null) ...[
-            Icon(icon, size: 15, color: AppColors.primary),
+            Icon(icon, size: 15, color: AppColors.amber),
             const SizedBox(width: 6),
           ],
           Expanded(

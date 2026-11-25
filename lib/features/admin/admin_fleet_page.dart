@@ -62,13 +62,41 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
       ],
       body: Column(
         children: [
-          TabBar(
-            controller: _tabs,
-            tabs: const [
-              Tab(text: 'السيارات'),
-              Tab(text: 'الإسنادات'),
-              Tab(text: 'الرحلات'),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: TabBar(
+                controller: _tabs,
+                indicator: BoxDecoration(
+                  color: AppColors.goldSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.goldBorder),
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                labelColor: AppColors.textPrimary,
+                unselectedLabelColor: AppColors.textSecondary,
+                labelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                tabs: const [
+                  Tab(height: 36, text: 'السيارات'),
+                  Tab(height: 36, text: 'الإسنادات'),
+                  Tab(height: 36, text: 'الرحلات'),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: TabBarView(

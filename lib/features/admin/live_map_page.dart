@@ -124,10 +124,10 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: AppColors.accent,
+                              color: AppColors.gold,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: Colors.white,
+                                color: AppColors.obsidian,
                                 width: 2,
                               ),
                               boxShadow: [
@@ -140,7 +140,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                             ),
                             child: const Icon(
                               Icons.storefront,
-                              color: Colors.white,
+                              color: AppColors.obsidian,
                               size: 18,
                             ),
                           ),

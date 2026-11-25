@@ -107,8 +107,8 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                             tooltip: 'مسح الباركود للبحث',
                             icon: const Icon(
                               Icons.qr_code_scanner_rounded,
-                              color: AppColors.primary,
-                              size: 18,
+                              color: AppColors.goldDark,
+                              size: 20,
                             ),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
@@ -133,10 +133,10 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                       children: [
                         Expanded(
                           child: CompactStatChip(
-                            label: 'عدد الأصناف',
+                            label: 'الأصناف',
                             value: '${rows.length}',
                             icon: Icons.category_outlined,
-                            color: AppColors.info,
+                            color: AppColors.textPrimary,
                             isActive: !_filterSpecialOnly,
                             onTap: () {
                               if (_filterSpecialOnly) {
@@ -151,13 +151,13 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                             label: 'إجمالي القطع',
                             value: Fmt.qty(totalQty),
                             icon: Icons.inventory_outlined,
-                            color: AppColors.primary,
+                            color: AppColors.amber,
                           ),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: CompactStatChip(
-                            label: 'أصناف خاصة',
+                            label: 'منخفضة',
                             value: '$lowCount',
                             icon: Icons.star_rounded,
                             color: lowCount > 0
