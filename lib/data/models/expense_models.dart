@@ -40,6 +40,11 @@ class Expense {
     this.notes,
     required this.expenseDate,
     required this.createdAt,
+    this.isVerified = false,
+    this.verifiedAt,
+    this.verifiedBy,
+    this.verifiedByName,
+    this.verifyNote,
   });
 
   final String id;
@@ -54,9 +59,15 @@ class Expense {
   final String? notes;
   final DateTime expenseDate;
   final DateTime createdAt;
+  final bool isVerified;
+  final DateTime? verifiedAt;
+  final String? verifiedBy;
+  final String? verifiedByName;
+  final String? verifyNote;
 
   factory Expense.fromJson(Map<String, dynamic> json) {
     final distObj = json['profiles'];
+    final verifiedByObj = json['verified_by_profile'];
     final vehObj = json['vehicles'];
 
     return Expense(
@@ -78,6 +89,15 @@ class Expense {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
           : DateTime.now(),
+      isVerified: (json['is_verified'] as bool?) ?? false,
+      verifiedAt: json['verified_at'] != null
+          ? DateTime.tryParse(json['verified_at'] as String)?.toLocal()
+          : null,
+      verifiedBy: json['verified_by'] as String?,
+      verifiedByName: verifiedByObj is Map
+          ? verifiedByObj['full_name'] as String?
+          : null,
+      verifyNote: json['verify_note'] as String?,
     );
   }
 
@@ -107,6 +127,7 @@ class ExpenseSummary {
     required this.monthAmount,
     required this.count,
     required this.byCategory,
+    this.unverifiedCount = 0,
   });
 
   final double totalAmount;
@@ -114,16 +135,19 @@ class ExpenseSummary {
   final double monthAmount;
   final int count;
   final Map<ExpenseCategory, double> byCategory;
+  final int unverifiedCount;
 
   factory ExpenseSummary.fromList(List<Expense> list) {
     final now = DateTime.now();
     double total = 0;
     double today = 0;
     double month = 0;
+    int unverified = 0;
     final Map<ExpenseCategory, double> catMap = {};
 
     for (final e in list) {
       total += e.amount;
+      if (!e.isVerified) unverified++;
       if (e.expenseDate.year == now.year &&
           e.expenseDate.month == now.month &&
           e.expenseDate.day == now.day) {
@@ -141,6 +165,7 @@ class ExpenseSummary {
       monthAmount: month,
       count: list.length,
       byCategory: catMap,
+      unverifiedCount: unverified,
     );
   }
 

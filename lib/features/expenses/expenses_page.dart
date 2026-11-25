@@ -28,6 +28,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   String? _selectedCategory;
   String? _selectedDistributorId;
   String _dateRange = 'month'; // 'today', 'week', 'month', 'all'
+  String _verifyFilter = 'all'; // 'all', 'unverified', 'verified'
 
   DateTime? get _fromDate {
     final now = DateTime.now();
@@ -97,6 +98,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
           ),
           data: (items) {
             final summary = ExpenseSummary.fromList(items);
+            final visibleItems = switch (_verifyFilter) {
+              'unverified' => items.where((e) => !e.isVerified).toList(),
+              'verified' => items.where((e) => e.isVerified).toList(),
+              _ => items,
+            };
 
             return ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -135,6 +141,17 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     setState(() => _selectedCategory = cat);
                   },
                 ),
+                const SizedBox(height: 8),
+
+                // 3.5) تصفية حسب حالة التوثيق
+                _VerifyFilterChips(
+                  value: _verifyFilter,
+                  unverifiedCount: summary.unverifiedCount,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _verifyFilter = v);
+                  },
+                ),
                 const SizedBox(height: 14),
 
                 // 4) قائمة المصروفات
@@ -144,7 +161,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         size: 16, color: AppColors.muted),
                     const SizedBox(width: 6),
                     Text(
-                      'سجل العمليات (${items.length})',
+                      'سجل العمليات (${visibleItems.length})',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
@@ -165,7 +182,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 ),
                 const SizedBox(height: 8),
 
-                if (items.isEmpty)
+                if (visibleItems.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
                     child: EmptyState(
@@ -176,11 +193,12 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 else
                   UnifiedList(
                     children: [
-                      for (final expense in items)
+                      for (final expense in visibleItems)
                         _ExpenseTile(
                           expense: expense,
                           isAdmin: isAdmin,
                           currentUserId: profile?.id,
+                          onVerify: () => _confirmVerify(expense),
                           onDelete: () => _confirmDelete(expense),
                         ),
                     ],
@@ -211,6 +229,29 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
 
     if (created == true) {
       ref.invalidate(expensesProvider);
+    }
+  }
+
+  Future<void> _confirmVerify(Expense expense) async {
+    final note = await promptText(
+      context,
+      title: 'توثيق المصروف',
+      hint: 'ملاحظة التوثيق (اختياري)',
+      confirmLabel: 'تم توثيق المصروف',
+    );
+    if (note == null) return;
+
+    try {
+      await ref.read(expenseRepositoryProvider).verifyExpense(
+            expense.id,
+            note: note.isEmpty ? null : note,
+          );
+      if (mounted) {
+        AppFeedback.success(context, 'تم توثيق المصروف بنجاح');
+        ref.invalidate(expensesProvider);
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
     }
   }
 
@@ -642,25 +683,71 @@ class _CatChip extends StatelessWidget {
   }
 }
 
+class _VerifyFilterChips extends StatelessWidget {
+  const _VerifyFilterChips({
+    required this.value,
+    required this.unverifiedCount,
+    required this.onChanged,
+  });
+
+  final String value;
+  final int unverifiedCount;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 32,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          _DateChip(
+            label: 'الكل',
+            selected: value == 'all',
+            onTap: () => onChanged('all'),
+          ),
+          const SizedBox(width: 6),
+          _DateChip(
+            label: unverifiedCount > 0
+                ? 'بانتظار التوثيق ($unverifiedCount)'
+                : 'بانتظار التوثيق',
+            selected: value == 'unverified',
+            onTap: () => onChanged('unverified'),
+          ),
+          const SizedBox(width: 6),
+          _DateChip(
+            label: 'موثّقة',
+            selected: value == 'verified',
+            onTap: () => onChanged('verified'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// بطاقة عنصر المصروف في القائمة
 class _ExpenseTile extends StatelessWidget {
   const _ExpenseTile({
     required this.expense,
     required this.isAdmin,
     required this.currentUserId,
+    required this.onVerify,
     required this.onDelete,
   });
 
   final Expense expense;
   final bool isAdmin;
   final String? currentUserId;
+  final VoidCallback onVerify;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final cat = expense.category;
     final canDelete = isAdmin ||
-        (expense.distributorId == currentUserId &&
+        (!expense.isVerified &&
+            expense.distributorId == currentUserId &&
             _isSameDay(expense.expenseDate, DateTime.now()));
 
     return Padding(
@@ -801,6 +888,49 @@ class _ExpenseTile extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
+
+                    // شارة حالة التوثيق
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: expense.isVerified
+                            ? AppColors.successSoft
+                            : AppColors.warningSoft,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: expense.isVerified
+                              ? AppColors.successBorder
+                              : AppColors.warningBorder,
+                          width: 0.7,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            expense.isVerified
+                                ? Icons.verified_outlined
+                                : Icons.pending_outlined,
+                            size: 10,
+                            color: expense.isVerified
+                                ? AppColors.success
+                                : AppColors.warning,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            expense.isVerified ? 'موثّق' : 'بانتظار التوثيق',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: expense.isVerified
+                                  ? AppColors.success
+                                  : AppColors.warning,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
 
@@ -814,6 +944,50 @@ class _ExpenseTile extends StatelessWidget {
                       fontSize: 11,
                       color: AppColors.muted.withValues(alpha: 0.9),
                       fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+
+                // تفاصيل التوثيق إن كان موثّقاً
+                if (expense.isVerified &&
+                    ((expense.verifiedByName ?? '').isNotEmpty ||
+                        (expense.verifyNote ?? '').trim().isNotEmpty)) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if ((expense.verifiedByName ?? '').isNotEmpty)
+                        'وثّقه: ${expense.verifiedByName}',
+                      if (expense.verifiedAt != null)
+                        Fmt.dateTime(expense.verifiedAt),
+                      if ((expense.verifyNote ?? '').trim().isNotEmpty)
+                        expense.verifyNote!.trim(),
+                    ].join(' · '),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+
+                // زر التوثيق للإدارة للمصروفات غير الموثقة
+                if (isAdmin && !expense.isVerified) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 30,
+                    child: OutlinedButton.icon(
+                      onPressed: onVerify,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.success,
+                        side: const BorderSide(color: AppColors.successBorder),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        textStyle: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      icon: const Icon(Icons.verified_outlined, size: 15),
+                      label: const Text('تم توثيق المصروف'),
                     ),
                   ),
                 ],

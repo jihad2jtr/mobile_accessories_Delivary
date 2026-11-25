@@ -9,7 +9,7 @@ class ExpenseRepository {
   final SupabaseClient _client;
 
   static const String _selectQuery =
-      '*, profiles:distributor_id(full_name), vehicles:vehicle_id(plate_number)';
+      '*, profiles:distributor_id(full_name), verified_by_profile:verified_by(full_name), vehicles:vehicle_id(plate_number)';
 
   /// قائمة المصروفات مع فلاتر اختيارية
   Future<List<Expense>> listExpenses({
@@ -100,6 +100,14 @@ class ExpenseRepository {
         .single();
 
     return Expense.fromJson(row);
+  }
+
+  /// توثيق مصروف من قبل الإدارة
+  Future<void> verifyExpense(String expenseId, {String? note}) async {
+    await _client.rpc('admin_verify_expense', params: {
+      'p_expense_id': expenseId,
+      'p_note': note,
+    });
   }
 
   /// حذف قيد مصروف

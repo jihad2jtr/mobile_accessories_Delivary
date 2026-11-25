@@ -131,7 +131,9 @@ class SalesRepository {
         .select(
           '*, shops(name, phone, address, area, latitude, longitude, previous_debt), '
           'vehicles(name, plate_number), routes(name), '
-          'profiles!invoices_distributor_id_fkey(full_name), invoice_items(*)',
+          'profiles!invoices_distributor_id_fkey(full_name), '
+          'cancelled_by_profile:profiles!invoices_cancelled_by_fkey(full_name), '
+          'invoice_items(*)',
         )
         .eq('id', invoiceId)
         .maybeSingle();
@@ -175,11 +177,16 @@ class SalesRepository {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<void> cancelInvoice(String invoiceId, {String? reason}) async {
-    await _client.rpc('cancel_invoice', params: {
+  Future<Map<String, dynamic>> cancelInvoice(
+    String invoiceId, {
+    String? reason,
+  }) async {
+    final res = await _client.rpc('cancel_invoice', params: {
       'p_invoice_id': invoiceId,
       'p_reason': reason,
     });
+    if (res is Map) return Map<String, dynamic>.from(res);
+    return {'ok': true};
   }
 
   Future<int> markInvoicePrinted(String invoiceId) async {

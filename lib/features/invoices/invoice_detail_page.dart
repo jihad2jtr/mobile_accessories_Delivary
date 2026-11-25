@@ -22,11 +22,23 @@ class InvoiceDetailPage extends ConsumerWidget {
 
   final String invoiceId;
 
-  void _refresh(WidgetRef ref) {
+  void _refresh(WidgetRef ref, [Invoice? invoice]) {
     ref.invalidate(invoiceDetailProvider(invoiceId));
     ref.invalidate(pendingInvoicesProvider);
     ref.invalidate(allInvoicesProvider);
     ref.invalidate(myInvoicesProvider);
+    ref.invalidate(dashboardStatsProvider);
+    ref.invalidate(stockMovementsProvider);
+    ref.invalidate(myContextProvider);
+    if (invoice != null) {
+      if (invoice.shopId.isNotEmpty) {
+        ref.invalidate(shopAccountProvider(invoice.shopId));
+        ref.invalidate(shopInvoicesProvider(invoice.shopId));
+      }
+      if (invoice.vehicleId != null) {
+        ref.invalidate(vehicleStockProvider(invoice.vehicleId!));
+      }
+    }
   }
 
   @override
@@ -77,7 +89,7 @@ class InvoiceDetailPage extends ConsumerWidget {
             return _Body(
               invoice: invoice,
               isAdmin: isAdmin,
-              onChanged: () => _refresh(ref),
+              onChanged: () => _refresh(ref, invoice),
             );
           },
         ),
@@ -114,6 +126,10 @@ class _Body extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               _StatusHeader(invoice: invoice),
+              if (invoice.isCancelled) ...[
+                const SizedBox(height: 12),
+                _CancelledReturnBanner(invoice: invoice),
+              ],
               const SizedBox(height: 16),
               const SectionTitle('البيانات', icon: Icons.info_outline),
               UnifiedList(
@@ -193,11 +209,13 @@ class _Body extends ConsumerWidget {
                     valueColor: AppColors.success,
                   ),
                   InfoRow(
-                    label: 'المتبقي',
-                    value: Fmt.moneyWithCurrency(remaining),
-                    valueColor: remaining > 0
-                        ? AppColors.danger
-                        : AppColors.success,
+                    label: invoice.isCancelled ? 'المتبقي (ملغى)' : 'المتبقي',
+                    value: invoice.isCancelled
+                        ? Fmt.moneyWithCurrency(0)
+                        : Fmt.moneyWithCurrency(remaining),
+                    valueColor: invoice.isCancelled
+                        ? AppColors.muted
+                        : (remaining > 0 ? AppColors.danger : AppColors.success),
                   ),
                 ],
               ),
@@ -415,7 +433,9 @@ class _ActionBar extends ConsumerWidget {
         invoice.status == InvoiceStatus.printed;
     final canReview = isAdmin && invoice.status.needsReview;
     final canCancel =
-        !invoice.status.isCancelled && invoice.status != InvoiceStatus.reviewed;
+        !invoice.status.isCancelled && (isAdmin || invoice.isDraft);
+    final showReturnButton =
+        isAdmin && !invoice.status.isCancelled && !invoice.isDraft;
 
     final primary = _primaryAction(
       context,
@@ -471,6 +491,19 @@ class _ActionBar extends ConsumerWidget {
               const SizedBox(width: 6),
             ],
             if (primary != null) Expanded(flex: 2, child: primary),
+            if (primary == null && showReturnButton) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _cancel(context, ref),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.dangerBorder),
+                  ),
+                  icon: const Icon(Icons.assignment_return_outlined, size: 17),
+                  label: const Text('إلغاء (مرتجع)'),
+                ),
+              ),
+            ],
             if (canSend || canCancel || (canPrint && canReview)) ...[
               const SizedBox(width: 4),
               PopupMenuButton<String>(
@@ -515,11 +548,23 @@ class _ActionBar extends ConsumerWidget {
                       child: Text('إرسال للإدارة'),
                     ),
                   if (canCancel)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'cancel',
-                      child: Text(
-                        'إلغاء الفاتورة',
-                        style: TextStyle(color: AppColors.danger),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.assignment_return_outlined,
+                            size: 18,
+                            color: AppColors.danger,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            invoice.isDraft
+                                ? 'إلغاء المسودة'
+                                : 'إلغاء الفاتورة (مرتجع)',
+                            style: const TextStyle(color: AppColors.danger),
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -606,18 +651,29 @@ class _ActionBar extends ConsumerWidget {
   }
 
   Future<void> _cancel(BuildContext context, WidgetRef ref) async {
-    final reason = await promptText(
-      context,
-      title: 'إلغاء الفاتورة',
-      hint: 'سبب الإلغاء (اختياري)',
-      confirmLabel: 'إلغاء الفاتورة',
-    );
-    if (reason == null) return;
+    final result = await _showCancelReturnDialog(context, invoice);
+    if (result == null) return;
     try {
-      await ref
+      final res = await ref
           .read(salesRepositoryProvider)
-          .cancelInvoice(invoice.id, reason: reason.isEmpty ? null : reason);
-      if (context.mounted) AppFeedback.success(context, 'تم إلغاء الفاتورة');
+          .cancelInvoice(
+            invoice.id,
+            reason: result.isEmpty ? null : result,
+          );
+      if (context.mounted) {
+        if (invoice.isDraft) {
+          AppFeedback.success(context, 'تم إلغاء المسودة');
+        } else {
+          final qty = (res['returned_qty'] as num?)?.toInt() ?? 0;
+          final debt = (res['cancelled_debt'] as num?)?.toDouble() ?? 0;
+          final parts = <String>[
+            'تم إلغاء الفاتورة (مرتجع)',
+            if (qty > 0) 'أُرجعت $qty قطعة لمخزون السيارة',
+            if (debt > 0) 'أُلغي دين ${Fmt.moneyWithCurrency(debt)}',
+          ];
+          AppFeedback.success(context, parts.join(' · '));
+        }
+      }
       onChanged();
     } catch (e) {
       if (context.mounted) AppFeedback.fromError(context, e);
@@ -642,4 +698,184 @@ class _ActionBar extends ConsumerWidget {
       if (context.mounted) AppFeedback.fromError(context, e);
     }
   }
+}
+
+class _CancelledReturnBanner extends StatelessWidget {
+  const _CancelledReturnBanner({required this.invoice});
+
+  final Invoice invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = (invoice.cancelReason ?? '').trim();
+    final wasApproved = invoice.approvedAt != null;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.dangerSoft,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.dangerBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.assignment_return_outlined,
+                color: AppColors.danger,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                wasApproved ? 'فاتورة ملغاة (مرتجع)' : 'مسودة ملغاة',
+                style: const TextStyle(
+                  color: AppColors.danger,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+            ],
+          ),
+          if (wasApproved) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'تم إرجاع الكميات إلى مخزون السيارة وإلغاء الدين المترتب على المحل.',
+              style: TextStyle(
+                color: AppColors.navy,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (invoice.cancelledAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'تاريخ الإلغاء: ${Fmt.dateTime(invoice.cancelledAt)}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 11.5),
+            ),
+          ],
+          if ((invoice.cancelledByName ?? '').isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'بواسطة: ${invoice.cancelledByName}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 11.5),
+            ),
+          ],
+          if (reason.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'السبب: $reason',
+              style: const TextStyle(
+                color: AppColors.navy,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+Future<String?> _showCancelReturnDialog(
+  BuildContext context,
+  Invoice invoice,
+) async {
+  final controller = TextEditingController();
+  final isDraft = invoice.isDraft;
+  final totalQty = invoice.items.fold<int>(0, (s, e) => s + e.quantity);
+  final remaining =
+      (invoice.total - invoice.paidAmount).clamp(0.0, invoice.total);
+
+  final res = await showDialog<String>(
+    context: context,
+    builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: Text(isDraft ? 'إلغاء المسودة' : 'إلغاء الفاتورة (مرتجع)'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!isDraft) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: AppColors.dangerBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'سيتم تنفيذ الإجراءات التالية:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '• إرجاع ${invoice.items.length} صنف ($totalQty قطعة) إلى مخزون ${invoice.vehicleName ?? 'السيارة'}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        '• إلغاء الفاتورة بقيمة ${Fmt.moneyWithCurrency(invoice.total)}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      if (remaining > 0)
+                        Text(
+                          '• إلغاء الدين المترتب: ${Fmt.moneyWithCurrency(remaining)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      if (invoice.paidAmount > 0)
+                        Text(
+                          '• إلغاء احتساب المدفوع: ${Fmt.moneyWithCurrency(invoice.paidAmount)}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: controller,
+                autofocus: isDraft,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: isDraft
+                      ? 'سبب الإلغاء (اختياري)'
+                      : 'سبب الإلغاء / المرتجع (اختياري)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('تراجع'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(isDraft ? 'إلغاء المسودة' : 'تأكيد الإلغاء والمرتجع'),
+          ),
+        ],
+      ),
+    ),
+  );
+  controller.dispose();
+  return res;
 }

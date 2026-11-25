@@ -128,6 +128,9 @@ class Invoice {
     this.lastPrintError,
     this.reviewedAt,
     this.cancelledAt,
+    this.cancelledBy,
+    this.cancelledByName,
+    this.cancelReason,
     this.createdAt,
     this.updatedAt,
     this.shopName,
@@ -159,6 +162,9 @@ class Invoice {
   final String? lastPrintError;
   final DateTime? reviewedAt;
   final DateTime? cancelledAt;
+  final String? cancelledBy;
+  final String? cancelledByName;
+  final String? cancelReason;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -201,6 +207,9 @@ class Invoice {
         lastPrintError: lastPrintError,
         reviewedAt: reviewedAt,
         cancelledAt: cancelledAt,
+        cancelledBy: cancelledBy,
+        cancelledByName: cancelledByName,
+        cancelReason: cancelReason,
         createdAt: createdAt,
         updatedAt: updatedAt,
         shopName: shopName,
@@ -217,6 +226,7 @@ class Invoice {
 
     final shop = map(json['shops']);
     final profile = map(json['profiles']);
+    final cancelledByProfile = map(json['cancelled_by_profile']);
     final vehicle = map(json['vehicles']);
     final route = map(json['routes']);
 
@@ -250,6 +260,9 @@ class Invoice {
       lastPrintError: json['last_print_error'] as String?,
       reviewedAt: Fmt.parse(json['reviewed_at']),
       cancelledAt: Fmt.parse(json['cancelled_at']),
+      cancelledBy: json['cancelled_by'] as String?,
+      cancelledByName: cancelledByProfile?['full_name'] as String?,
+      cancelReason: json['cancel_reason'] as String?,
       createdAt: Fmt.parse(json['created_at']),
       updatedAt: Fmt.parse(json['updated_at']),
       shopName: shop?['name'] as String?,
