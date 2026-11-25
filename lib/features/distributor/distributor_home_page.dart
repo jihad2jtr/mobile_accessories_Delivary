@@ -86,11 +86,11 @@ class DistributorHomePage extends ConsumerWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       )
-                    : const Text(
+                    : Text(
                         'الجملاني للأكسسوارات',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFFD1D5DB),
+                          color: Colors.white.withValues(alpha: 0.6),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -556,60 +556,59 @@ class _QuickActions extends StatelessWidget {
       _Action(
         Icons.list_alt_outlined,
         'فواتيري',
-        AppColors.info,
+        AppColors.primary,
         () => context.go('/invoices'),
       ),
       _Action(
         Icons.inventory_2_outlined,
         'مخزوني',
-        AppColors.success,
+        AppColors.primary,
         () => context.go('/stock'),
       ),
       _Action(
         Icons.account_balance_wallet_outlined,
         'المصروفات',
-        AppColors.warning,
+        AppColors.primary,
         () => context.push('/expenses'),
       ),
       _Action(
         Icons.storefront_outlined,
         'المحلات',
-        AppColors.accent,
+        AppColors.primary,
         () => context.push('/shops'),
       ),
       _Action(
         Icons.map_outlined,
         'الخريطة',
-        AppColors.navyMuted,
+        AppColors.primary,
         () => context.push('/live-map'),
       ),
       _Action(
         Icons.notifications_outlined,
         'الإشعارات',
-        AppColors.primaryLight,
+        AppColors.primary,
         () => context.go('/notifications'),
       ),
       _Action(
         Icons.print_outlined,
         'الطابعة',
-        AppColors.muted,
+        AppColors.primary,
         () => context.push('/printer'),
       ),
     ];
 
     return GridView.count(
-      crossAxisCount: 4,
+      crossAxisCount: 3,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 6,
-      crossAxisSpacing: 6,
-      childAspectRatio: 0.78,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 0.95,
       children: [
         for (final a in actions)
-          AppIconTile(
+          SectionGridCard(
             icon: a.icon,
             label: a.label,
-            color: a.color,
             enabled: a.onTap != null,
             onTap: a.onTap,
           ),

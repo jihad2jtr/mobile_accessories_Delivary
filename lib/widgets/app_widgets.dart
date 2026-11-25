@@ -139,34 +139,44 @@ class _AppButtonState extends State<AppButton> {
 
     switch (widget.variant) {
       case AppButtonVariant.primary:
-        bg = isEnabled ? AppColors.primary : AppColors.surfaceMuted;
-        fg = isEnabled ? Colors.white : AppColors.muted;
+        bg = isEnabled ? AppColors.primary : AppColors.ofSurfaceSubtle(context);
+        fg = isEnabled ? Colors.white : AppColors.ofMuted(context);
         break;
       case AppButtonVariant.secondary:
-        bg = isEnabled ? AppColors.primarySoft : AppColors.surfaceSubtle;
-        fg = isEnabled ? AppColors.primaryDark : AppColors.muted;
+        bg = isEnabled
+            ? AppColors.ofSelectedTile(context)
+            : AppColors.ofSurfaceSubtle(context);
+        fg = isEnabled ? AppColors.primary : AppColors.ofMuted(context);
         border = BorderSide(
-          color: isEnabled ? AppColors.primaryBorder : AppColors.border,
+          color: isEnabled
+              ? AppColors.ofSelectedTileBorder(context)
+              : AppColors.ofBorder(context),
           width: 1,
         );
         break;
       case AppButtonVariant.outline:
         bg = Colors.transparent;
-        fg = isEnabled ? AppColors.textPrimary : AppColors.muted;
+        fg = isEnabled
+            ? AppColors.ofTextPrimary(context)
+            : AppColors.ofMuted(context);
         border = BorderSide(
-          color: isEnabled ? AppColors.borderStrong : AppColors.border,
+          color: AppColors.ofBorder(context),
           width: 1.1,
         );
         break;
       case AppButtonVariant.ghost:
         bg = Colors.transparent;
-        fg = isEnabled ? AppColors.primaryDark : AppColors.muted;
+        fg = isEnabled ? AppColors.primary : AppColors.ofMuted(context);
         break;
       case AppButtonVariant.danger:
-        bg = isEnabled ? AppColors.dangerSoft : AppColors.surfaceSubtle;
-        fg = isEnabled ? AppColors.danger : AppColors.muted;
+        bg = isEnabled
+            ? AppColors.dangerSoft
+            : AppColors.ofSurfaceSubtle(context);
+        fg = isEnabled ? AppColors.danger : AppColors.ofMuted(context);
         border = BorderSide(
-          color: isEnabled ? AppColors.dangerBorder : AppColors.border,
+          color: isEnabled
+              ? AppColors.dangerBorder
+              : AppColors.ofBorder(context),
           width: 1,
         );
         break;
@@ -270,16 +280,16 @@ class AppSearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       style: TextStyle(
         fontSize: isCompact ? 12.5 : 13.5,
-        color: AppColors.textPrimary,
+        color: AppColors.ofTextPrimary(context),
         fontWeight: FontWeight.w500,
         height: isCompact ? 1.3 : 1.4,
       ),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: isCompact
-            ? const TextStyle(fontSize: 12, color: AppColors.muted)
+            ? TextStyle(fontSize: 12, color: AppColors.ofMuted(context))
             : null,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.ofSurface(context),
         contentPadding: isCompact
             ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
             : const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
@@ -292,7 +302,7 @@ class AppSearchField extends StatelessWidget {
         prefixIcon: Icon(
           prefixIcon,
           size: isCompact ? 17 : AppIconSizes.md,
-          color: AppColors.muted,
+          color: AppColors.ofMuted(context),
         ),
         suffixIcon: suffixWidget ??
             (onClear != null && (controller?.text.isNotEmpty ?? false)
@@ -762,15 +772,16 @@ class AppFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ChoiceChip(
       label: Text(label),
       selected: selected,
       onSelected: onSelected,
       showCheckmark: false,
-      selectedColor: AppColors.primarySoft,
-      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.ofSelectedTile(context),
+      backgroundColor: AppColors.ofSurface(context),
       side: BorderSide(
-        color: selected ? AppColors.primary : AppColors.border,
+        color: selected ? AppColors.primary : AppColors.ofBorder(context),
         width: selected ? 1.2 : 0.9,
       ),
       shape: RoundedRectangleBorder(
@@ -781,12 +792,16 @@ class AppFilterChip extends StatelessWidget {
           : Icon(
               icon,
               size: 15,
-              color: selected ? AppColors.primaryDark : AppColors.muted,
+              color: selected
+                  ? (isDark ? AppColors.primaryLight : AppColors.primaryDark)
+                  : AppColors.ofMuted(context),
             ),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-        color: selected ? AppColors.primaryDark : AppColors.textSecondary,
+        color: selected
+            ? (isDark ? AppColors.primaryLight : AppColors.primaryDark)
+            : AppColors.ofTextSecondary(context),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     );
@@ -863,9 +878,12 @@ class EmptyState extends StatelessWidget {
               width: 68,
               height: 68,
               decoration: BoxDecoration(
-                color: AppColors.primarySoft,
+                color: AppColors.ofSelectedTile(context),
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: AppColors.primaryBorder, width: 1),
+                border: Border.all(
+                  color: AppColors.ofSelectedTileBorder(context),
+                  width: 1,
+                ),
               ),
               child: Icon(
                 icon,
@@ -877,9 +895,9 @@ class EmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: AppColors.textSecondary,
+                color: AppColors.ofTextSecondary(context),
                 fontWeight: FontWeight.w500,
                 height: 1.6,
               ),
@@ -913,8 +931,8 @@ class LoadingView extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               message!,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: AppColors.ofTextSecondary(context),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
               ),
@@ -959,9 +977,9 @@ class ErrorView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: AppColors.textPrimary,
+                color: AppColors.ofTextPrimary(context),
                 fontWeight: FontWeight.w500,
                 height: 1.6,
               ),
@@ -1116,10 +1134,12 @@ class CompactStatChip extends StatelessWidget {
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5.5),
       decoration: BoxDecoration(
-        color: isActive ? color.withValues(alpha: 0.12) : AppColors.surface,
+        color: isActive
+            ? color.withValues(alpha: 0.12)
+            : AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isActive ? color : AppColors.border,
+          color: isActive ? color : AppColors.ofBorder(context),
           width: isActive ? 1.4 : 1.0,
         ),
         boxShadow: isActive
@@ -1156,7 +1176,7 @@ class CompactStatChip extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: isActive ? color : AppColors.textPrimary,
+                    color: isActive ? color : AppColors.ofTextPrimary(context),
                     height: 1.1,
                     fontFeatures: AppTypography.tabularFigures,
                   ),
@@ -1168,7 +1188,8 @@ class CompactStatChip extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
-                    color: isActive ? color : AppColors.textSecondary,
+                    color:
+                        isActive ? color : AppColors.ofTextSecondary(context),
                     height: 1.1,
                   ),
                 ),
@@ -1195,6 +1216,127 @@ class CompactStatChip extends StatelessWidget {
   }
 }
 
+/// بطاقة قسم موحدة للأدمن والمندوب (أيقونة نظيفة بدون خلفية ملونة + عنوان واضح).
+class SectionGridCard extends StatelessWidget {
+  const SectionGridCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge,
+    this.subtitle,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final int? badge;
+  final String? subtitle;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final txtPrimary = AppColors.ofTextPrimary(context);
+    final mutedCol = AppColors.ofMuted(context);
+    final iconColor = enabled ? AppColors.primary : mutedCol.withValues(alpha: 0.5);
+    final labelColor = enabled ? txtPrimary : mutedCol;
+
+    return Material(
+      color: AppColors.ofSurface(context),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: enabled && onTap != null
+            ? () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              }
+            : null,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.ofBorder(context), width: 1),
+            boxShadow: AppShadows.subtle,
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 34,
+                        color: iconColor,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: labelColor,
+                          height: 1.2,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w400,
+                            color: mutedCol,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (badge != null && badge! > 0)
+                PositionedDirectional(
+                  top: 8,
+                  end: 8,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: const BoxDecoration(
+                      color: AppColors.badgeOrange,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      badge! > 99 ? '99+' : '$badge',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                        fontFeatures: AppTypography.tabularFigures,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// شريط إجراء سفلي ثابت لحفظ أو تأكيد العمليات.
 class BottomActionBar extends StatelessWidget {
   const BottomActionBar({super.key, required this.children});
@@ -1205,9 +1347,11 @@ class BottomActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border, width: 0.9)),
+      decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
+        border: Border(
+          top: BorderSide(color: AppColors.ofBorder(context), width: 0.9),
+        ),
       ),
       child: SafeArea(
         top: false,

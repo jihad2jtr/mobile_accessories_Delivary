@@ -90,9 +90,11 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius =
-        widget.isAlt ? AppRadius.teardropCardB : AppRadius.teardropCardA;
-    final pastelColor = AppColors.productPastel(widget.category, widget.salt);
+    final borderRadius = AppRadius.borderLg;
+    final cardSurface = AppColors.ofSurface(context);
+    final borderColor = AppColors.ofBorder(context);
+    final txtPrimary = AppColors.ofTextPrimary(context);
+    final txtSecondary = AppColors.ofTextSecondary(context);
     final badge = widget.badgeText ??
         (widget.sku != null && widget.sku!.isNotEmpty
             ? widget.sku
@@ -112,11 +114,11 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
         curve: Curves.easeOutCubic,
         child: Container(
           decoration: BoxDecoration(
-            color: pastelColor,
+            color: cardSurface,
             borderRadius: borderRadius,
-            boxShadow: AppShadows.teardropCard,
+            boxShadow: AppShadows.card,
             border: Border.all(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: borderColor,
               width: 1.0,
             ),
           ),
@@ -133,19 +135,19 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(999),
+                      color: AppColors.ofSurfaceSubtle(context),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                       border: Border.all(
-                        color: Colors.black.withValues(alpha: 0.04),
+                        color: borderColor,
                         width: 0.8,
                       ),
                     ),
                     child: Text(
                       badge,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.darkSlate,
+                        color: txtSecondary,
                         letterSpacing: 0.2,
                       ),
                     ),
@@ -179,15 +181,14 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                                 width: 84,
                                 height: 84,
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.7),
+                                  color: AppColors.ofSurfaceSubtle(context),
                                   shape: BoxShape.circle,
                                 ),
                                 alignment: Alignment.center,
                                 child: Icon(
                                   _categoryIcon(),
                                   size: 44,
-                                  color: AppColors.darkSlate
-                                      .withValues(alpha: 0.75),
+                                  color: AppColors.primary,
                                 ),
                               ),
                       ),
@@ -198,7 +199,7 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.25),
+                            color: AppColors.charcoal.withValues(alpha: 0.65),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -220,10 +221,10 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                 widget.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.darkSlate,
+                  color: txtPrimary,
                   height: 1.25,
                 ),
               ),
@@ -242,7 +243,7 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                   fontWeight: FontWeight.w500,
                   color: widget.quantity != null && widget.quantity! <= 3
                       ? AppColors.danger
-                      : AppColors.textSecondary,
+                      : txtSecondary,
                 ),
               ),
 

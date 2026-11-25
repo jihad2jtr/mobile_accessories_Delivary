@@ -88,7 +88,7 @@ class AuthScaffold extends StatelessWidget {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: const Color(0xFFFED7AA),
+                                color: AppColors.primaryBorder,
                                 width: 1,
                               ),
                               boxShadow: const [

@@ -65,7 +65,7 @@ class AdminDashboardPage extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.ofBg(context),
       builder: (_) => const _GlobalQuickSearchSheet(),
     );
   }
@@ -147,17 +147,17 @@ class _HeroSalesCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         gradient: AppColors.heroDarkGradient,
         border: Border.all(
-          color: AppColors.gold.withValues(alpha: 0.45),
+          color: AppColors.primary.withValues(alpha: 0.35),
           width: 1.0,
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1AE5C158),
+            color: Color(0x1AF97316),
             blurRadius: 18,
             offset: Offset(0, 6),
           ),
           BoxShadow(
-            color: Color(0x2410161F),
+            color: Color(0x2418181B),
             blurRadius: 16,
             offset: Offset(0, 8),
           ),
@@ -379,18 +379,10 @@ class _OperationalKpiRow extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.storefront_rounded,
-                      color: AppColors.primary,
-                      size: 25,
-                    ),
+                  const Icon(
+                    Icons.storefront_rounded,
+                    color: AppColors.primary,
+                    size: 28,
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -424,18 +416,10 @@ class _OperationalKpiRow extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.ofTextPrimary(context).withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.people_alt_rounded,
-                      color: AppColors.ofTextPrimary(context),
-                      size: 25,
-                    ),
+                  const Icon(
+                    Icons.people_alt_rounded,
+                    color: AppColors.primary,
+                    size: 28,
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -697,7 +681,13 @@ class _QuickGrid extends StatelessWidget {
         crossAxisSpacing: 12,
         childAspectRatio: 0.92,
       ),
-      itemBuilder: (context, i) => _ExecutiveGridCard(item: items[i]),
+      itemBuilder: (context, i) => SectionGridCard(
+        icon: items[i].icon,
+        label: items[i].label,
+        badge: items[i].badge,
+        subtitle: items[i].subtitle,
+        onTap: items[i].onTap,
+      ),
     );
   }
 }
@@ -716,134 +706,6 @@ class _QuickGridItemData {
   final VoidCallback onTap;
   final int? badge;
   final String? subtitle;
-}
-
-class _ExecutiveGridCard extends StatelessWidget {
-  const _ExecutiveGridCard({required this.item});
-
-  final _QuickGridItemData item;
-
-  @override
-  Widget build(BuildContext context) {
-    final txtPrimary = AppColors.ofTextPrimary(context);
-    final mutedCol = AppColors.ofMuted(context);
-
-    return Material(
-      color: AppColors.ofSurface(context),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          item.onTap();
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.ofBorder(context), width: 1),
-            boxShadow: AppShadows.subtle,
-          ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // المحتوى الرئيسي في المنتصف
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // أيقونة ثنائية اللون أكبر وأوضح
-                      SizedBox(
-                        width: 52,
-                        height: 48,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned(
-                              right: 5,
-                              bottom: 2,
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              item.icon,
-                              size: 36,
-                              color: txtPrimary,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        item.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: txtPrimary,
-                          height: 1.2,
-                        ),
-                      ),
-                      if (item.subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          item.subtitle!,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w400,
-                            color: mutedCol,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-
-              // شارة العدّاد البرتقالية الدائرية في الزاوية العلوية
-              if (item.badge != null && item.badge! > 0)
-                PositionedDirectional(
-                  top: 8,
-                  end: 8,
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    decoration: const BoxDecoration(
-                      color: AppColors.badgeOrange,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      item.badge! > 99 ? '99+' : '${item.badge}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        height: 1.1,
-                        fontFeatures: AppTypography.tabularFigures,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// نافذة البحث الشامل السريع من الشاشة الرئيسية

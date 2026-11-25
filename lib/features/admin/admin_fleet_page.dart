@@ -74,9 +74,7 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
               child: TabBar(
                 controller: _tabs,
                 indicator: BoxDecoration(
-                  color: AppColors.isDark(context)
-                      ? const Color(0xFF33240B)
-                      : AppColors.goldSoft,
+                  color: AppColors.ofSelectedTile(context),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.primary),
                 ),

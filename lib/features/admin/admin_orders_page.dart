@@ -151,9 +151,7 @@ class _OrderSegmentedTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           color: selected
-              ? (AppColors.isDark(context)
-                  ? const Color(0xFF33240B)
-                  : AppColors.goldSoft)
+              ? AppColors.ofSelectedTile(context)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(

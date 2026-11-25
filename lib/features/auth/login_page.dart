@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../state/auth_controller.dart';
 
@@ -134,7 +135,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF9F5),
+      backgroundColor: AppColors.ofBg(context),
       body: SafeArea(
         top: false,
         bottom: false,
@@ -157,24 +158,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       height: 96,
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.ofSurface(context),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: const Color(0xFFFED7AA),
+                          color: AppColors.primaryBorder,
                           width: 1.2,
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1F192231),
-                            blurRadius: 24,
-                            offset: Offset(0, 8),
-                          ),
-                          BoxShadow(
-                            color: Color(0x14F37A20),
-                            blurRadius: 12,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
+                        boxShadow: AppShadows.modal,
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
@@ -185,12 +175,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'الجملاني للأكسسوارات',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF192231),
+                        color: AppColors.ofTextPrimary(context),
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -201,10 +191,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         vertical: 3.5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7ED),
+                        color: AppColors.ofSelectedTile(context),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: const Color(0xFFFED7AA),
+                          color: AppColors.ofSelectedTileBorder(context),
                           width: 0.8,
                         ),
                       ),
@@ -218,11 +208,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'تسجيل الدخول إلى حسابك المعتمد',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: AppColors.ofTextSecondary(context),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -239,19 +229,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   vertical: 24,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.ofSurface(context),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFFE2E8F0),
+                    color: AppColors.ofBorder(context),
                     width: 1.0,
                   ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x14192231),
-                      blurRadius: 24,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
+                  boxShadow: AppShadows.modal,
                 ),
                 child: Form(
                   key: _formKey,
@@ -271,16 +255,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             size: 20,
                           ),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: AppColors.ofSurfaceSubtle(context),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(
+                              color: AppColors.ofBorder(context),
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(
+                              color: AppColors.ofBorder(context),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -312,13 +298,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             size: 20,
                           ),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: AppColors.ofSurfaceSubtle(context),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscure
                                   ? Icons.visibility_off_rounded
                                   : Icons.visibility_rounded,
-                              color: const Color(0xFF94A3B8),
+                              color: AppColors.ofMuted(context),
                               size: 20,
                             ),
                             onPressed: () {
@@ -328,13 +314,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(
+                              color: AppColors.ofBorder(context),
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(
+                              color: AppColors.ofBorder(context),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -353,12 +341,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         alignment: AlignmentDirectional.centerStart,
                         child: TextButton(
                           onPressed: _busy ? null : _forgotPassword,
-                          child: const Text(
+                          child: Text(
                             'نسيت كلمة المرور؟',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
+                              color: AppColors.ofTextSecondary(context),
                             ),
                           ),
                         ),
@@ -373,13 +361,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           decoration: BoxDecoration(
                             gradient: AppColors.primaryGradient,
                             borderRadius: BorderRadius.circular(14),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x40F37A20),
-                                blurRadius: 16,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
+                            boxShadow: AppShadows.fabGlow,
                           ),
                           alignment: Alignment.center,
                           child: _busy
@@ -417,10 +399,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text(
+                          Text(
                             'ليس لديك حساب؟',
                             style: TextStyle(
-                              color: Color(0xFF64748B),
+                              color: AppColors.ofTextSecondary(context),
                               fontSize: 12.5,
                             ),
                           ),
@@ -450,16 +432,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: AppColors.ofSurface(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: AppColors.ofBorder(context)),
                   ),
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          const Expanded(
-                            child: Divider(color: Color(0xFFE2E8F0)),
+                          Expanded(
+                            child: Divider(color: AppColors.ofBorder(context)),
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -469,7 +451,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 Icon(
                                   Icons.code_rounded,
                                   size: 14,
-                                  color: AppColors.muted,
+                                  color: AppColors.ofMuted(context),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -477,14 +459,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.muted,
+                                    color: AppColors.ofMuted(context),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const Expanded(
-                            child: Divider(color: Color(0xFFE2E8F0)),
+                          Expanded(
+                            child: Divider(color: AppColors.ofBorder(context)),
                           ),
                         ],
                       ),
@@ -505,27 +487,27 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
+                                  color: AppColors.ofSurfaceSubtle(context),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: const Color(0xFFCBD5E1),
+                                    color: AppColors.ofBorder(context),
                                   ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(
                                       Icons.admin_panel_settings_rounded,
                                       size: 15,
-                                      color: Color(0xFF334155),
+                                      color: AppColors.ofTextPrimary(context),
                                     ),
-                                    SizedBox(width: 5),
+                                    const SizedBox(width: 5),
                                     Text(
                                       'دخول: إدارة',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF334155),
+                                        color: AppColors.ofTextPrimary(context),
                                       ),
                                     ),
                                   ],
@@ -548,10 +530,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF7ED),
+                                  color: AppColors.ofSelectedTile(context),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: const Color(0xFFFED7AA),
+                                    color: AppColors.ofSelectedTileBorder(context),
                                   ),
                                 ),
                                 child: const Row(
@@ -586,11 +568,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               const SizedBox(height: 20),
 
               // 4. تذييل حقوق النظام
-              const Text(
+              Text(
                 'الجملاني للأكسسوارات • مسار v1.0',
                 style: TextStyle(
                   fontSize: 10,
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.ofMuted(context),
                   fontWeight: FontWeight.w500,
                 ),
               ),

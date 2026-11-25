@@ -366,19 +366,19 @@ class _ItemRow extends StatelessWidget {
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                          color: AppColors.ofSurfaceSubtle(context),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: const Color(0xFFE2E8F0),
+                            color: AppColors.ofBorder(context),
                             width: 0.8,
                           ),
                         ),
                         child: Text(
                           item.sku!.trim(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF475569),
+                            color: AppColors.ofTextSecondary(context),
                           ),
                         ),
                       ),

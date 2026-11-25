@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// مقاييس التصميم المركزية لنظام «مسار» / «الجملاني» — هوية «الدمعة العضوية (Organic Teardrop)».
-///
-/// توفر هذه الفئة قياسات موحّدة للزوايا، المنحنيات العضوية غير المتماثلة،
-/// المسافات، الظلال المشتتة، والارتفاعات لضمان التناسق البصري الكامل.
+/// مقاييس التصميم المركزية لنظام «الجملاني» — 60-30-10 Design System.
 class AppRadius {
   AppRadius._();
 
@@ -21,48 +18,6 @@ class AppRadius {
   static const BorderRadius borderLg = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius borderXl = BorderRadius.all(Radius.circular(xl));
   static const BorderRadius borderFull = BorderRadius.all(Radius.circular(full));
-
-  // ─── زوايا الدمعة العضوية (Organic Teardrop Radii) ───
-
-  /// زوايا كرت المنتج الدمعي الأساسي (نمط A: 40px 14px 40px 14px)
-  static const BorderRadius teardropCardA = BorderRadius.only(
-    topLeft: Radius.circular(40),
-    topRight: Radius.circular(14),
-    bottomRight: Radius.circular(40),
-    bottomLeft: Radius.circular(14),
-  );
-
-  /// زوايا كرت المنتج الدمعي المتناوب (نمط B: 14px 40px 14px 40px)
-  static const BorderRadius teardropCardB = BorderRadius.only(
-    topLeft: Radius.circular(14),
-    topRight: Radius.circular(40),
-    bottomRight: Radius.circular(14),
-    bottomLeft: Radius.circular(40),
-  );
-
-  /// زوايا هيكل الشريط السفلي العائم (32px 14px 32px 14px)
-  static const BorderRadius teardropBar = BorderRadius.only(
-    topLeft: Radius.circular(32),
-    topRight: Radius.circular(14),
-    bottomRight: Radius.circular(32),
-    bottomLeft: Radius.circular(14),
-  );
-
-  /// زوايا زر إنشاء فاتورة المركزي العائم (28px 28px 6px 28px)
-  static const BorderRadius teardropFab = BorderRadius.only(
-    topLeft: Radius.circular(28),
-    topRight: Radius.circular(28),
-    bottomRight: Radius.circular(6),
-    bottomLeft: Radius.circular(28),
-  );
-
-  /// زوايا كبسولة التبويب النشط في الشريط السفلي (14px 4px 14px 4px)
-  static const BorderRadius teardropActiveTab = BorderRadius.only(
-    topLeft: Radius.circular(14),
-    topRight: Radius.circular(4),
-    bottomRight: Radius.circular(14),
-    bottomLeft: Radius.circular(4),
-  );
 }
 
 class AppSpacing {
@@ -118,17 +73,8 @@ class AppMotion {
 class AppShadows {
   AppShadows._();
 
-  /// ظل ناعم جداً للعناصر المسطحة والكروت العادية (0 2px 10px rgba(24, 24, 27, 0.03))
+  /// ظل ناعم جداً للكروت العادية
   static const List<BoxShadow> subtle = [
-    BoxShadow(
-      color: Color(0x0818181B),
-      blurRadius: 10,
-      offset: Offset(0, 2),
-    ),
-  ];
-
-  /// ظل كروت المنتجات
-  static const List<BoxShadow> teardropCard = [
     BoxShadow(
       color: Color(0x0818181B),
       blurRadius: 10,
@@ -154,10 +100,10 @@ class AppShadows {
     ),
   ];
 
-  /// وهج أصفر برتقالي للأزرار البارزة
+  /// وهج برتقالي للأزرار البارزة
   static const List<BoxShadow> fabGlow = [
     BoxShadow(
-      color: Color(0x66FF9500),
+      color: Color(0x66F97316),
       blurRadius: 18,
       offset: Offset(0, 6),
     ),
@@ -172,7 +118,7 @@ class AppShadows {
     ),
   ];
 
-  /// ظل النوافذ المنبثقة والقوائم المعلقة
+  /// ظل النوافذ المنبثقة
   static const List<BoxShadow> modal = [
     BoxShadow(
       color: Color(0x14000000),
@@ -185,10 +131,8 @@ class AppShadows {
 class AppTypography {
   AppTypography._();
 
-  /// الخط العربي الموحد للتطبيق (IBM Plex Sans Arabic).
   static const String fontFamily = 'IBMPlexSansArabic';
 
-  /// أرقام متساوية العرض للأسعار والكميات والمؤشرات
   static const List<FontFeature> tabularFigures = [
     FontFeature.tabularFigures(),
   ];

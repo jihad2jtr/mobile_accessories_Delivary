@@ -299,10 +299,10 @@ class ExecutiveNotificationButton extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF1C1E26),
+              color: AppColors.darkSlate,
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.14),
+                color: AppColors.darkBorder,
                 width: 1,
               ),
             ),
@@ -567,7 +567,7 @@ class _DistributorBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? AppColors.gold : const Color(0xFFD1D5DB);
+    final color = isSelected ? AppColors.primary : AppColors.ofMuted(context);
 
     return Material(
       color: Colors.transparent,
@@ -807,7 +807,7 @@ class _AdminDockItem extends StatelessWidget {
                   children: [
                     Icon(
                       tab.icon,
-                      color: const Color(0xFFD1D5DB),
+                      color: AppColors.ofMuted(context),
                       size: 24,
                     ),
                     if (showDot)
@@ -835,8 +835,8 @@ class _AdminDockItem extends StatelessWidget {
                   fontSize: isSelected ? 11.5 : 11,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? AppColors.gold
-                      : const Color(0xFF9CA3AF),
+                      ? AppColors.primary
+                      : AppColors.ofMuted(context),
                 ),
               ),
             ],
@@ -1019,8 +1019,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         icon: Icons.receipt_long_rounded,
                         title: 'فواتيري',
                         badgeText: invoicesCount > 0 ? '$invoicesCount' : null,
-                        badgeColor: const Color(0xFF7C3AED),
-                        badgeBgColor: const Color(0xFFF3E8FF),
+                        badgeColor: AppColors.purple,
+                        badgeBgColor: AppColors.purpleSoft,
                         isSelected: location == '/invoices',
                         onTap: () => _navigate('/invoices'),
                       ),
@@ -1028,8 +1028,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         icon: Icons.inventory_2_rounded,
                         title: 'مخزوني',
                         badgeText: stockCount > 0 ? '$stockCount' : null,
-                        badgeColor: const Color(0xFFD97706),
-                        badgeBgColor: const Color(0xFFFEF3C7),
+                        badgeColor: AppColors.primary,
+                        badgeBgColor: AppColors.primarySoft,
                         isSelected: location == '/stock',
                         onTap: () => _navigate('/stock'),
                       ),
@@ -1037,8 +1037,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         icon: Icons.store_rounded,
                         title: 'المحلات والعملاء',
                         badgeText: shopsCount > 0 ? '$shopsCount' : null,
-                        badgeColor: const Color(0xFF0284C7),
-                        badgeBgColor: const Color(0xFFE0F2FE),
+                        badgeColor: AppColors.info,
+                        badgeBgColor: AppColors.infoSoft,
                         isSelected:
                             location == '/shops' ||
                             location.startsWith('/shop/'),
@@ -1076,8 +1076,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         icon: Icons.notifications_rounded,
                         title: 'التنبيهات',
                         badgeText: unread > 0 ? '$unread' : null,
-                        badgeColor: const Color(0xFFE11D48),
-                        badgeBgColor: const Color(0xFFFFE4E6),
+                        badgeColor: AppColors.danger,
+                        badgeBgColor: AppColors.dangerSoft,
                         isSelected: location == '/notifications',
                         onTap: () => _navigate('/notifications', push: true),
                       ),
@@ -1085,8 +1085,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         icon: Icons.print_rounded,
                         title: 'إعدادات الطابعة',
                         badgeText: 'متصل',
-                        badgeColor: const Color(0xFF10B981),
-                        badgeBgColor: const Color(0xFFECFDF5),
+                        badgeColor: AppColors.success,
+                        badgeBgColor: AppColors.successSoft,
                         isSelected: location == '/printer',
                         onTap: () => _navigate('/printer', push: true),
                       ),
@@ -1175,10 +1175,10 @@ class _DropdownMenuHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
         border: Border(
-          bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.0),
+          bottom: BorderSide(color: AppColors.ofBorder(context), width: 1.0),
         ),
       ),
       child: Column(
@@ -1196,10 +1196,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                     height: 26,
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.ofSurface(context),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: const Color(0xFFFED7AA),
+                        color: AppColors.ofBorder(context),
                         width: 0.8,
                       ),
                     ),
@@ -1209,7 +1209,7 @@ class _DropdownMenuHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
+                  Text(
                     'الجملاني للأكسسوارات',
                     style: TextStyle(
                       color: AppColors.primary,
@@ -1226,13 +1226,13 @@ class _DropdownMenuHeader extends StatelessWidget {
                 child: Container(
                   width: 28,
                   height: 28,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF1F5F9),
+                  decoration: BoxDecoration(
+                    color: AppColors.ofSurfaceSubtle(context),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
-                    color: Color(0xFF64748B),
+                    color: AppColors.ofMuted(context),
                     size: 16,
                   ),
                 ),
@@ -1272,9 +1272,9 @@ class _DropdownMenuHeader extends StatelessWidget {
                       width: 9,
                       height: 9,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
+                        color: AppColors.success,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(color: AppColors.ofSurface(context), width: 1.5),
                       ),
                     ),
                   ),
@@ -1291,10 +1291,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                         Flexible(
                           child: Text(
                             name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
-                              color: Color(0xFF1E293B),
+                              color: AppColors.ofTextPrimary(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1315,10 +1315,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                           : (profile?.isAdmin == true
                               ? 'مدير النظام'
                               : 'سيارة مبيعات'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF64748B),
+                        color: AppColors.ofMuted(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1373,7 +1373,7 @@ class _DropdownSection extends StatelessWidget {
                     size: 16,
                     color: isExpanded
                         ? AppColors.primary
-                        : const Color(0xFF64748B),
+                        : AppColors.ofMuted(context),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1384,7 +1384,7 @@ class _DropdownSection extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: isExpanded
                             ? AppColors.primary
-                            : const Color(0xFF475569),
+                            : AppColors.ofTextSecondary(context),
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -1393,10 +1393,10 @@ class _DropdownSection extends StatelessWidget {
                     turns: isExpanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 18,
-                      color: Color(0xFF94A3B8),
+                      color: AppColors.ofMuted(context),
                     ),
                   ),
                 ],
@@ -1458,10 +1458,10 @@ class _CompactDrawerTile extends StatelessWidget {
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFFFFF7ED) : Colors.transparent,
+              color: isSelected ? AppColors.ofSelectedTile(context) : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
               border: isSelected
-                  ? Border.all(color: const Color(0xFFFED7AA), width: 1.0)
+                  ? Border.all(color: AppColors.ofSelectedTileBorder(context), width: 1.0)
                   : null,
             ),
             child: Row(
@@ -1481,7 +1481,7 @@ class _CompactDrawerTile extends StatelessWidget {
                   size: 16,
                   color: isSelected
                       ? AppColors.primary
-                      : const Color(0xFF64748B),
+                      : AppColors.ofMuted(context),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1494,7 +1494,7 @@ class _CompactDrawerTile extends StatelessWidget {
                           : FontWeight.w500,
                       color: isSelected
                           ? AppColors.primary
-                          : const Color(0xFF1E293B),
+                          : AppColors.ofTextPrimary(context),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1537,9 +1537,9 @@ class _DropdownMenuFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1.0)),
+      decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
+        border: Border(top: BorderSide(color: AppColors.ofBorder(context), width: 1.0)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1576,10 +1576,10 @@ class _DropdownMenuFooter extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
+                  color: AppColors.dangerSoft,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: const Color(0xFFFEE2E2),
+                    color: AppColors.dangerBorder,
                     width: 1.0,
                   ),
                 ),
@@ -1588,14 +1588,14 @@ class _DropdownMenuFooter extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.logout_rounded,
-                      color: Color(0xFFEF4444),
+                      color: AppColors.danger,
                       size: 15,
                     ),
                     SizedBox(width: 6),
                     Text(
                       'تسجيل الخروج',
                       style: TextStyle(
-                        color: Color(0xFFEF4444),
+                        color: AppColors.danger,
                         fontWeight: FontWeight.w700,
                         fontSize: 11.5,
                       ),
@@ -1610,7 +1610,7 @@ class _DropdownMenuFooter extends StatelessWidget {
             'الجملاني للأكسسوارات • v1.0',
             style: TextStyle(
               fontSize: 9,
-              color: Color(0xFF94A3B8),
+              color: AppColors.muted,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -1655,10 +1655,10 @@ class NavCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                     letterSpacing: -0.1,
                   ),
                 ),
@@ -1666,18 +1666,18 @@ class NavCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.muted,
+                      color: AppColors.ofMuted(context),
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          const Icon(
+          Icon(
             Icons.chevron_left_rounded,
-            color: AppColors.muted,
+            color: AppColors.ofMuted(context),
             size: 20,
           ),
         ],
