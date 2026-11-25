@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/user_models.dart';
 import '../../state/auth_controller.dart';
+import '../../state/theme_controller.dart';
 import '../../widgets/app_widgets.dart';
 import '../shell/app_shell.dart';
 
@@ -65,6 +66,17 @@ class ProfilePage extends ConsumerWidget {
           const SectionTitle('الإعدادات', icon: Icons.settings_outlined),
           UnifiedList(
             children: [
+              SwitchListTile.adaptive(
+                value: ref.watch(themeModeProvider) == ThemeMode.dark,
+                onChanged: (_) =>
+                    ref.read(themeModeProvider.notifier).toggle(),
+                secondary: const Icon(
+                  Icons.dark_mode_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('الوضع الليلي'),
+                subtitle: const Text('تبديل المظهر بين الفاتح والداكن'),
+              ),
               _Row(
                 icon: Icons.print_outlined,
                 title: 'إعدادات الطابعة',

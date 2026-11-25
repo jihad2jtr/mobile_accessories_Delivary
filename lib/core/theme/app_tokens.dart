@@ -98,12 +98,12 @@ class AppHeights {
 class AppIconSizes {
   AppIconSizes._();
 
-  static const double xs = 14.0;
-  static const double sm = 16.0;
-  static const double md = 20.0;
-  static const double lg = 22.0;
-  static const double xl = 26.0;
-  static const double hero = 34.0;
+  static const double xs = 15.0;
+  static const double sm = 18.0;
+  static const double md = 22.0;
+  static const double lg = 25.0;
+  static const double xl = 28.0;
+  static const double hero = 36.0;
 }
 
 class AppMotion {
@@ -154,11 +154,11 @@ class AppShadows {
     ),
   ];
 
-  /// وهج ذهبي هادئ للأزرار البارزة
+  /// وهج أصفر برتقالي للأزرار البارزة
   static const List<BoxShadow> fabGlow = [
     BoxShadow(
-      color: Color(0x4DE5C158),
-      blurRadius: 16,
+      color: Color(0x66FF9500),
+      blurRadius: 18,
       offset: Offset(0, 6),
     ),
   ];

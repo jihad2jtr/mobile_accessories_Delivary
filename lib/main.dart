@@ -13,6 +13,7 @@ import 'core/theme/app_theme.dart';
 import 'data/models/user_models.dart';
 import 'state/auth_controller.dart';
 import 'state/core_providers.dart';
+import 'state/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,6 +88,8 @@ class _MasarAppState extends ConsumerState<MasarApp> {
       title: 'الجملاني',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: ref.watch(routerProvider),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],

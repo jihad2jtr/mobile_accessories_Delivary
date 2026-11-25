@@ -46,9 +46,9 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppColors.ofSurface(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.ofBorder(context)),
               ),
               child: Row(
                 children: [
@@ -150,10 +150,14 @@ class _OrderSegmentedTab extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? AppColors.goldSoft : Colors.transparent,
+          color: selected
+              ? (AppColors.isDark(context)
+                  ? const Color(0xFF33240B)
+                  : AppColors.goldSoft)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? AppColors.goldBorder : Colors.transparent,
+            color: selected ? AppColors.primary : Colors.transparent,
             width: 1,
           ),
         ),
@@ -163,7 +167,9 @@ class _OrderSegmentedTab extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+            color: selected
+                ? AppColors.ofTextPrimary(context)
+                : AppColors.ofTextSecondary(context),
           ),
         ),
       ),

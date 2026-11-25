@@ -74,9 +74,9 @@ class InvoiceTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2.5),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: AppRadius.borderSm,
-        border: Border.all(color: AppColors.border, width: 0.9),
+        border: Border.all(color: AppColors.ofBorder(context), width: 0.9),
         boxShadow: AppShadows.subtle,
       ),
       clipBehavior: Clip.antiAlias,
@@ -123,10 +123,10 @@ class InvoiceTile extends StatelessWidget {
                               invoice.shopName ?? 'محل غير معروف',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                color: AppColors.ofTextPrimary(context),
                                 letterSpacing: -0.1,
                               ),
                             ),

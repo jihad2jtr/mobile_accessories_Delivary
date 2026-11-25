@@ -71,9 +71,9 @@ class DistributorHomePage extends ConsumerWidget {
               Text(
                 profile?.displayName ?? 'الجملاني للأكسسوارات',
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: Colors.white,
                 ),
               ),
               ctxAsync.maybeWhen(
@@ -81,16 +81,16 @@ class DistributorHomePage extends ConsumerWidget {
                     ? Text(
                         '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
                         style: const TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.muted,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 11,
+                          color: AppColors.gold,
+                          fontWeight: FontWeight.w600,
                         ),
                       )
                     : const Text(
                         'الجملاني للأكسسوارات',
                         style: TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.muted,
+                          fontSize: 11,
+                          color: Color(0xFFD1D5DB),
                           fontWeight: FontWeight.w500,
                         ),
                       ),

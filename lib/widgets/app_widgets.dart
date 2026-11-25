@@ -49,9 +49,13 @@ class _AppCardState extends State<AppCard> {
     final effectiveRadius = widget.borderRadius ?? AppRadius.borderMd;
     final effectiveBorderColor = widget.isSelected
         ? AppColors.primary
-        : (widget.borderColor ?? AppColors.border);
+        : (widget.borderColor ?? AppColors.ofBorder(context));
     final effectiveBg = widget.color ??
-        (widget.isSelected ? AppColors.primarySoft : AppColors.surface);
+        (widget.isSelected
+            ? (AppColors.isDark(context)
+                ? const Color(0xFF33240B)
+                : AppColors.primarySoft)
+            : AppColors.ofSurface(context));
 
     final cardContent = AnimatedContainer(
       duration: AppMotion.fast,
@@ -596,9 +600,9 @@ class UnifiedList extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: AppRadius.borderMd,
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.ofBorder(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -657,7 +661,7 @@ class InfoRow extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: AppIconSizes.sm, color: AppColors.muted),
+            Icon(icon, size: AppIconSizes.sm, color: AppColors.ofMuted(context)),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -666,7 +670,7 @@ class InfoRow extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: dense ? 11.5 : 12.5,
-                color: AppColors.textSecondary,
+                color: AppColors.ofTextSecondary(context),
                 fontWeight: FontWeight.w500,
                 height: 1.45,
               ),
@@ -680,7 +684,7 @@ class InfoRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: dense ? 12 : 13,
                 fontWeight: FontWeight.w600,
-                color: valueColor ?? AppColors.textPrimary,
+                color: valueColor ?? AppColors.ofTextPrimary(context),
                 fontFeatures: AppTypography.tabularFigures,
               ),
             ),
@@ -819,10 +823,10 @@ class SectionTitle extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                fontSize: 14.5,
+              style: TextStyle(
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: AppColors.ofTextPrimary(context),
                 height: 1.4,
               ),
             ),
@@ -1008,12 +1012,12 @@ class _StatTileState extends State<StatTile> {
     final tileContent = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: AppRadius.borderMd,
         border: Border.all(
           color: _pressed
-              ? widget.color.withValues(alpha: 0.45)
-              : AppColors.border,
+              ? widget.color.withValues(alpha: 0.55)
+              : AppColors.ofBorder(context),
           width: 1.0,
         ),
         boxShadow: _pressed ? AppShadows.subtle : null,
@@ -1024,16 +1028,16 @@ class _StatTileState extends State<StatTile> {
         children: [
           if (widget.icon != null) ...[
             Container(
-              padding: const EdgeInsets.all(5),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: 0.09),
+                color: widget.color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(AppRadius.xs),
                 border: Border.all(
-                  color: widget.color.withValues(alpha: 0.16),
+                  color: widget.color.withValues(alpha: 0.22),
                   width: 0.8,
                 ),
               ),
-              child: Icon(widget.icon, size: 15, color: widget.color),
+              child: Icon(widget.icon, size: 18, color: widget.color),
             ),
             const SizedBox(height: 9),
           ],
@@ -1041,10 +1045,10 @@ class _StatTileState extends State<StatTile> {
             widget.value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 17,
+            style: TextStyle(
+              fontSize: 17.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: AppColors.ofTextPrimary(context),
               height: 1.3,
               fontFeatures: AppTypography.tabularFigures,
             ),
@@ -1054,9 +1058,9 @@ class _StatTileState extends State<StatTile> {
             widget.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.ofTextSecondary(context),
               fontWeight: FontWeight.w500,
               height: 1.4,
             ),

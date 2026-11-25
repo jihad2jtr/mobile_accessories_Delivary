@@ -67,21 +67,23 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppColors.ofSurface(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.ofBorder(context)),
               ),
               child: TabBar(
                 controller: _tabs,
                 indicator: BoxDecoration(
-                  color: AppColors.goldSoft,
+                  color: AppColors.isDark(context)
+                      ? const Color(0xFF33240B)
+                      : AppColors.goldSoft,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.goldBorder),
+                  border: Border.all(color: AppColors.primary),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
-                labelColor: AppColors.textPrimary,
-                unselectedLabelColor: AppColors.textSecondary,
+                labelColor: AppColors.ofTextPrimary(context),
+                unselectedLabelColor: AppColors.ofTextSecondary(context),
                 labelStyle: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,

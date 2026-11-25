@@ -91,19 +91,19 @@ class _WelcomeSearchRow extends StatelessWidget {
             children: [
               Text(
                 'أهلاً، $name',
-                style: const TextStyle(
-                  fontSize: 21,
+                style: TextStyle(
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+                  color: AppColors.ofTextPrimary(context),
                   letterSpacing: -0.3,
                 ),
               ),
               const SizedBox(height: 3),
-              const Text(
+              Text(
                 'نظرة عامة على مؤشرات وعمليات التوزيع',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: AppColors.textSecondary,
+                  color: AppColors.ofTextSecondary(context),
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -114,18 +114,18 @@ class _WelcomeSearchRow extends StatelessWidget {
         GestureDetector(
           onTap: onSearchTap,
           child: Container(
-            width: 46,
-            height: 46,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.ofSurface(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border, width: 1),
+              border: Border.all(color: AppColors.ofBorder(context), width: 1),
               boxShadow: AppShadows.subtle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.search_rounded,
-              color: AppColors.textPrimary,
-              size: 22,
+              color: AppColors.ofTextPrimary(context),
+              size: 24,
             ),
           ),
         ),
@@ -235,7 +235,7 @@ class _HeroSalesCard extends StatelessWidget {
                   Text(
                     Fmt.moneyWithCurrency(stats.todaySalesTotal),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.gold,
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
                       height: 1.2,
@@ -380,35 +380,35 @@ class _OperationalKpiRow extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      color: AppColors.amber.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(11),
+                      color: AppColors.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.storefront_rounded,
-                      color: AppColors.amber,
-                      size: 22,
+                      color: AppColors.primary,
+                      size: 25,
                     ),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     '${stats.shops}',
-                    style: const TextStyle(
-                      fontSize: 20,
+                    style: TextStyle(
+                      fontSize: 21,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: AppColors.ofTextPrimary(context),
                       fontFeatures: AppTypography.tabularFigures,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     'المحلات',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      color: AppColors.ofTextSecondary(context),
                     ),
                   ),
                 ],
@@ -425,35 +425,35 @@ class _OperationalKpiRow extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      color: AppColors.obsidian.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(11),
+                      color: AppColors.ofTextPrimary(context).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.people_alt_rounded,
-                      color: AppColors.obsidian,
-                      size: 22,
+                      color: AppColors.ofTextPrimary(context),
+                      size: 25,
                     ),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     '${stats.distributors}',
-                    style: const TextStyle(
-                      fontSize: 20,
+                    style: TextStyle(
+                      fontSize: 21,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: AppColors.ofTextPrimary(context),
                       fontFeatures: AppTypography.tabularFigures,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     'المندوبون',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      color: AppColors.ofTextSecondary(context),
                     ),
                   ),
                 ],
@@ -513,13 +513,13 @@ class _OperationalKpiRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     'أصناف منخفضة',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -528,9 +528,9 @@ class _OperationalKpiRow extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: AppColors.muted,
+                      color: AppColors.ofMuted(context),
                       fontWeight: FontWeight.w400,
                     ),
                   ),
@@ -553,7 +553,7 @@ class _KpiCenterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: AppColors.ofSurface(context),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: () {
@@ -565,7 +565,7 @@ class _KpiCenterCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border, width: 1),
+            border: Border.all(color: AppColors.ofBorder(context), width: 1),
             boxShadow: AppShadows.subtle,
           ),
           child: child,
@@ -592,7 +592,7 @@ class _QuickSectionsHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -600,17 +600,17 @@ class _QuickSectionsHeader extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: AppColors.ofTextPrimary(context),
                 height: 1.2,
               ),
             ),
-            SizedBox(height: 2),
+            const SizedBox(height: 2),
             Text(
               'التحكم السريع',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
-                color: AppColors.muted,
+                color: AppColors.ofMuted(context),
               ),
             ),
           ],
@@ -725,8 +725,11 @@ class _ExecutiveGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final txtPrimary = AppColors.ofTextPrimary(context);
+    final mutedCol = AppColors.ofMuted(context);
+
     return Material(
-      color: AppColors.surface,
+      color: AppColors.ofSurface(context),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: () {
@@ -737,7 +740,7 @@ class _ExecutiveGridCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border, width: 1),
+            border: Border.all(color: AppColors.ofBorder(context), width: 1),
             boxShadow: AppShadows.subtle,
           ),
           child: Stack(
@@ -751,29 +754,29 @@ class _ExecutiveGridCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // أيقونة ثنائية اللون (أسود فحمي + تعبئة ذهبية خفيفة)
+                      // أيقونة ثنائية اللون أكبر وأوضح
                       SizedBox(
-                        width: 48,
-                        height: 44,
+                        width: 52,
+                        height: 48,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
                             Positioned(
-                              right: 6,
+                              right: 5,
                               bottom: 2,
                               child: Container(
-                                width: 28,
-                                height: 28,
+                                width: 32,
+                                height: 32,
                                 decoration: BoxDecoration(
-                                  color: AppColors.gold.withValues(alpha: 0.24),
-                                  borderRadius: BorderRadius.circular(9),
+                                  color: AppColors.primary.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
                             ),
                             Icon(
                               item.icon,
-                              size: 32,
-                              color: AppColors.textPrimary,
+                              size: 36,
+                              color: txtPrimary,
                             ),
                           ],
                         ),
@@ -784,10 +787,10 @@ class _ExecutiveGridCard extends StatelessWidget {
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: TextStyle(
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: txtPrimary,
                           height: 1.2,
                         ),
                       ),
@@ -798,10 +801,10 @@ class _ExecutiveGridCard extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w400,
-                            color: AppColors.muted,
+                            color: mutedCol,
                           ),
                         ),
                       ],
