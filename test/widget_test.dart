@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:masar/core/constants/enums.dart';
 import 'package:masar/core/theme/app_colors.dart';
 import 'package:masar/core/theme/app_theme.dart';
 import 'package:masar/core/utils/ui_helpers.dart';
+import 'package:masar/data/models/user_models.dart';
+import 'package:masar/features/admin/users_page.dart';
 import 'package:masar/features/auth/login_page.dart';
+import 'package:masar/state/data_providers.dart';
 import 'package:masar/widgets/app_widgets.dart';
 
 void main() {
@@ -277,6 +281,40 @@ void main() {
       find.text('هل تريد تسجيل الخروج الآن؟'),
     );
     expect(message.style?.color, AppColors.darkTextSecondary);
+  });
+
+  testWidgets('users page text adapts to the dark theme', (tester) async {
+    const profile = Profile(
+      id: 'user-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+      phone: '0912345678',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          usersProvider.overrideWith((ref) async => [profile]),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: UsersPage(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final name = tester.widget<Text>(find.text('أحمد المندوب'));
+    expect(name.style?.color, AppColors.darkTextPrimary);
+
+    final details = tester.widget<Text>(
+      find.text('مندوب · 0912345678 · منذ -'),
+    );
+    expect(details.style?.color, AppColors.darkMuted);
   });
 
   testWidgets('login page uses shared themed card and primary button', (

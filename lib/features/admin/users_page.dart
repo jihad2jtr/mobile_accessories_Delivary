@@ -80,8 +80,7 @@ class UsersPage extends ConsumerWidget {
     final ok = await AppFeedback.confirm(
       context,
       title: 'تغيير الدور',
-      message:
-          'سيصبح ${profile.displayName} «${role.label}». هل أنت متأكد؟',
+      message: 'سيصبح ${profile.displayName} «${role.label}». هل أنت متأكد؟',
       confirmLabel: 'تغيير',
     );
     if (!ok) return;
@@ -134,7 +133,9 @@ class _UserRow extends StatelessWidget {
             icon: profile.isAdmin
                 ? Icons.shield_outlined
                 : Icons.person_outline,
-            color: profile.isAdmin ? AppColors.primary : AppColors.navyLight,
+            color: profile.isAdmin
+                ? AppColors.primary
+                : AppColors.ofMuted(context),
             size: 40,
           ),
           const SizedBox(width: 12),
@@ -147,10 +148,10 @@ class _UserRow extends StatelessWidget {
                   profile.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -160,17 +161,21 @@ class _UserRow extends StatelessWidget {
                     if ((profile.phone ?? '').isNotEmpty) profile.phone!,
                     'منذ ${Fmt.since(profile.createdAt)}',
                   ].join(' · '),
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
               ],
             ),
           ),
-          Switch(
-            value: profile.isActive,
-            onChanged: onActiveChanged,
-          ),
+          Switch(value: profile.isActive, onChanged: onActiveChanged),
           PopupMenuButton<UserRole>(
-            icon: const Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+            icon: Icon(
+              Icons.more_vert,
+              size: 20,
+              color: AppColors.ofMuted(context),
+            ),
             onSelected: onRoleChanged,
             itemBuilder: (_) => [
               for (final role in UserRole.values)

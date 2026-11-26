@@ -665,10 +665,32 @@ class AppDropdownMenuCard extends ConsumerStatefulWidget {
 class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
   bool _operationsExpanded = true;
   bool _toolsExpanded = false;
-  bool _adminExpanded = false;
   String? _lastLocation;
 
-  void _syncExpandedSections(String location, bool isAdmin) {
+  // الصفحات المتاحة من الشاشة الرئيسية لا تتكرر في القائمة الجانبية.
+  static const _adminHomeRoutes = <String>{
+    '/orders',
+    '/central-stock',
+    '/fleet',
+    '/expenses',
+    '/stock-movements',
+    '/live-map',
+    '/users',
+    '/shops',
+    '/products',
+  };
+  static const _distributorHomeRoutes = <String>{
+    '/invoice/new',
+    '/invoices',
+    '/stock',
+    '/expenses',
+    '/shops',
+    '/live-map',
+    '/notifications',
+    '/printer',
+  };
+
+  void _syncExpandedSections(String location) {
     if (_lastLocation == location) return;
     _lastLocation = location;
 
@@ -688,18 +710,10 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
         location == '/printer' ||
         location == '/profile';
 
-    final isAdminRoute =
-        location == '/central-stock' ||
-        location == '/fleet' ||
-        location == '/products' ||
-        location == '/users';
-
     if (isOps) {
       _operationsExpanded = true;
     } else if (isTools) {
       _toolsExpanded = true;
-    } else if (isAdminRoute && isAdmin) {
-      _adminExpanded = true;
     }
   }
 
@@ -726,7 +740,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     final isAdmin = profile?.isAdmin ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    _syncExpandedSections(location, isAdmin);
+    _syncExpandedSections(location);
 
     // قراءة البيانات الحية للشارات السريعة
     final vehicleId = ctx?.vehicle?.id;
@@ -738,8 +752,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
         ? ref.watch(myInvoicesProvider(profile!.id)).valueOrNull
         : null;
     final invoicesCount = myInvoices?.length ?? 0;
-    final shops = ref.watch(shopsProvider).valueOrNull;
-    final shopsCount = shops?.length ?? 0;
+    final homeRoutes = isAdmin ? _adminHomeRoutes : _distributorHomeRoutes;
 
     return Container(
       width: 295,
@@ -796,47 +809,28 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         onTap: () =>
                             _navigate(isAdmin ? '/dashboard' : '/home'),
                       ),
-                      _CompactDrawerTile(
-                        icon: Icons.receipt_long_rounded,
-                        title: 'فواتيري',
-                        badgeText: invoicesCount > 0 ? '$invoicesCount' : null,
-                        badgeColor: AppColors.purple,
-                        badgeBgColor: AppColors.purpleSoft,
-                        isSelected: location == '/invoices',
-                        onTap: () => _navigate('/invoices'),
-                      ),
-                      _CompactDrawerTile(
-                        icon: Icons.inventory_2_rounded,
-                        title: 'مخزوني',
-                        badgeText: stockCount > 0 ? '$stockCount' : null,
-                        badgeColor: AppColors.primary,
-                        badgeBgColor: AppColors.primarySoft,
-                        isSelected: location == '/stock',
-                        onTap: () => _navigate('/stock'),
-                      ),
-                      _CompactDrawerTile(
-                        icon: Icons.store_rounded,
-                        title: 'المحلات والعملاء',
-                        badgeText: shopsCount > 0 ? '$shopsCount' : null,
-                        badgeColor: AppColors.info,
-                        badgeBgColor: AppColors.infoSoft,
-                        isSelected:
-                            location == '/shops' ||
-                            location.startsWith('/shop/'),
-                        onTap: () => _navigate('/shops', push: true),
-                      ),
-                      _CompactDrawerTile(
-                        icon: Icons.map_rounded,
-                        title: 'الخريطة والمحلات',
-                        isSelected: location == '/live-map',
-                        onTap: () => _navigate('/live-map', push: true),
-                      ),
-                      _CompactDrawerTile(
-                        icon: Icons.account_balance_wallet_rounded,
-                        title: 'المصروفات',
-                        isSelected: location == '/expenses',
-                        onTap: () => _navigate('/expenses', push: true),
-                      ),
+                      if (!homeRoutes.contains('/invoices'))
+                        _CompactDrawerTile(
+                          icon: Icons.receipt_long_rounded,
+                          title: 'فواتيري',
+                          badgeText: invoicesCount > 0
+                              ? '$invoicesCount'
+                              : null,
+                          badgeColor: AppColors.purple,
+                          badgeBgColor: AppColors.purpleSoft,
+                          isSelected: location == '/invoices',
+                          onTap: () => _navigate('/invoices'),
+                        ),
+                      if (!homeRoutes.contains('/stock'))
+                        _CompactDrawerTile(
+                          icon: Icons.inventory_2_rounded,
+                          title: 'مخزوني',
+                          badgeText: stockCount > 0 ? '$stockCount' : null,
+                          badgeColor: AppColors.primary,
+                          badgeBgColor: AppColors.primarySoft,
+                          isSelected: location == '/stock',
+                          onTap: () => _navigate('/stock'),
+                        ),
                     ],
                   ),
 
@@ -853,24 +847,26 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       });
                     },
                     children: [
-                      _CompactDrawerTile(
-                        icon: Icons.notifications_rounded,
-                        title: 'التنبيهات',
-                        badgeText: unread > 0 ? '$unread' : null,
-                        badgeColor: AppColors.danger,
-                        badgeBgColor: AppColors.dangerSoft,
-                        isSelected: location == '/notifications',
-                        onTap: () => _navigate('/notifications', push: true),
-                      ),
-                      _CompactDrawerTile(
-                        icon: Icons.print_rounded,
-                        title: 'إعدادات الطابعة',
-                        badgeText: 'متصل',
-                        badgeColor: AppColors.success,
-                        badgeBgColor: AppColors.successSoft,
-                        isSelected: location == '/printer',
-                        onTap: () => _navigate('/printer', push: true),
-                      ),
+                      if (!homeRoutes.contains('/notifications'))
+                        _CompactDrawerTile(
+                          icon: Icons.notifications_rounded,
+                          title: 'التنبيهات',
+                          badgeText: unread > 0 ? '$unread' : null,
+                          badgeColor: AppColors.danger,
+                          badgeBgColor: AppColors.dangerSoft,
+                          isSelected: location == '/notifications',
+                          onTap: () => _navigate('/notifications', push: true),
+                        ),
+                      if (!homeRoutes.contains('/printer'))
+                        _CompactDrawerTile(
+                          icon: Icons.print_rounded,
+                          title: 'إعدادات الطابعة',
+                          badgeText: 'متصل',
+                          badgeColor: AppColors.success,
+                          badgeBgColor: AppColors.successSoft,
+                          isSelected: location == '/printer',
+                          onTap: () => _navigate('/printer', push: true),
+                        ),
                       _CompactDrawerTile(
                         icon: Icons.person_rounded,
                         title: 'الملف الشخصي',
@@ -890,47 +886,6 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       ),
                     ],
                   ),
-
-                  // 3. قسم الإدارة والمستودع (للأدمن فقط)
-                  if (isAdmin) ...[
-                    const SizedBox(height: 6),
-                    _DropdownSection(
-                      title: 'الإدارة والمستودع',
-                      icon: Icons.admin_panel_settings_rounded,
-                      isExpanded: _adminExpanded,
-                      onToggle: () {
-                        setState(() {
-                          _adminExpanded = !_adminExpanded;
-                        });
-                      },
-                      children: [
-                        _CompactDrawerTile(
-                          icon: Icons.warehouse_rounded,
-                          title: 'المخزن العام',
-                          isSelected: location == '/central-stock',
-                          onTap: () => _navigate('/central-stock'),
-                        ),
-                        _CompactDrawerTile(
-                          icon: Icons.local_shipping_rounded,
-                          title: 'الأسطول والسيارات',
-                          isSelected: location == '/fleet',
-                          onTap: () => _navigate('/fleet'),
-                        ),
-                        _CompactDrawerTile(
-                          icon: Icons.inventory_2_rounded,
-                          title: 'إدارة المنتجات',
-                          isSelected: location == '/products',
-                          onTap: () => _navigate('/products', push: true),
-                        ),
-                        _CompactDrawerTile(
-                          icon: Icons.people_rounded,
-                          title: 'إدارة المستخدمين',
-                          isSelected: location == '/users',
-                          onTap: () => _navigate('/users', push: true),
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
               ),
             ),
