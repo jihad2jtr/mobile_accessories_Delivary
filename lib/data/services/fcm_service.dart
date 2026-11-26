@@ -38,13 +38,18 @@ class FcmService {
   );
 
   bool _initialized = false;
+  bool _listenersAttached = false;
+  Future<void>? _initializing;
   RealtimeChannel? _realtimeChannel;
 
-  /// تهيئة إشعارات فايربيس وقنوات أندرويد وربطها بالتنبيهات
-  Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
+  /// تهيئة إشعارات فايربيس وقنوات أندرويد وربطها بالتنبيهات.
+  /// تُمنع التشغيلات المتوازية وتُسمح بإعادة المحاولة بعد الفشل.
+  Future<void> initialize() {
+    if (_initialized) return Future<void>.value();
+    return _initializing ??= _initialize();
+  }
 
+  Future<void> _initialize() async {
     try {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
@@ -71,7 +76,8 @@ class FcmService {
       // إنشاء القناة على أندرويد وطلب إذن إشعارات أندرويد 13 فما فوق
       final androidImplementation = _local
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       await androidImplementation?.createNotificationChannel(_channel);
       await androidImplementation?.requestNotificationsPermission();
 
@@ -82,49 +88,59 @@ class FcmService {
         sound: true,
       );
 
-      // 1. استقبال إشعارات فايربيس والتطبيق في الواجهة (Foreground)
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        final notification = message.notification;
-        final android = message.notification?.android;
+      _attachListeners();
 
-        if (notification != null && !kIsWeb) {
-          showLocalNotification(
-            id: notification.hashCode,
-            title: notification.title ?? 'تنبيه جديد',
-            body: notification.body ?? '',
-            payload: message.data.toString(),
-            icon: android?.smallIcon,
-          );
-
-          // تحديث شارة وقائمة التنبيهات
-          _ref.invalidate(notificationsProvider);
-          _ref.invalidate(unreadNotificationsProvider);
-        }
-      });
-
-      // 2. النقر على الإشعار من شريط التنبيهات
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        dev.log('FCM Message clicked: ${message.data}');
-        _onNotificationTapped(message.data.toString());
-      });
-
-      // 3. الاشتراك بالموضوع العام لجميع المستخدمين
+      // الاشتراك بالموضوع العام لجميع المستخدمين
       await _fcm.subscribeToTopic('all_users');
-
-      // 4. الاستماع لرمز الجهاز وتحديثه
-      _fcm.onRegistered.listen((newToken) {
-        dev.log('FCM onRegistered Token: $newToken');
-        _ref.read(authRepositoryProvider).saveFcmToken(newToken);
-      });
-
       await _fcm.register();
       await syncToken();
 
-      // 5. ربط التنبيهات الحية من Supabase ليظهر كل تنبيه كإشعار فوري
+      // ربط التنبيهات الحية من Supabase ليظهر كل تنبيه كإشعار فوري
       listenToDatabaseAlerts();
+      _initialized = true;
     } catch (e) {
       dev.log('FCM Initialization error: $e');
+      rethrow;
+    } finally {
+      _initializing = null;
     }
+  }
+
+  void _attachListeners() {
+    if (_listenersAttached) return;
+
+    // استقبال إشعارات فايربيس والتطبيق في الواجهة الأمامية.
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      final notification = message.notification;
+      final android = message.notification?.android;
+
+      if (notification != null && !kIsWeb) {
+        showLocalNotification(
+          id: notification.hashCode,
+          title: notification.title ?? 'تنبيه جديد',
+          body: notification.body ?? '',
+          payload: message.data.toString(),
+          icon: android?.smallIcon,
+        );
+
+        _ref.invalidate(notificationsProvider);
+        _ref.invalidate(unreadNotificationsProvider);
+      }
+    });
+
+    // النقر على الإشعار من شريط التنبيهات.
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      dev.log('FCM Message clicked: ${message.data}');
+      _onNotificationTapped(message.data.toString());
+    });
+
+    // الاستماع لرمز الجهاز وتحديثه.
+    _fcm.onRegistered.listen((newToken) {
+      dev.log('FCM onRegistered Token: $newToken');
+      _ref.read(authRepositoryProvider).saveFcmToken(newToken);
+    });
+
+    _listenersAttached = true;
   }
 
   /// الاستماع لجدول التنبيهات في قاعدة البيانات وعرض أي تنبيه جديد كإشعار نظام.
@@ -168,7 +184,8 @@ class FcmService {
               }
 
               if (shouldNotify) {
-                final id = (record['id'] as num?)?.toInt() ??
+                final id =
+                    (record['id'] as num?)?.toInt() ??
                     DateTime.now().millisecondsSinceEpoch;
                 final title = (record['title'] as String?) ?? 'تنبيه جديد';
                 final body = (record['body'] as String?) ?? '';

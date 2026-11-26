@@ -13,6 +13,7 @@ import 'core/theme/app_theme.dart';
 import 'data/models/user_models.dart';
 import 'state/auth_controller.dart';
 import 'state/core_providers.dart';
+import 'state/data_providers.dart';
 import 'state/theme_controller.dart';
 
 Future<void> main() async {
@@ -55,16 +56,59 @@ class MasarApp extends ConsumerStatefulWidget {
 }
 
 class _MasarAppState extends ConsumerState<MasarApp> {
+  Future<void> _startupQueue = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        await ref.read(fcmServiceProvider).initialize();
-      } catch (e) {
-        debugPrint('fcmServiceProvider.initialize error: $e');
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _queueStartupAutomation();
     });
+  }
+
+  void _queueStartupAutomation() {
+    if (!mounted || !AppEnv.isConfigured) return;
+    _startupQueue = _startupQueue
+        .then((_) => _runStartupAutomation())
+        .catchError((Object error, StackTrace stack) {
+          debugPrint('Startup automation error: $error');
+        });
+  }
+
+  Future<void> _runStartupAutomation() async {
+    final fcm = ref.read(fcmServiceProvider);
+    try {
+      await fcm.initialize();
+    } catch (e) {
+      debugPrint('fcmServiceProvider.initialize error: $e');
+    }
+
+    if (!mounted) return;
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) return;
+
+    await fcm.syncToken(profile.role.db);
+    if (!mounted) return;
+    fcm.listenToDatabaseAlerts();
+
+    final preloads = <Future<void>>[
+      _preload('notifications', () => ref.read(notificationsProvider.future)),
+      _preload('unread', () => ref.read(unreadNotificationsProvider.future)),
+      _preload('context', () => ref.read(myContextProvider.future)),
+      if (profile.isAdmin)
+        _preload('dashboard', () => ref.read(dashboardStatsProvider.future))
+      else
+        _preload('products', () => ref.read(activeProductsProvider.future)),
+    ];
+    await Future.wait(preloads);
+  }
+
+  Future<void> _preload<T>(String label, Future<T> Function() load) async {
+    try {
+      await load();
+    } catch (e) {
+      debugPrint('Startup preload $label error: $e');
+    }
   }
 
   @override
@@ -72,17 +116,21 @@ class _MasarAppState extends ConsumerState<MasarApp> {
     // بدون إعدادات Supabase لا يمكن تشغيل قاعدة البيانات.
     if (!AppEnv.isConfigured) return const _SetupRequiredApp();
 
-    ref.listen<Profile?>(currentProfileProvider, (_, profile) {
-      if (profile != null) {
-        try {
-          final fcm = ref.read(fcmServiceProvider);
-          fcm.syncToken(profile.role.db);
-          fcm.listenToDatabaseAlerts();
-        } catch (e) {
-          debugPrint('fcmServiceProvider sync/listen error: $e');
-        }
-      }
+    final profile = ref.watch(currentProfileProvider);
+    ref.listen<Profile?>(currentProfileProvider, (previous, next) {
+      if (previous?.id != next?.id) _queueStartupAutomation();
     });
+
+    if (profile != null) {
+      ref.listen(myContextProvider, (_, _) {});
+      ref.listen(notificationsProvider, (_, _) {});
+      ref.listen(unreadNotificationsProvider, (_, _) {});
+      if (profile.isAdmin) {
+        ref.listen(dashboardStatsProvider, (_, _) {});
+      } else {
+        ref.listen(activeProductsProvider, (_, _) {});
+      }
+    }
 
     return MaterialApp.router(
       title: 'الجملاني',
@@ -98,10 +146,8 @@ class _MasarAppState extends ConsumerState<MasarApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child!,
-      ),
+      builder: (context, child) =>
+          Directionality(textDirection: TextDirection.rtl, child: child!),
     );
   }
 }

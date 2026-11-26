@@ -66,11 +66,13 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
                   final shops = term.isEmpty
                       ? all
                       : all
-                          .where((s) =>
-                              s.name.toLowerCase().contains(term) ||
-                              (s.area ?? '').toLowerCase().contains(term) ||
-                              (s.phone ?? '').contains(term))
-                          .toList();
+                            .where(
+                              (s) =>
+                                  s.name.toLowerCase().contains(term) ||
+                                  (s.area ?? '').toLowerCase().contains(term) ||
+                                  (s.phone ?? '').contains(term),
+                            )
+                            .toList();
 
                   if (shops.isEmpty) {
                     return const EmptyState(
@@ -101,10 +103,10 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AppPrimaryFab(
+        label: 'محل جديد',
+        icon: Icons.add,
         onPressed: _addShop,
-        icon: const Icon(Icons.add),
-        label: const Text('محل جديد'),
       ),
     );
   }
@@ -173,7 +175,9 @@ class _ShopTile extends StatelessWidget {
           children: [
             AppIconTile(
               icon: Icons.storefront_outlined,
-              color: shop.previousDebt > 0 ? AppColors.danger : AppColors.primary,
+              color: shop.previousDebt > 0
+                  ? AppColors.danger
+                  : AppColors.primary,
               size: 40,
             ),
             const SizedBox(width: 12),
@@ -201,7 +205,10 @@ class _ShopTile extends StatelessWidget {
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ],
               ),
@@ -232,7 +239,11 @@ class _ShopTile extends StatelessWidget {
                 ),
               ),
             PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20, color: AppColors.muted),
+              icon: const Icon(
+                Icons.more_vert,
+                size: 20,
+                color: AppColors.muted,
+              ),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onSelected: (val) {
@@ -257,11 +268,16 @@ class _ShopTile extends StatelessWidget {
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete_outline_rounded,
-                          size: 18, color: AppColors.danger),
+                      Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: AppColors.danger,
+                      ),
                       SizedBox(width: 8),
-                      Text('حذف المحل',
-                          style: TextStyle(color: AppColors.danger)),
+                      Text(
+                        'حذف المحل',
+                        style: TextStyle(color: AppColors.danger),
+                      ),
                     ],
                   ),
                 ),
@@ -344,7 +360,9 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
             const SizedBox(height: 10),
             TextField(
               controller: _debt,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'دين سابق'),
             ),
             const SizedBox(height: 12),
@@ -367,7 +385,9 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                     _latitude != null
                         ? Icons.location_on
                         : Icons.location_off_outlined,
-                    color: _latitude != null ? AppColors.accent : AppColors.muted,
+                    color: _latitude != null
+                        ? AppColors.accent
+                        : AppColors.muted,
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -402,8 +422,8 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                       onPressed: () async {
                         setState(() => _fetchingLocation = true);
                         try {
-                          final pos =
-                              await const LocationService().currentPosition();
+                          final pos = await const LocationService()
+                              .currentPosition();
                           if (pos != null && mounted) {
                             setState(() {
                               _latitude = pos.latitude;

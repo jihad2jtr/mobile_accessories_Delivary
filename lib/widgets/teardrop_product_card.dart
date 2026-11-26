@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -95,12 +97,13 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
     final borderColor = AppColors.ofBorder(context);
     final txtPrimary = AppColors.ofTextPrimary(context);
     final txtSecondary = AppColors.ofTextSecondary(context);
-    final badge = widget.badgeText ??
+    final badge =
+        widget.badgeText ??
         (widget.sku != null && widget.sku!.isNotEmpty
             ? widget.sku
             : (widget.barcode != null && widget.barcode!.isNotEmpty
-                ? widget.barcode
-                : widget.category));
+                  ? widget.barcode
+                  : widget.category));
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -117,10 +120,7 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
             color: cardSurface,
             borderRadius: borderRadius,
             boxShadow: AppShadows.card,
-            border: Border.all(
-              color: borderColor,
-              width: 1.0,
-            ),
+            border: Border.all(color: borderColor, width: 1.0),
           ),
           padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
           child: Column(
@@ -132,15 +132,14 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                 Align(
                   alignment: AlignmentDirectional.topStart,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.ofSurfaceSubtle(context),
                       borderRadius: BorderRadius.circular(AppRadius.xs),
-                      border: Border.all(
-                        color: borderColor,
-                        width: 0.8,
-                      ),
+                      border: Border.all(color: borderColor, width: 0.8),
                     ),
                     child: Text(
                       badge,
@@ -168,7 +167,8 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                     children: [
                       SizedBox(
                         height: 108,
-                        child: widget.imageUrl != null &&
+                        child:
+                            widget.imageUrl != null &&
                                 widget.imageUrl!.isNotEmpty
                             ? AppProductThumbnail(
                                 imageUrl: widget.imageUrl,
@@ -205,7 +205,7 @@ class _TeardropProductCardState extends State<TeardropProductCard> {
                           child: const Icon(
                             Icons.fullscreen_rounded,
                             size: 14,
-                            color: Colors.white,
+                            color: AppColors.white,
                           ),
                         ),
                       ),
@@ -295,7 +295,7 @@ class _CompactPricePill extends StatelessWidget {
         style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: AppColors.white,
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
@@ -305,10 +305,7 @@ class _CompactPricePill extends StatelessWidget {
 
 /// كبسولة السعر مع زر الزائد (+)
 class _BottomPillCapsule extends StatelessWidget {
-  const _BottomPillCapsule({
-    required this.price,
-    this.onAdd,
-  });
+  const _BottomPillCapsule({required this.price, this.onAdd});
 
   final double price;
   final VoidCallback? onAdd;
@@ -341,7 +338,7 @@ class _BottomPillCapsule extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: AppColors.white,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -366,7 +363,7 @@ class _BottomPillCapsule extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.add_rounded,
-                color: Colors.white,
+                color: AppColors.white,
                 size: 20,
               ),
             ),
@@ -387,7 +384,7 @@ void showProductFullScreenImage(
 }) {
   showDialog(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.92),
+    barrierColor: AppColors.scrim.withValues(alpha: 0.85),
     builder: (ctx) => _FullScreenImageViewer(
       imageUrl: imageUrl,
       title: title,
@@ -415,7 +412,7 @@ class _FullScreenImageViewer extends StatelessWidget {
     final url = imageUrl?.trim();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       body: SafeArea(
         child: Column(
           children: [
@@ -425,8 +422,11 @@ class _FullScreenImageViewer extends StatelessWidget {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        color: Colors.white, size: 28),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColors.white,
+                      size: 28,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                   const SizedBox(width: 8),
@@ -438,7 +438,7 @@ class _FullScreenImageViewer extends StatelessWidget {
                         Text(
                           title,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.white,
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -452,7 +452,7 @@ class _FullScreenImageViewer extends StatelessWidget {
                               if (price != null) price,
                             ].join(' · '),
                             style: const TextStyle(
-                              color: Colors.white70,
+                              color: AppColors.white70,
                               fontSize: 12,
                             ),
                           ),
@@ -487,24 +487,18 @@ class _FullScreenImageViewer extends StatelessWidget {
         final commaIndex = url.indexOf(',');
         if (commaIndex != -1) {
           final bytes = base64Decode(url.substring(commaIndex + 1));
-          return Image.memory(
-            bytes,
-            fit: BoxFit.contain,
-          );
+          return Image.memory(bytes, fit: BoxFit.contain);
         }
       } catch (_) {}
     } else if (url != null &&
         (url.startsWith('http://') || url.startsWith('https://'))) {
-      return Image.network(
-        url,
+      return CachedNetworkImage(
+        imageUrl: url,
         fit: BoxFit.contain,
-        loadingBuilder: (_, child, progress) {
-          if (progress == null) return child;
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          );
-        },
-        errorBuilder: (_, _, _) => _buildPlaceholder(),
+        progressIndicatorBuilder: (_, _, _) => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        errorWidget: (_, _, _) => _buildPlaceholder(),
       );
     }
     return _buildPlaceholder();
@@ -514,17 +508,17 @@ class _FullScreenImageViewer extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: AppColors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(24),
       ),
       child: const Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.inventory_2_outlined, color: Colors.white54, size: 72),
+          Icon(Icons.inventory_2_outlined, color: AppColors.white54, size: 72),
           SizedBox(height: 12),
           Text(
             'لا توجد صورة مسجلة لهذا المنتج',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: AppColors.white70, fontSize: 13),
           ),
         ],
       ),

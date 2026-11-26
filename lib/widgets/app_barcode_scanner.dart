@@ -196,7 +196,10 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('إلغاء', style: TextStyle(color: AppColors.muted)),
+            child: const Text(
+              'إلغاء',
+              style: TextStyle(color: AppColors.muted),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(textCtrl.text.trim()),
@@ -213,7 +216,9 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
         final ok = await widget.onScan!(result);
         if (mounted) {
           setState(() {
-            _statusMessage = ok ? 'تم إدخال: $result' : 'صنف غير معروف: $result';
+            _statusMessage = ok
+                ? 'تم إدخال: $result'
+                : 'صنف غير معروف: $result';
             _statusSuccess = ok;
           });
         }
@@ -224,7 +229,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.cameraBackdrop,
       body: Stack(
         children: [
           // كاميرا المسح
@@ -239,14 +244,17 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                   children: [
                     const Icon(
                       Icons.videocam_off_outlined,
-                      color: Colors.white70,
+                      color: AppColors.white70,
                       size: 56,
                     ),
                     const SizedBox(height: 12),
                     Text(
                       'تعذر فتح الكاميرا: ${error.errorCode.name}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70, fontSize: 14),
+                      style: const TextStyle(
+                        color: AppColors.white70,
+                        fontSize: 14,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
@@ -269,14 +277,14 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                 children: [
                   ColorFiltered(
                     colorFilter: ColorFilter.mode(
-                      Colors.black.withValues(alpha: 0.55),
+                      AppColors.scrim.withValues(alpha: 0.55),
                       BlendMode.srcOut,
                     ),
                     child: Stack(
                       children: [
                         Container(
                           decoration: const BoxDecoration(
-                            color: Colors.transparent,
+                            color: AppColors.transparent,
                             backgroundBlendMode: BlendMode.dstOut,
                           ),
                         ),
@@ -285,7 +293,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                             width: scanWidth,
                             height: scanHeight,
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.white,
                               borderRadius: BorderRadius.circular(16),
                             ),
                           ),
@@ -352,10 +360,10 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
+                          color: AppColors.scrim.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
+                            color: AppColors.white.withValues(alpha: 0.2),
                           ),
                         ),
                         child: const Row(
@@ -370,7 +378,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                             Text(
                               'الباركود الشريطي فقط (1D)',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.white,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -406,7 +414,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                         child: Text(
                           widget.title,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.white,
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                           ),
@@ -418,7 +426,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                         icon: _isTorchOn
                             ? Icons.flash_on_rounded
                             : Icons.flash_off_rounded,
-                        color: _isTorchOn ? AppColors.warning : Colors.white,
+                        color: _isTorchOn ? AppColors.warning : AppColors.white,
                         tooltip: 'الفلاش',
                         onTap: () async {
                           await _controller.toggleTorch();
@@ -454,10 +462,11 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: (_statusSuccess
-                                  ? AppColors.success
-                                  : AppColors.danger)
-                              .withValues(alpha: 0.4),
+                          color:
+                              (_statusSuccess
+                                      ? AppColors.success
+                                      : AppColors.danger)
+                                  .withValues(alpha: 0.4),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -470,7 +479,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                           _statusSuccess
                               ? Icons.check_circle_rounded
                               : Icons.error_outline_rounded,
-                          color: Colors.white,
+                          color: AppColors.white,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
@@ -478,7 +487,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                           child: Text(
                             _statusMessage!,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppColors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
@@ -499,7 +508,7 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                               : 'وجّه الكاميرا نحو باركود الصنف للمسح المباشر'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: AppColors.white70,
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -517,9 +526,11 @@ class _AppBarcodeScannerPageState extends State<AppBarcodeScannerPage>
                         child: OutlinedButton.icon(
                           onPressed: _manualInput,
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white30),
-                            backgroundColor: Colors.white.withValues(alpha: 0.1),
+                            foregroundColor: AppColors.white,
+                            side: const BorderSide(color: AppColors.white30),
+                            backgroundColor: AppColors.white.withValues(
+                              alpha: 0.1,
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -568,7 +579,7 @@ class _CircleIconButton extends StatelessWidget {
   const _CircleIconButton({
     required this.icon,
     required this.onTap,
-    this.color = Colors.white,
+    this.color = AppColors.white,
     this.tooltip,
   });
 
@@ -580,7 +591,7 @@ class _CircleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.15),
+      color: AppColors.white.withValues(alpha: 0.15),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: IconButton(

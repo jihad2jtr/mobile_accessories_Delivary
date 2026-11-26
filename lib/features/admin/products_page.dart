@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/config/app_env.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
@@ -46,7 +47,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المنتجات'),
+        title: Text('المنتجات'),
         actions: [
           IconButton(
             tooltip: _onlyActive ? 'عرض الكل' : 'النشطة فقط',
@@ -78,7 +79,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                     ),
                   IconButton(
                     tooltip: 'مسح الباركود للبحث',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.qr_code_scanner_rounded,
                       color: AppColors.primary,
                       size: 20,
@@ -129,7 +130,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                   return ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, i) => const SizedBox(height: 6),
+                    separatorBuilder: (_, i) => SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final product = filtered[index];
                       return _ProductRow(
@@ -146,10 +147,10 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AppPrimaryFab(
+        label: 'منتج جديد',
+        icon: Icons.add_rounded,
         onPressed: () => _openForm(allProducts: async.valueOrNull ?? []),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('منتج جديد'),
       ),
     );
   }
@@ -212,9 +213,9 @@ class _ProductRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border, width: 0.9),
+        border: Border.all(color: AppColors.ofBorder(context), width: 0.9),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -226,9 +227,11 @@ class _ProductRow extends StatelessWidget {
               borderRadius: 8,
               transparent: true,
               fit: BoxFit.contain,
-              color: product.isActive ? AppColors.primary : AppColors.muted,
+              color: product.isActive
+                  ? AppColors.primary
+                  : AppColors.ofMuted(context),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,13 +241,13 @@ class _ProductRow extends StatelessWidget {
                     product.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     [
                       if ((product.barcode ?? '').isNotEmpty)
@@ -256,29 +259,29 @@ class _ProductRow extends StatelessWidget {
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: AppColors.muted,
+                      color: AppColors.ofMuted(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Text(
               Fmt.moneyWithCurrency(product.defaultPrice),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navy,
+                color: AppColors.ofTextPrimary(context),
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
             PopupMenuButton<String>(
-              icon: const Icon(
+              icon: Icon(
                 Icons.more_vert,
                 size: 18,
-                color: AppColors.muted,
+                color: AppColors.ofMuted(context),
               ),
               onSelected: (v) => v == 'edit' ? onEdit() : onToggle(),
               itemBuilder: (_) => [
@@ -470,7 +473,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           ? _name.text.trim()
           : (_sku.text.trim().isNotEmpty ? _sku.text.trim() : 'product');
       final cleanName = rawName.replaceAll(RegExp(r'[\\/:*?"<>| ]'), '_');
-      final fileName = 'product_${cleanName}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName =
+          'product_${cleanName}_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
       // 1. محاولة الحفظ في مجلد Download العام (أندرويد)
       final androidDownload = Directory('/storage/emulated/0/Download');
@@ -485,7 +489,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           await file.writeAsBytes(bytes);
         } else {
           // 3. مجلد التنزيلات/المستندات عبر path_provider
-          final dir = await getDownloadsDirectory() ??
+          final dir =
+              await getDownloadsDirectory() ??
               await getApplicationDocumentsDirectory();
           final file = File('${dir.path}/$fileName');
           await file.writeAsBytes(bytes);
@@ -512,7 +517,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     HapticFeedback.lightImpact();
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -526,12 +531,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'تغيير صورة المنتج',
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
                   IconButton(
@@ -541,10 +546,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -552,28 +559,33 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
+                    color: AppColors.ofPrimarySoft(context),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.photo_library_outlined,
                     color: AppColors.primary,
                   ),
                 ),
-                title: const Text(
+                title: Text(
                   'اختيار من المعرض',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'اختر صورة واضحة من ألبوم الصور بالهاتف',
-                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -581,21 +593,24 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
+                    color: AppColors.ofPrimarySoft(context),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.camera_alt_outlined,
                     color: AppColors.primary,
                   ),
                 ),
-                title: const Text(
+                title: Text(
                   'التقاط بالكاميرا',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'تصوير المنتج مباشرة بكاميرا الهاتف',
-                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
@@ -689,7 +704,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     final isNameEmpty = _name.text.trim().isEmpty;
 
     return Dialog(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       insetPadding: EdgeInsets.symmetric(
         horizontal: MediaQuery.of(context).size.width > 600 ? 32 : 12,
         vertical: 16,
@@ -702,15 +717,15 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           ),
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.ofSurface(context),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.9),
+                color: AppColors.ofBorder(context).withValues(alpha: 0.9),
                 width: 1,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.14),
+                  color: AppColors.shadow.withValues(alpha: 0.14),
                   blurRadius: 30,
                   offset: const Offset(0, 10),
                 ),
@@ -729,13 +744,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _buildImageCard(),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         _buildBasicInfoCard(),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         _buildBarcodeAndSkuCard(),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         _buildPricingAndStockCard(),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         _buildStatusCard(),
                       ],
                     ),
@@ -754,9 +769,11 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         border: Border(
-          bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+          bottom: BorderSide(
+            color: AppColors.ofBorder(context).withValues(alpha: 0.8),
+          ),
         ),
       ),
       child: Row(
@@ -786,7 +803,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               size: 20,
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -795,18 +812,21 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   widget.product == null
                       ? 'إضافة منتج جديد'
                       : 'تعديل بيانات المنتج',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
-                const SizedBox(height: 1),
+                SizedBox(height: 1),
                 Text(
                   widget.product == null
                       ? 'أدخل بيانات الصنف بدقة لضبط المخزون وتسهيل الفوترة'
                       : 'تحديث الأسعار، الباركود، والصورة',
-                  style: const TextStyle(fontSize: 10, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
               ],
             ),
@@ -814,11 +834,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           IconButton(
             tooltip: 'إغلاق',
             visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(backgroundColor: AppColors.background),
-            icon: const Icon(
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.ofBg(context),
+            ),
+            icon: Icon(
               Icons.close_rounded,
               size: 18,
-              color: AppColors.muted,
+              color: AppColors.ofMuted(context),
             ),
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -836,9 +858,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border, width: 0.9),
+        border: Border.all(color: AppColors.ofBorder(context), width: 0.9),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -846,21 +868,21 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           Row(
             children: [
               Icon(icon, size: 16, color: AppColors.primary),
-              const SizedBox(width: 6),
+              SizedBox(width: 6),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
               ),
               ?trailing,
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           child,
         ],
       ),
@@ -877,12 +899,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           color: AppColors.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(6),
         ),
-        child: const Text(
+        child: Text(
           'تُضغط تلقائياً',
           style: TextStyle(
             fontSize: 9.5,
             fontWeight: FontWeight.w700,
-            color: AppColors.primaryDark,
+            color: AppColors.ofPrimaryText(context),
           ),
         ),
       ),
@@ -900,7 +922,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               ),
               child: Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
@@ -908,25 +930,25 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                       color: AppColors.primary,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           _uploadStatusText ?? 'جاري معالجة الصورة...',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
+                            color: AppColors.ofPrimaryText(context),
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        const Text(
+                        SizedBox(height: 1),
+                        Text(
                           'يتم ضغط الصورة وتصغير حجمها لتسريع التحميل',
                           style: TextStyle(
                             fontSize: 9.5,
-                            color: AppColors.muted,
+                            color: AppColors.ofMuted(context),
                           ),
                         ),
                       ],
@@ -939,9 +961,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.background.withValues(alpha: 0.5),
+                color: AppColors.ofBg(context).withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppColors.ofBorder(context)),
               ),
               child: Row(
                 children: [
@@ -959,30 +981,30 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         right: 2,
                         child: Container(
                           padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: AppColors.success,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.check,
                             size: 10,
-                            color: Colors.white,
+                            color: AppColors.white,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               Icons.cloud_done_rounded,
                               size: 14,
-                              color: AppColors.success,
+                              color: AppColors.ofSuccess(context),
                             ),
                             SizedBox(width: 4),
                             Text(
@@ -990,20 +1012,20 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                color: AppColors.ofTextPrimary(context),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
+                        SizedBox(height: 2),
+                        Text(
                           'محفوظة في السحابة وجاهزة للعرض في الفواتير',
                           style: TextStyle(
                             fontSize: 9.5,
-                            color: AppColors.muted,
+                            color: AppColors.ofMuted(context),
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: 6),
                         Row(
                           children: [
                             // 1. زر تنزيل الصورة
@@ -1016,42 +1038,46 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.surface,
+                                  color: AppColors.ofSurface(context),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(
+                                    color: AppColors.ofBorder(context),
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (_isDownloading)
-                                      const SizedBox(
+                                      SizedBox(
                                         width: 11,
                                         height: 11,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 1.5,
-                                          color: AppColors.navy,
+                                          color: AppColors.ofTextPrimary(
+                                            context,
+                                          ),
                                         ),
                                       )
                                     else
-                                      const Icon(
+                                      Icon(
                                         Icons.file_download_outlined,
                                         size: 13,
-                                        color: AppColors.navy,
+                                        color: AppColors.ofTextPrimary(context),
                                       ),
-                                    const SizedBox(width: 4),
-                                    const Text(
+                                    SizedBox(width: 4),
+                                    Text(
                                       'تنزيل',
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.navy,
+                                        color: AppColors.ofTextPrimary(context),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            SizedBox(width: 6),
                             // 2. زر تغيير الصورة (يدعم المعرض والكاميرا)
                             InkWell(
                               borderRadius: BorderRadius.circular(6),
@@ -1062,11 +1088,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.surface,
+                                  color: AppColors.ofSurface(context),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(
+                                    color: AppColors.ofBorder(context),
+                                  ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
@@ -1087,7 +1115,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            SizedBox(width: 6),
                             // 3. زر إزالة الصورة
                             InkWell(
                               borderRadius: BorderRadius.circular(6),
@@ -1098,18 +1126,18 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.danger.withValues(
-                                    alpha: 0.08,
-                                  ),
+                                  color: AppColors.ofDanger(
+                                    context,
+                                  ).withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       Icons.delete_outline_rounded,
                                       size: 13,
-                                      color: AppColors.danger,
+                                      color: AppColors.ofDanger(context),
                                     ),
                                     SizedBox(width: 4),
                                     Text(
@@ -1117,7 +1145,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.danger,
+                                        color: AppColors.ofDanger(context),
                                       ),
                                     ),
                                   ],
@@ -1136,9 +1164,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.background.withValues(alpha: 0.5),
+                color: AppColors.ofBg(context).withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border, width: 0.9),
+                border: Border.all(
+                  color: AppColors.ofBorder(context),
+                  width: 0.9,
+                ),
               ),
               child: Column(
                 children: [
@@ -1151,14 +1182,14 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                           color: AppColors.primary.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.add_a_photo_outlined,
                           color: AppColors.primary,
                           size: 18,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      const Expanded(
+                      SizedBox(width: 8),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1167,7 +1198,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                color: AppColors.ofTextPrimary(context),
                               ),
                             ),
                             SizedBox(height: 1),
@@ -1175,7 +1206,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               'تسهل التعرف السريع على الصنف في الفواتير',
                               style: TextStyle(
                                 fontSize: 9.5,
-                                color: AppColors.muted,
+                                color: AppColors.ofMuted(context),
                               ),
                             ),
                           ],
@@ -1183,7 +1214,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1192,7 +1223,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                             backgroundColor: AppColors.primary.withValues(
                               alpha: 0.1,
                             ),
-                            foregroundColor: AppColors.primaryDark,
+                            foregroundColor: AppColors.ofPrimaryText(context),
+                            backgroundBuilder: AppTheme.flatButtonBackground,
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             visualDensity: VisualDensity.compact,
                             shape: RoundedRectangleBorder(
@@ -1201,7 +1233,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                           ),
                           onPressed: () => _pickImage(ImageSource.camera),
                           icon: const Icon(Icons.camera_alt_rounded, size: 14),
-                          label: const Text(
+                          label: Text(
                             'الكاميرا',
                             style: TextStyle(
                               fontSize: 11,
@@ -1210,42 +1242,48 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 6),
                             visualDensity: VisualDensity.compact,
-                            side: const BorderSide(color: AppColors.border),
+                            side: BorderSide(
+                              color: AppColors.ofBorder(context),
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
                           onPressed: () => _pickImage(ImageSource.gallery),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.photo_library_outlined,
                             size: 14,
-                            color: AppColors.navy,
+                            color: AppColors.ofTextPrimary(context),
                           ),
-                          label: const Text(
+                          label: Text(
                             'المعرض',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.navy,
+                              color: AppColors.ofTextPrimary(context),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       IconButton(
                         tooltip: 'رابط صورة (URL)',
                         visualDensity: VisualDensity.compact,
                         style: IconButton.styleFrom(
                           backgroundColor: _showUrlField
-                              ? AppColors.navy
-                              : AppColors.surface,
-                          side: const BorderSide(color: AppColors.border),
+                              ? AppColors.ofPrimarySoft(context)
+                              : AppColors.ofSurface(context),
+                          side: BorderSide(
+                            color: _showUrlField
+                                ? AppColors.ofPrimaryBorder(context)
+                                : AppColors.ofBorder(context),
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -1253,7 +1291,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         icon: Icon(
                           _showUrlField ? Icons.close : Icons.link_rounded,
                           size: 16,
-                          color: _showUrlField ? Colors.white : AppColors.muted,
+                          color: _showUrlField
+                              ? AppColors.primary
+                              : AppColors.ofMuted(context),
                         ),
                         onPressed: () =>
                             setState(() => _showUrlField = !_showUrlField),
@@ -1261,13 +1301,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                     ],
                   ),
                   if (_showUrlField) ...[
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
                           child: TextField(
                             controller: _urlCtrl,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               hintText: 'https://example.com/product.jpg',
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
@@ -1277,7 +1317,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                         FilledButton(
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1295,10 +1335,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               });
                             }
                           },
-                          child: const Text(
-                            'تطبيق',
-                            style: TextStyle(fontSize: 11),
-                          ),
+                          child: Text('تطبيق', style: TextStyle(fontSize: 11)),
                         ),
                       ],
                     ),
@@ -1322,17 +1359,17 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           TextField(
             controller: _name,
             autofocus: widget.product == null,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'اسم المنتج *',
               hintText: 'مثال: شاحن TC ',
               prefixIcon: Icon(Icons.shopping_bag_outlined, size: 18),
               isDense: true,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           TextField(
             controller: _category,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'التصنيف',
               hintText: 'مثال: شواحن',
               prefixIcon: Icon(Icons.category_outlined, size: 18),
@@ -1340,28 +1377,32 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             ),
           ),
           if (_existingCategories.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Row(
-              children: const [
-                Icon(Icons.auto_awesome, size: 13, color: AppColors.muted),
+              children: [
+                Icon(
+                  Icons.auto_awesome,
+                  size: 13,
+                  color: AppColors.ofMuted(context),
+                ),
                 SizedBox(width: 4),
                 Text(
                   'تصنيفات سريعة:',
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: AppColors.muted,
+                    color: AppColors.ofMuted(context),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             SizedBox(
               height: 30,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _existingCategories.length,
-                separatorBuilder: (_, i) => const SizedBox(width: 6),
+                separatorBuilder: (_, i) => SizedBox(width: 6),
                 itemBuilder: (context, index) {
                   final cat = _existingCategories[index];
                   final isSelected =
@@ -1382,12 +1423,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.primary
-                            : AppColors.background,
+                            : AppColors.ofBg(context),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isSelected
                               ? AppColors.primary
-                              : AppColors.border,
+                              : AppColors.ofBorder(context),
                           width: 1,
                         ),
                       ),
@@ -1395,12 +1436,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (isSelected) ...[
-                            const Icon(
-                              Icons.check,
-                              size: 12,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 4),
+                            Icon(Icons.check, size: 12, color: AppColors.white),
+                            SizedBox(width: 4),
                           ],
                           Text(
                             cat,
@@ -1409,7 +1446,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               fontWeight: isSelected
                                   ? FontWeight.w700
                                   : FontWeight.w500,
-                              color: isSelected ? Colors.white : AppColors.navy,
+                              color: isSelected
+                                  ? AppColors.white
+                                  : AppColors.ofTextPrimary(context),
                             ),
                           ),
                         ],
@@ -1429,12 +1468,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     return _buildCardWrapper(
       title: 'الباركود الشريطي ورمز المنتج (إدخال يدوي)',
       icon: Icons.view_week_rounded,
-      trailing: const Text(
+      trailing: Text(
         'منع تكرار ذكي',
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
-          color: AppColors.muted,
+          color: AppColors.ofMuted(context),
         ),
       ),
       child: Column(
@@ -1460,7 +1499,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                     ),
                   IconButton(
                     tooltip: 'مسح الباركود الشريطي بالكاميرا (خطوط فقط)',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.camera_alt_rounded,
                       color: AppColors.primary,
                       size: 20,
@@ -1482,31 +1521,31 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             ),
           ),
           if (_duplicateBarcodeProduct != null) ...[
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.08),
+                color: AppColors.ofDanger(context).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: AppColors.danger.withValues(alpha: 0.25),
+                  color: AppColors.ofDanger(context).withValues(alpha: 0.25),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     size: 15,
-                    color: AppColors.danger,
+                    color: AppColors.ofDanger(context),
                   ),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'الباركود مسجّل مسبقاً للمنتج: "${_duplicateBarcodeProduct!.name}"',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.danger,
+                        color: AppColors.ofDanger(context),
                       ),
                     ),
                   ),
@@ -1514,13 +1553,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               ),
             ),
           ] else if (_barcode.text.trim().isNotEmpty) ...[
-            const SizedBox(height: 5),
+            SizedBox(height: 5),
             Row(
-              children: const [
+              children: [
                 Icon(
                   Icons.check_circle_outline_rounded,
                   size: 13,
-                  color: AppColors.success,
+                  color: AppColors.ofSuccess(context),
                 ),
                 SizedBox(width: 4),
                 Text(
@@ -1528,13 +1567,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.success,
+                    color: AppColors.ofSuccess(context),
                   ),
                 ),
               ],
             ),
           ],
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
 
           TextField(
             controller: _sku,
@@ -1551,7 +1590,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         setState(() {});
                       },
                       borderRadius: BorderRadius.circular(6),
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 8,
@@ -1570,31 +1609,31 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             ),
           ),
           if (_duplicateSkuProduct != null) ...[
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.08),
+                color: AppColors.ofDanger(context).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: AppColors.danger.withValues(alpha: 0.25),
+                  color: AppColors.ofDanger(context).withValues(alpha: 0.25),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     size: 15,
-                    color: AppColors.danger,
+                    color: AppColors.ofDanger(context),
                   ),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'رمز المنتج مسجّل مسبقاً للمنتج: "${_duplicateSkuProduct!.name}"',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.danger,
+                        color: AppColors.ofDanger(context),
                       ),
                     ),
                   ),
@@ -1602,13 +1641,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               ),
             ),
           ] else if (_sku.text.trim().isNotEmpty) ...[
-            const SizedBox(height: 5),
+            SizedBox(height: 5),
             Row(
-              children: const [
+              children: [
                 Icon(
                   Icons.check_circle_outline_rounded,
                   size: 13,
-                  color: AppColors.success,
+                  color: AppColors.ofSuccess(context),
                 ),
                 SizedBox(width: 4),
                 Text(
@@ -1616,7 +1655,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.success,
+                    color: AppColors.ofSuccess(context),
                   ),
                 ),
               ],
@@ -1640,43 +1679,34 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 13.5,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
               decoration: InputDecoration(
                 labelText: 'السعر الافتراضي *',
-                prefixIcon: const Icon(
-                  Icons.monetization_on_outlined,
-                  size: 17,
-                ),
+                prefixIcon: Icon(Icons.monetization_on_outlined, size: 17),
                 suffixText: AppEnv.currency,
-                suffixStyle: const TextStyle(
+                suffixStyle: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.muted,
+                  color: AppColors.ofMuted(context),
                 ),
                 isDense: true,
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: TextField(
               controller: _minStock,
               keyboardType: TextInputType.number,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 13.5,
-              ),
-              decoration: const InputDecoration(
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+              decoration: InputDecoration(
                 labelText: 'حد تنبيه النقص',
                 prefixIcon: Icon(Icons.warning_amber_rounded, size: 17),
                 suffixText: 'قطعة',
                 suffixStyle: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.muted,
+                  color: AppColors.ofMuted(context),
                 ),
                 isDense: true,
               ),
@@ -1691,9 +1721,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.background.withValues(alpha: 0.5),
+        color: AppColors.ofBg(context).withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.ofBorder(context)),
       ),
       child: Row(
         children: [
@@ -1701,8 +1731,11 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: (_isActive ? AppColors.success : AppColors.muted)
-                  .withValues(alpha: 0.12),
+              color:
+                  (_isActive
+                          ? AppColors.ofSuccess(context)
+                          : AppColors.ofMuted(context))
+                      .withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(
@@ -1710,10 +1743,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   ? Icons.check_circle_rounded
                   : Icons.pause_circle_outline_rounded,
               size: 18,
-              color: _isActive ? AppColors.success : AppColors.muted,
+              color: _isActive
+                  ? AppColors.ofSuccess(context)
+                  : AppColors.ofMuted(context),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1723,15 +1758,20 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: _isActive ? AppColors.navy : AppColors.muted,
+                    color: _isActive
+                        ? AppColors.ofTextPrimary(context)
+                        : AppColors.ofMuted(context),
                   ),
                 ),
-                const SizedBox(height: 1),
+                SizedBox(height: 1),
                 Text(
                   _isActive
                       ? 'يمكن للمناديب إضافة هذا المنتج للفواتير'
                       : 'لن يظهر للمناديب في قائمة البيع',
-                  style: const TextStyle(fontSize: 10, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
               ],
             ),
@@ -1750,9 +1790,11 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         border: Border(
-          top: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+          top: BorderSide(
+            color: AppColors.ofBorder(context).withValues(alpha: 0.8),
+          ),
         ),
       ),
       child: Row(
@@ -1763,15 +1805,15 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               visualDensity: VisualDensity.compact,
             ),
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
+            child: Text(
               'إلغاء',
               style: TextStyle(
-                color: AppColors.muted,
+                color: AppColors.ofMuted(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -1787,21 +1829,18 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   ? null
                   : _submit,
               icon: _isUploading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.white,
                       ),
                     )
                   : const Icon(Icons.check_circle_rounded, size: 18),
               label: Text(
                 widget.product == null ? 'إضافة المنتج' : 'حفظ التعديلات',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
           ),

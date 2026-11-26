@@ -156,23 +156,26 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
-                      color: AppColors.warning,
+                      color: AppColors.ofWarning(context),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'صلاحية البلوتوث والأجهزة المجاورة غير مفعّلة',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
+                          color: AppColors.ofTextPrimary(context),
                         ),
                       ),
                     ),
                     FilledButton.tonal(
                       style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.ofPrimarySoft(context),
+                        foregroundColor: AppColors.ofPrimaryText(context),
+                        backgroundBuilder: AppTheme.flatButtonBackground,
                         minimumSize: const Size(0, 36),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
@@ -332,7 +335,9 @@ class _PrinterSettingsPageState extends ConsumerState<PrinterSettingsPage> {
             ),
             const SizedBox(height: 10),
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.ofDanger(context),
+              ),
               onPressed: _busy
                   ? null
                   : () async {
@@ -377,9 +382,9 @@ class _StatusCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: AppRadius.borderMd,
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.ofBorder(context)),
         boxShadow: AppShadows.card,
       ),
       child: Column(
@@ -395,16 +400,19 @@ class _StatusCard extends StatelessWidget {
                   children: [
                     Text(
                       deviceName ?? 'لا توجد طابعة محدّدة',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ofTextPrimary(context),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'تُطبع الفاتورة كصورة لدعم العربية',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.ofTextSecondary(context),
+                      ),
                     ),
                   ],
                 ),
@@ -416,14 +424,18 @@ class _StatusCard extends StatelessWidget {
             children: [
               StatusChip(
                 label: bt ? 'البلوتوث مُفعّل' : 'البلوتوث متوقف',
-                color: bt ? AppColors.success : AppColors.danger,
+                color: bt
+                    ? AppColors.ofSuccess(context)
+                    : AppColors.ofDanger(context),
                 icon: bt ? Icons.bluetooth : Icons.bluetooth_disabled,
                 compact: true,
               ),
               const SizedBox(width: 8),
               StatusChip(
                 label: conn ? 'متصل' : 'غير متصل',
-                color: conn ? AppColors.success : AppColors.muted,
+                color: conn
+                    ? AppColors.ofSuccess(context)
+                    : AppColors.ofMuted(context),
                 icon: conn ? Icons.link : Icons.link_off,
                 compact: true,
               ),

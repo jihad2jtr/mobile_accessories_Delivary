@@ -68,8 +68,7 @@ class ProfilePage extends ConsumerWidget {
             children: [
               SwitchListTile.adaptive(
                 value: ref.watch(themeModeProvider) == ThemeMode.dark,
-                onChanged: (_) =>
-                    ref.read(themeModeProvider.notifier).toggle(),
+                onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
                 secondary: const Icon(
                   Icons.dark_mode_outlined,
                   color: AppColors.primary,
@@ -169,11 +168,10 @@ class _ProfileHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.deepInk,
-        borderRadius: AppRadius.borderLg,
-        border: const Border(
-          bottom: BorderSide(color: AppColors.primary, width: 3),
-        ),
+        color: AppColors.ofSurface(context),
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(color: AppColors.ofBorder(context), width: 1),
+        boxShadow: AppShadows.subtle,
       ),
       child: Row(
         children: [
@@ -181,18 +179,14 @@ class _ProfileHeader extends StatelessWidget {
             width: 58,
             height: 58,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.18),
-                width: 1,
-              ),
+            decoration: const BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              shape: BoxShape.circle,
             ),
             child: Text(
               initial,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.white,
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
               ),
@@ -205,8 +199,8 @@ class _ProfileHeader extends StatelessWidget {
               children: [
                 Text(
                   profile.displayName,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.ofTextPrimary(context),
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),

@@ -62,11 +62,15 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
           var rows = term.isEmpty
               ? all
               : all
-                  .where((r) =>
-                      r.product.name.toLowerCase().contains(term) ||
-                      (r.product.sku ?? '').toLowerCase().contains(term) ||
-                      (r.product.barcode ?? '').toLowerCase().contains(term))
-                  .toList();
+                    .where(
+                      (r) =>
+                          r.product.name.toLowerCase().contains(term) ||
+                          (r.product.sku ?? '').toLowerCase().contains(term) ||
+                          (r.product.barcode ?? '').toLowerCase().contains(
+                            term,
+                          ),
+                    )
+                    .toList();
 
           final lowCount = all.where((r) => r.isLow).length;
 
@@ -97,7 +101,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                               icon: const Icon(Icons.clear_rounded, size: 16),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(
-                                  minWidth: 28, minHeight: 28),
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
                               onPressed: () {
                                 _searchCtrl.clear();
                                 setState(() => _query = '');
@@ -105,14 +111,16 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                             ),
                           IconButton(
                             tooltip: 'مسح الباركود للبحث',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.qr_code_scanner_rounded,
-                              color: AppColors.goldDark,
+                              color: AppColors.ofPrimaryText(context),
                               size: 20,
                             ),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                                minWidth: 28, minHeight: 28),
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
                             onPressed: () async {
                               final scanned = await showBarcodeScanner(
                                 context,
@@ -136,7 +144,7 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                             label: 'الأصناف',
                             value: '${rows.length}',
                             icon: Icons.category_outlined,
-                            color: AppColors.textPrimary,
+                            color: AppColors.ofTextPrimary(context),
                             isActive: !_filterSpecialOnly,
                             onTap: () {
                               if (_filterSpecialOnly) {
@@ -161,12 +169,13 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                             value: '$lowCount',
                             icon: Icons.star_rounded,
                             color: lowCount > 0
-                                ? AppColors.warning
-                                : AppColors.success,
+                                ? AppColors.ofWarning(context)
+                                : AppColors.ofSuccess(context),
                             isActive: _filterSpecialOnly,
                             onTap: () {
                               setState(
-                                  () => _filterSpecialOnly = !_filterSpecialOnly);
+                                () => _filterSpecialOnly = !_filterSpecialOnly,
+                              );
                             },
                           ),
                         ),
@@ -189,8 +198,8 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                               message: _filterSpecialOnly
                                   ? 'لا توجد أصناف خاصة أو منخفضة في المستودع'
                                   : _query.isNotEmpty
-                                      ? 'لا توجد أصناف مطابقة للبحث'
-                                      : 'لا توجد منتجات',
+                                  ? 'لا توجد أصناف مطابقة للبحث'
+                                  : 'لا توجد منتجات',
                               icon: _filterSpecialOnly
                                   ? Icons.verified_rounded
                                   : Icons.warehouse_outlined,
@@ -238,10 +247,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
     if (quantity == null || quantity <= 0) return;
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).receiveCentralStock(
-            productId: row.product.id,
-            quantity: quantity,
-          );
+      await ref
+          .read(catalogRepositoryProvider)
+          .receiveCentralStock(productId: row.product.id, quantity: quantity);
       ref.invalidate(centralStockProvider);
       ref.invalidate(stockMovementsProvider);
       if (mounted) AppFeedback.success(context, 'تم تحديث المخزن');
@@ -263,10 +271,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
     if (quantity == null) return;
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).adjustCentralStock(
-            productId: row.product.id,
-            newQuantity: quantity,
-          );
+      await ref
+          .read(catalogRepositoryProvider)
+          .adjustCentralStock(productId: row.product.id, newQuantity: quantity);
       ref.invalidate(centralStockProvider);
       ref.invalidate(stockMovementsProvider);
       if (mounted) AppFeedback.success(context, 'تمت التسوية');
@@ -293,7 +300,7 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
 
     final selectedVehicle = await showModalBottomSheet<Vehicle>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -307,7 +314,7 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 14),
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: AppColors.ofBorder(context),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -360,7 +367,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
 
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).loadToVehicle(
+      await ref
+          .read(catalogRepositoryProvider)
+          .loadToVehicle(
             vehicleId: selectedVehicle.id,
             productId: row.product.id,
             quantity: quantity,
@@ -392,7 +401,7 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
 
     final selectedVehicle = await showModalBottomSheet<Vehicle>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -406,7 +415,7 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 14),
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: AppColors.ofBorder(context),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -423,9 +432,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
                 itemBuilder: (_, i) {
                   final v = vehicles[i];
                   return ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.local_shipping_outlined,
-                      color: AppColors.warning,
+                      color: AppColors.ofWarning(context),
                     ),
                     title: Text(v.name),
                     subtitle: Text(v.plateNumber),
@@ -442,8 +451,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
     if (selectedVehicle == null || !mounted) return;
 
     // فحص رصيد الصنف في السيارة
-    final vehicleStock =
-        await ref.read(vehicleStockProvider(selectedVehicle.id).future);
+    final vehicleStock = await ref.read(
+      vehicleStockProvider(selectedVehicle.id).future,
+    );
     final vehicleItem = vehicleStock
         .where((v) => v.productId == row.product.id)
         .firstOrNull;
@@ -476,7 +486,9 @@ class _CentralStockPageState extends ConsumerState<CentralStockPage> {
 
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).returnFromVehicle(
+      await ref
+          .read(catalogRepositoryProvider)
+          .returnFromVehicle(
             vehicleId: selectedVehicle.id,
             productId: row.product.id,
             quantity: quantity,
@@ -537,7 +549,9 @@ class _StockRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = row.isLow ? AppColors.warning : AppColors.success;
+    final color = row.isLow
+        ? AppColors.ofWarning(context)
+        : AppColors.ofSuccess(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
@@ -551,11 +565,7 @@ class _StockRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(7),
               border: Border.all(color: color.withValues(alpha: 0.3)),
             ),
-            child: Icon(
-              Icons.inventory_2_outlined,
-              color: color,
-              size: 15,
-            ),
+            child: Icon(Icons.inventory_2_outlined, color: color, size: 15),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -567,10 +577,10 @@ class _StockRow extends StatelessWidget {
                   row.product.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 1.5),
@@ -583,7 +593,10 @@ class _StockRow extends StatelessWidget {
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.ofTextSecondary(context),
+                  ),
                 ),
               ],
             ),
@@ -598,14 +611,18 @@ class _StockRow extends StatelessWidget {
             ),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, size: 18, color: AppColors.muted),
+            icon: Icon(
+              Icons.more_vert,
+              size: 18,
+              color: AppColors.ofMuted(context),
+            ),
             onSelected: (v) {
               if (v == 'receive') onReceive();
               if (v == 'load') onLoadToVehicle();
               if (v == 'return') onReturnFromVehicle();
               if (v == 'adjust') onAdjust();
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'receive',
                 child: Row(
@@ -630,8 +647,11 @@ class _StockRow extends StatelessWidget {
                 value: 'return',
                 child: Row(
                   children: [
-                    Icon(Icons.assignment_return_outlined,
-                        size: 18, color: AppColors.warning),
+                    Icon(
+                      Icons.assignment_return_outlined,
+                      size: 18,
+                      color: AppColors.ofWarning(context),
+                    ),
                     SizedBox(width: 8),
                     Text('إرجاع كمية من سيارة'),
                   ],

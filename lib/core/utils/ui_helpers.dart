@@ -52,7 +52,10 @@ class AppFeedback {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: AppRadius.borderSm,
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 0.8),
+            side: BorderSide(
+              color: AppColors.white.withValues(alpha: 0.1),
+              width: 0.8,
+            ),
           ),
           content: Row(
             children: [
@@ -69,7 +72,7 @@ class AppFeedback {
                 child: Text(
                   message,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.white,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -93,37 +96,48 @@ class AppFeedback {
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.ofSurface(ctx),
+        surfaceTintColor: AppColors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.borderLg,
-          side: const BorderSide(color: AppColors.border, width: 0.8),
+          side: BorderSide(color: AppColors.ofBorder(ctx), width: 0.8),
         ),
         titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 10,
+        ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: destructive ? AppColors.dangerSoft : AppColors.primarySoft,
+                color: destructive
+                    ? (AppColors.isDark(ctx)
+                          ? AppColors.dangerSoftDark
+                          : AppColors.dangerSoft)
+                    : AppColors.ofPrimarySoft(ctx),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                destructive ? Icons.warning_amber_rounded : Icons.help_outline_rounded,
+                destructive
+                    ? Icons.warning_amber_rounded
+                    : Icons.help_outline_rounded,
                 size: 20,
-                color: destructive ? AppColors.danger : AppColors.primary,
+                color: destructive
+                    ? AppColors.ofDanger(ctx)
+                    : AppColors.primary,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: AppColors.ofTextPrimary(ctx),
                 ),
               ),
             ),
@@ -131,9 +145,9 @@ class AppFeedback {
         ),
         content: Text(
           message,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13.5,
-            color: AppColors.textSecondary,
+            color: AppColors.ofTextSecondary(ctx),
             height: 1.45,
           ),
         ),
@@ -144,9 +158,11 @@ class AppFeedback {
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                    side: const BorderSide(color: AppColors.border),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+                    foregroundColor: AppColors.ofTextSecondary(ctx),
+                    side: BorderSide(color: AppColors.ofBorder(ctx)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderSm,
+                    ),
                     minimumSize: const Size(0, 42),
                   ),
                   child: Text(cancelLabel),
@@ -156,9 +172,16 @@ class AppFeedback {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: destructive ? AppColors.danger : AppColors.primary,
+                    backgroundColor: destructive
+                        ? AppColors.ofDanger(ctx)
+                        : AppColors.primary,
+                    backgroundBuilder: destructive
+                        ? AppTheme.flatButtonBackground
+                        : null,
                     minimumSize: const Size(0, 42),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderSm,
+                    ),
                   ),
                   onPressed: () {
                     HapticFeedback.mediumImpact();
@@ -243,21 +266,21 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.surface,
-      surfaceTintColor: Colors.transparent,
+      backgroundColor: AppColors.ofSurface(context),
+      surfaceTintColor: AppColors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.borderLg,
-        side: const BorderSide(color: AppColors.border, width: 0.8),
+        side: BorderSide(color: AppColors.ofBorder(context), width: 0.8),
       ),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       title: Text(
         widget.title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w800,
-          color: AppColors.navy,
+          color: AppColors.ofTextPrimary(context),
         ),
       ),
       content: TextField(
@@ -266,10 +289,10 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
         maxLines: widget.maxLines,
         minLines: widget.maxLines > 1 ? widget.maxLines : 1,
         keyboardType: widget.keyboardType,
-        style: const TextStyle(fontSize: 14, color: AppColors.navy),
+        style: TextStyle(fontSize: 14, color: AppColors.ofTextPrimary(context)),
         decoration: InputDecoration(
           hintText: widget.hint,
-          hintStyle: const TextStyle(fontSize: 13, color: AppColors.muted),
+          hintStyle: TextStyle(fontSize: 13, color: AppColors.ofMuted(context)),
         ),
         onSubmitted: (_) => _submit(),
       ),
@@ -280,9 +303,11 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
               child: OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textSecondary,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+                  foregroundColor: AppColors.ofTextSecondary(context),
+                  side: BorderSide(color: AppColors.ofBorder(context)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.borderSm,
+                  ),
                   minimumSize: const Size(0, 42),
                 ),
                 child: const Text('إلغاء'),
@@ -294,7 +319,9 @@ class _PromptTextDialogState extends State<_PromptTextDialog> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   minimumSize: const Size(0, 42),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.borderSm,
+                  ),
                 ),
                 onPressed: _submit,
                 child: Text(widget.confirmLabel),

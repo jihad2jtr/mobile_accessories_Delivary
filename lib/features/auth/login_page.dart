@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../state/auth_controller.dart';
+import '../../widgets/app_widgets.dart';
 
 /// حسابات التطوير للدخول السريع — تُستخدم في وضع التصحيح (kDebugMode) فقط.
 const String _devAdminEmail = 'admin@masar.app';
@@ -223,20 +224,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               const SizedBox(height: 24),
 
               // 2. بطاقة نموذج تسجيل الدخول
-              Container(
+              AppCard(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 24,
                 ),
-                decoration: BoxDecoration(
-                  color: AppColors.ofSurface(context),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.ofBorder(context),
-                    width: 1.0,
-                  ),
-                  boxShadow: AppShadows.modal,
-                ),
+                shadows: AppShadows.subtle,
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -247,33 +240,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.email],
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'البريد الإلكتروني',
                           hintText: 'example@masar.app',
-                          prefixIcon: const Icon(
+                          prefixIcon: Icon(
                             Icons.alternate_email_rounded,
                             size: 20,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.ofSurfaceSubtle(context),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.ofBorder(context),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.ofBorder(context),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.5,
-                            ),
                           ),
                         ),
                         validator: (v) {
@@ -297,8 +269,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             Icons.lock_outline_rounded,
                             size: 20,
                           ),
-                          filled: true,
-                          fillColor: AppColors.ofSurfaceSubtle(context),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscure
@@ -311,25 +281,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               HapticFeedback.selectionClick();
                               setState(() => _obscure = !_obscure);
                             },
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.ofBorder(context),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.ofBorder(context),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.5,
-                            ),
                           ),
                         ),
                         validator: (v) => (v == null || v.isEmpty)
@@ -352,48 +303,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      // زر الدخول بالتدرج البرتقالي
-                      GestureDetector(
-                        onTap: _busy ? null : _submit,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGradient,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: AppShadows.fabGlow,
-                          ),
-                          alignment: Alignment.center,
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.login_rounded,
-                                      color: Colors.white,
-                                      size: 19,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'تسجيل الدخول',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
+                      AppButton(
+                        label: 'تسجيل الدخول',
+                        icon: Icons.login_rounded,
+                        isLoading: _busy,
+                        isFullWidth: true,
+                        onPressed: _submit,
                       ),
                       const SizedBox(height: 16),
                       Row(
@@ -479,13 +394,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               onTap: _busy
                                   ? null
                                   : () => _quickLogin(
-                                        email: _devAdminEmail,
-                                        password: _devAdminPassword,
-                                        fullName: 'مدير التطوير',
-                                      ),
+                                      email: _devAdminEmail,
+                                      password: _devAdminPassword,
+                                      fullName: 'مدير التطوير',
+                                    ),
                               child: Container(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
                                 decoration: BoxDecoration(
                                   color: AppColors.ofSurfaceSubtle(context),
                                   borderRadius: BorderRadius.circular(10),
@@ -522,18 +438,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               onTap: _busy
                                   ? null
                                   : () => _quickLogin(
-                                        email: _devDistributorEmail,
-                                        password: _devDistributorPassword,
-                                        fullName: 'مندوب التطوير',
-                                      ),
+                                      email: _devDistributorEmail,
+                                      password: _devDistributorPassword,
+                                      fullName: 'مندوب التطوير',
+                                    ),
                               child: Container(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
                                 decoration: BoxDecoration(
                                   color: AppColors.ofSelectedTile(context),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: AppColors.ofSelectedTileBorder(context),
+                                    color: AppColors.ofSelectedTileBorder(
+                                      context,
+                                    ),
                                   ),
                                 ),
                                 child: const Row(

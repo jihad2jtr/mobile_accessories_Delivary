@@ -65,7 +65,7 @@ class AdminDashboardPage extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.ofBg(context),
+      backgroundColor: AppColors.ofSurface(context),
       builder: (_) => const _GlobalQuickSearchSheet(),
     );
   }
@@ -73,10 +73,7 @@ class AdminDashboardPage extends ConsumerWidget {
 
 /// صف الترحيب + زر البحث المربع (Radius 14px)
 class _WelcomeSearchRow extends StatelessWidget {
-  const _WelcomeSearchRow({
-    required this.name,
-    required this.onSearchTap,
-  });
+  const _WelcomeSearchRow({required this.name, required this.onSearchTap});
 
   final String name;
   final VoidCallback onSearchTap;
@@ -134,7 +131,7 @@ class _WelcomeSearchRow extends StatelessWidget {
   }
 }
 
-/// البطاقة الرئيسية البارزة (Hero Sales Card)
+/// White sales summary card with the shared coral-orange accent.
 class _HeroSalesCard extends StatelessWidget {
   const _HeroSalesCard({required this.stats});
 
@@ -144,30 +141,15 @@ class _HeroSalesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: AppColors.heroDarkGradient,
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.35),
-          width: 1.0,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1AF97316),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Color(0x2418181B),
-            blurRadius: 16,
-            offset: Offset(0, 8),
-          ),
-        ],
+        color: AppColors.ofSurface(context),
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(color: AppColors.ofBorder(context), width: 1),
+        boxShadow: AppShadows.subtle,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: AppRadius.borderMd,
         child: Stack(
           children: [
-            // شريط علوي رفيع متوهج بالذهبي/الكهرماني
             Positioned(
               top: 0,
               left: 0,
@@ -175,18 +157,10 @@ class _HeroSalesCard extends StatelessWidget {
               child: Container(
                 height: 3,
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.gold,
-                      AppColors.amber,
-                      AppColors.gold,
-                    ],
-                  ),
+                  gradient: AppColors.primaryGradient,
                 ),
               ),
             ),
-
-            // نقش هندسي دائري شبكي خفيف وشفاف في الخلفية على اليسار
             Positioned.directional(
               textDirection: Directionality.of(context),
               end: -26,
@@ -194,37 +168,26 @@ class _HeroSalesCard extends StatelessWidget {
               child: SizedBox(
                 width: 170,
                 height: 170,
-                child: CustomPaint(
-                  painter: _GeometricWireframeRingPainter(),
-                ),
+                child: CustomPaint(painter: _GeometricWireframeRingPainter()),
               ),
             ),
-
-            // محتوى البطاقة
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppColors.gold.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.account_balance_wallet_outlined,
-                          color: AppColors.gold,
-                          size: 18,
-                        ),
+                      const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: AppColors.primary,
+                        size: 20,
                       ),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         'مبيعات اليوم',
                         style: TextStyle(
-                          color: AppColors.gold,
+                          color: AppColors.ofTextSecondary(context),
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -234,19 +197,16 @@ class _HeroSalesCard extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     Fmt.moneyWithCurrency(stats.todaySalesTotal),
-                    style: const TextStyle(
-                      color: AppColors.gold,
-                      fontSize: 30,
+                    style: TextStyle(
+                      color: AppColors.ofTextPrimary(context),
+                      fontSize: 28,
                       fontWeight: FontWeight.w800,
                       height: 1.2,
                       fontFeatures: AppTypography.tabularFigures,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Container(
-                    height: 1,
-                    color: Colors.white.withValues(alpha: 0.10),
-                  ),
+                  Divider(color: AppColors.ofBorder(context), height: 1),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -260,7 +220,7 @@ class _HeroSalesCard extends StatelessWidget {
                       Container(
                         width: 1,
                         height: 24,
-                        color: Colors.white.withValues(alpha: 0.14),
+                        color: AppColors.ofBorder(context),
                       ),
                       Expanded(
                         child: _HeroMetricItem(
@@ -297,20 +257,24 @@ class _HeroMetricItem extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, color: AppColors.gold, size: 15),
+        Icon(icon, color: AppColors.primary, size: 16),
         const SizedBox(width: 6),
-        Text(
-          '$label: ',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.75),
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            '$label: ',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.ofTextSecondary(context),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: AppColors.ofTextPrimary(context),
             fontSize: 13,
             fontWeight: FontWeight.w700,
             fontFeatures: AppTypography.tabularFigures,
@@ -327,7 +291,7 @@ class _GeometricWireframeRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final paint = Paint()
-      ..color = AppColors.gold.withValues(alpha: 0.10)
+      ..color = AppColors.primary.withValues(alpha: 0.08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -336,7 +300,7 @@ class _GeometricWireframeRingPainter extends CustomPainter {
     }
 
     final spokePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06)
+      ..color = AppColors.primary.withValues(alpha: 0.05)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
 
@@ -617,18 +581,21 @@ class _QuickGrid extends StatelessWidget {
       _QuickGridItemData(
         icon: Icons.receipt_long_outlined,
         label: 'الفواتير',
+        color: AppColors.primary,
         badge: stats.newInvoices > 0 ? stats.newInvoices : null,
         onTap: () => context.go('/orders'),
       ),
       _QuickGridItemData(
         icon: Icons.warehouse_outlined,
         label: 'المخزن العام',
+        color: AppColors.teal,
         badge: stats.lowStockProducts > 0 ? stats.lowStockProducts : null,
         onTap: () => context.go('/central-stock'),
       ),
       _QuickGridItemData(
         icon: Icons.local_shipping_outlined,
         label: 'الأسطول',
+        color: AppColors.sky,
         badge: stats.openRoutes > 0 ? stats.openRoutes : null,
         onTap: () => context.go('/fleet'),
       ),
@@ -636,22 +603,26 @@ class _QuickGrid extends StatelessWidget {
       _QuickGridItemData(
         icon: Icons.account_balance_wallet_outlined,
         label: 'المصروفات',
+        color: AppColors.coral,
         onTap: () => context.push('/expenses'),
       ),
       _QuickGridItemData(
         icon: Icons.swap_vert_circle_outlined,
         label: 'حركات المخزون',
+        color: AppColors.primary,
         onTap: () => context.push('/stock-movements'),
       ),
       _QuickGridItemData(
         icon: Icons.map_outlined,
         label: 'الخريطة الحية',
+        color: AppColors.sky,
         onTap: () => context.push('/live-map'),
       ),
       // الصف الثالث: المستخدمون | المحلات | المنتجات
       _QuickGridItemData(
         icon: Icons.people_outline_rounded,
         label: 'المستخدمون',
+        color: AppColors.teal,
         badge: stats.distributors > 0 ? stats.distributors : null,
         subtitle: '${stats.distributors} مستخدم',
         onTap: () => context.push('/users'),
@@ -659,12 +630,14 @@ class _QuickGrid extends StatelessWidget {
       _QuickGridItemData(
         icon: Icons.storefront_outlined,
         label: 'المحلات',
+        color: AppColors.primary,
         subtitle: '${stats.shops} محل',
         onTap: () => context.push('/shops'),
       ),
       _QuickGridItemData(
         icon: Icons.inventory_2_outlined,
         label: 'المنتجات',
+        color: AppColors.coral,
         badge: stats.products > 0 ? stats.products : null,
         subtitle: '${stats.products} صنف',
         onTap: () => context.push('/products'),
@@ -684,6 +657,7 @@ class _QuickGrid extends StatelessWidget {
       itemBuilder: (context, i) => SectionGridCard(
         icon: items[i].icon,
         label: items[i].label,
+        color: items[i].color,
         badge: items[i].badge,
         subtitle: items[i].subtitle,
         onTap: items[i].onTap,
@@ -697,6 +671,7 @@ class _QuickGridItemData {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color = AppColors.primary,
     this.badge,
     this.subtitle,
   });
@@ -704,6 +679,7 @@ class _QuickGridItemData {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color color;
   final int? badge;
   final String? subtitle;
 }
@@ -738,30 +714,36 @@ class _GlobalQuickSearchSheetState
     final matchedProducts = q.isEmpty
         ? const []
         : products
-            .where((p) =>
-                p.name.toLowerCase().contains(q) ||
-                (p.sku ?? '').toLowerCase().contains(q) ||
-                (p.barcode ?? '').toLowerCase().contains(q))
-            .take(5)
-            .toList();
+              .where(
+                (p) =>
+                    p.name.toLowerCase().contains(q) ||
+                    (p.sku ?? '').toLowerCase().contains(q) ||
+                    (p.barcode ?? '').toLowerCase().contains(q),
+              )
+              .take(5)
+              .toList();
 
     final matchedShops = q.isEmpty
         ? const []
         : shops
-            .where((s) =>
-                s.name.toLowerCase().contains(q) ||
-                (s.area ?? '').toLowerCase().contains(q))
-            .take(5)
-            .toList();
+              .where(
+                (s) =>
+                    s.name.toLowerCase().contains(q) ||
+                    (s.area ?? '').toLowerCase().contains(q),
+              )
+              .take(5)
+              .toList();
 
     final matchedInvoices = q.isEmpty
         ? const []
         : invoices
-            .where((i) =>
-                i.numberLabel.toLowerCase().contains(q) ||
-                (i.shopName ?? '').toLowerCase().contains(q))
-            .take(5)
-            .toList();
+              .where(
+                (i) =>
+                    i.numberLabel.toLowerCase().contains(q) ||
+                    (i.shopName ?? '').toLowerCase().contains(q),
+              )
+              .take(5)
+              .toList();
 
     return DraggableScrollableSheet(
       expand: false,
@@ -785,85 +767,98 @@ class _GlobalQuickSearchSheetState
                 child: q.isEmpty
                     ? const EmptyState(
                         icon: Icons.search_rounded,
-                        message: 'اكتب اسم منتج، محل، أو رقم فاتورة للبحث السريع',
+                        message:
+                            'اكتب اسم منتج، محل، أو رقم فاتورة للبحث السريع',
                       )
                     : (matchedProducts.isEmpty &&
-                            matchedShops.isEmpty &&
-                            matchedInvoices.isEmpty)
-                        ? const EmptyState(
-                            icon: Icons.search_off_rounded,
-                            message: 'لا توجد نتائج مطابقة',
-                          )
-                        : ListView(
-                            controller: scrollCtrl,
-                            children: [
-                              if (matchedInvoices.isNotEmpty) ...[
-                                const SectionTitle('الفواتير',
-                                    icon: Icons.receipt_long_outlined),
-                                UnifiedList(
-                                  children: [
-                                    for (final inv in matchedInvoices)
-                                      ListTile(
-                                        leading: const Icon(
-                                            Icons.receipt_long_outlined,
-                                            color: AppColors.amber),
-                                        title: Text(
-                                            '${inv.numberLabel} · ${inv.shopName ?? 'محل'}'),
-                                        subtitle: Text(
-                                            '${inv.status.label} · ${Fmt.moneyWithCurrency(inv.total)}'),
-                                        onTap: () {
-                                          Navigator.pop(ctx);
-                                          context.push('/invoice/${inv.id}');
-                                        },
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
+                          matchedShops.isEmpty &&
+                          matchedInvoices.isEmpty)
+                    ? const EmptyState(
+                        icon: Icons.search_off_rounded,
+                        message: 'لا توجد نتائج مطابقة',
+                      )
+                    : ListView(
+                        controller: scrollCtrl,
+                        children: [
+                          if (matchedInvoices.isNotEmpty) ...[
+                            const SectionTitle(
+                              'الفواتير',
+                              icon: Icons.receipt_long_outlined,
+                            ),
+                            UnifiedList(
+                              children: [
+                                for (final inv in matchedInvoices)
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.receipt_long_outlined,
+                                      color: AppColors.amber,
+                                    ),
+                                    title: Text(
+                                      '${inv.numberLabel} · ${inv.shopName ?? 'محل'}',
+                                    ),
+                                    subtitle: Text(
+                                      '${inv.status.label} · ${Fmt.moneyWithCurrency(inv.total)}',
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      context.push('/invoice/${inv.id}');
+                                    },
+                                  ),
                               ],
-                              if (matchedShops.isNotEmpty) ...[
-                                const SectionTitle('المحلات',
-                                    icon: Icons.storefront_outlined),
-                                UnifiedList(
-                                  children: [
-                                    for (final s in matchedShops)
-                                      ListTile(
-                                        leading: const Icon(
-                                            Icons.storefront_outlined,
-                                            color: AppColors.amber),
-                                        title: Text(s.name),
-                                        subtitle: Text(s.area ?? s.phone ?? ''),
-                                        onTap: () {
-                                          Navigator.pop(ctx);
-                                          context.push('/shop/${s.id}');
-                                        },
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          if (matchedShops.isNotEmpty) ...[
+                            const SectionTitle(
+                              'المحلات',
+                              icon: Icons.storefront_outlined,
+                            ),
+                            UnifiedList(
+                              children: [
+                                for (final s in matchedShops)
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.storefront_outlined,
+                                      color: AppColors.amber,
+                                    ),
+                                    title: Text(s.name),
+                                    subtitle: Text(s.area ?? s.phone ?? ''),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      context.push('/shop/${s.id}');
+                                    },
+                                  ),
                               ],
-                              if (matchedProducts.isNotEmpty) ...[
-                                const SectionTitle('المنتجات',
-                                    icon: Icons.inventory_2_outlined),
-                                UnifiedList(
-                                  children: [
-                                    for (final p in matchedProducts)
-                                      ListTile(
-                                        leading: const Icon(
-                                            Icons.inventory_2_outlined,
-                                            color: AppColors.textPrimary),
-                                        title: Text(p.name),
-                                        subtitle: Text(
-                                            '${p.sku ?? ''} · ${Fmt.moneyWithCurrency(p.salePrice)}'),
-                                        onTap: () {
-                                          Navigator.pop(ctx);
-                                          context.push('/products');
-                                        },
-                                      ),
-                                  ],
-                                ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          if (matchedProducts.isNotEmpty) ...[
+                            const SectionTitle(
+                              'المنتجات',
+                              icon: Icons.inventory_2_outlined,
+                            ),
+                            UnifiedList(
+                              children: [
+                                for (final p in matchedProducts)
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.inventory_2_outlined,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    title: Text(p.name),
+                                    subtitle: Text(
+                                      '${p.sku ?? ''} · ${Fmt.moneyWithCurrency(p.salePrice)}',
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      context.push('/products');
+                                    },
+                                  ),
                               ],
-                            ],
-                          ),
+                            ),
+                          ],
+                        ],
+                      ),
               ),
             ],
           ),

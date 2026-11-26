@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// متحكم وضع المظهر (فاتح / داكن / تلقائي) مع حفظ الاختيار محلياً.
-final themeModeProvider =
-    NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
+final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
+  ThemeModeController.new,
+);
 
 class ThemeModeController extends Notifier<ThemeMode> {
   static const _prefKey = 'app_theme_mode';
@@ -12,7 +13,7 @@ class ThemeModeController extends Notifier<ThemeMode> {
   @override
   ThemeMode build() {
     _loadSaved();
-    return ThemeMode.dark;
+    return ThemeMode.light;
   }
 
   Future<void> _loadSaved() async {

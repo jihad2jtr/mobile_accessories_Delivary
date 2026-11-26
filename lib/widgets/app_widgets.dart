@@ -50,11 +50,12 @@ class _AppCardState extends State<AppCard> {
     final effectiveBorderColor = widget.isSelected
         ? AppColors.primary
         : (widget.borderColor ?? AppColors.ofBorder(context));
-    final effectiveBg = widget.color ??
+    final effectiveBg =
+        widget.color ??
         (widget.isSelected
             ? (AppColors.isDark(context)
-                ? const Color(0xFF33240B)
-                : AppColors.primarySoft)
+                  ? AppColors.primarySoftDark
+                  : AppColors.primarySoft)
             : AppColors.ofSurface(context));
 
     final cardContent = AnimatedContainer(
@@ -140,7 +141,7 @@ class _AppButtonState extends State<AppButton> {
     switch (widget.variant) {
       case AppButtonVariant.primary:
         bg = isEnabled ? AppColors.primary : AppColors.ofSurfaceSubtle(context);
-        fg = isEnabled ? Colors.white : AppColors.ofMuted(context);
+        fg = isEnabled ? AppColors.white : AppColors.ofMuted(context);
         break;
       case AppButtonVariant.secondary:
         bg = isEnabled
@@ -155,24 +156,25 @@ class _AppButtonState extends State<AppButton> {
         );
         break;
       case AppButtonVariant.outline:
-        bg = Colors.transparent;
+        bg = AppColors.transparent;
         fg = isEnabled
             ? AppColors.ofTextPrimary(context)
             : AppColors.ofMuted(context);
-        border = BorderSide(
-          color: AppColors.ofBorder(context),
-          width: 1.1,
-        );
+        border = BorderSide(color: AppColors.ofBorder(context), width: 1.1);
         break;
       case AppButtonVariant.ghost:
-        bg = Colors.transparent;
+        bg = AppColors.transparent;
         fg = isEnabled ? AppColors.primary : AppColors.ofMuted(context);
         break;
       case AppButtonVariant.danger:
         bg = isEnabled
-            ? AppColors.dangerSoft
+            ? (AppColors.isDark(context)
+                  ? AppColors.dangerSoftDark
+                  : AppColors.dangerSoft)
             : AppColors.ofSurfaceSubtle(context);
-        fg = isEnabled ? AppColors.danger : AppColors.ofMuted(context);
+        fg = isEnabled
+            ? AppColors.ofDanger(context)
+            : AppColors.ofMuted(context);
         border = BorderSide(
           color: isEnabled
               ? AppColors.dangerBorder
@@ -181,6 +183,9 @@ class _AppButtonState extends State<AppButton> {
         );
         break;
     }
+
+    final isPrimary = widget.variant == AppButtonVariant.primary;
+    final useGradient = isPrimary && isEnabled;
 
     Widget inner = Row(
       mainAxisSize: widget.isFullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -208,7 +213,9 @@ class _AppButtonState extends State<AppButton> {
             style: TextStyle(
               color: fg,
               fontSize: 13.5,
-              fontWeight: FontWeight.w600,
+              fontWeight: widget.variant == AppButtonVariant.primary
+                  ? FontWeight.w700
+                  : FontWeight.w600,
               height: 1.3,
             ),
           ),
@@ -234,18 +241,123 @@ class _AppButtonState extends State<AppButton> {
         child: AnimatedContainer(
           duration: AppMotion.normal,
           height: widget.height,
-          padding: widget.padding ??
+          padding:
+              widget.padding ??
               EdgeInsets.symmetric(
                 horizontal: widget.height <= AppHeights.buttonSm ? 12 : 18,
               ),
           decoration: BoxDecoration(
-            color: bg,
-            borderRadius: AppRadius.borderSm,
-            border: border == BorderSide.none ? null : Border.fromBorderSide(border),
+            color: useGradient ? null : bg,
+            gradient: useGradient ? AppColors.primaryGradient : null,
+            borderRadius: AppRadius.borderMd,
+            border: border == BorderSide.none
+                ? null
+                : Border.fromBorderSide(border),
+            boxShadow: useGradient ? AppShadows.fabGlow : null,
           ),
           alignment: Alignment.center,
           child: inner,
         ),
+      ),
+    );
+  }
+}
+
+/// Gradient floating action button for primary create actions.
+class AppPrimaryFab extends StatelessWidget {
+  const AppPrimaryFab({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final foreground = enabled ? AppColors.white : AppColors.ofMuted(context);
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          onTap: enabled
+              ? () {
+                  HapticFeedback.lightImpact();
+                  onPressed!();
+                }
+              : null,
+          borderRadius: AppRadius.borderMd,
+          child: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.curve,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: enabled ? AppColors.primaryGradient : null,
+              color: enabled ? null : AppColors.ofSurfaceSubtle(context),
+              borderRadius: AppRadius.borderMd,
+              border: Border.all(
+                color: enabled
+                    ? AppColors.transparent
+                    : AppColors.ofBorder(context),
+              ),
+              boxShadow: enabled ? AppShadows.fabGlow : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: foreground),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// حاوية تنقّل عائمة موحّدة بهامش آمن وزوايا وظل ناعم.
+class AppFloatingDock extends StatelessWidget {
+  const AppFloatingDock({super.key, required this.child, this.height = 72});
+
+  final Widget child;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: AppColors.charcoal,
+          borderRadius: AppRadius.borderXl,
+          border: Border.all(color: AppColors.darkSlate, width: 1),
+          boxShadow: AppShadows.floatingBar,
+        ),
+        child: child,
       ),
     );
   }
@@ -304,7 +416,8 @@ class AppSearchField extends StatelessWidget {
           size: isCompact ? 17 : AppIconSizes.md,
           color: AppColors.ofMuted(context),
         ),
-        suffixIcon: suffixWidget ??
+        suffixIcon:
+            suffixWidget ??
             (onClear != null && (controller?.text.isNotEmpty ?? false)
                 ? IconButton(
                     tooltip: 'مسح',
@@ -347,8 +460,9 @@ class _AppIconTileState extends State<AppIconTile> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor =
-        widget.enabled ? widget.color : AppColors.muted.withValues(alpha: 0.55);
+    final effectiveColor = widget.enabled
+        ? widget.color
+        : AppColors.ofMuted(context).withValues(alpha: 0.55);
     final tile = Stack(
       clipBehavior: Clip.none,
       children: [
@@ -358,17 +472,15 @@ class _AppIconTileState extends State<AppIconTile> {
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
-            color: effectiveColor.withValues(alpha: _pressed ? 0.18 : 0.08),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(
-              color: effectiveColor.withValues(alpha: _pressed ? 0.30 : 0.16),
-              width: 1,
-            ),
+            color: _pressed
+                ? effectiveColor.withValues(alpha: 0.10)
+                : AppColors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Icon(
             widget.icon,
             color: effectiveColor,
-            size: widget.size * 0.47,
+            size: widget.size * 0.52,
           ),
         ),
         if (widget.badge != null && widget.badge! > 0)
@@ -396,7 +508,9 @@ class _AppIconTileState extends State<AppIconTile> {
                   fontSize: 11,
                   height: 1.35,
                   fontWeight: FontWeight.w600,
-                  color: widget.enabled ? AppColors.textPrimary : AppColors.muted,
+                  color: widget.enabled
+                      ? AppColors.ofTextPrimary(context)
+                      : AppColors.ofMuted(context),
                 ),
               ),
             ],
@@ -453,13 +567,13 @@ class AppBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.surface, width: 1.5),
+        border: Border.all(color: AppColors.ofSurface(context), width: 1.5),
       ),
       child: Text(
         text,
         textAlign: TextAlign.center,
         style: const TextStyle(
-          color: Colors.white,
+          color: AppColors.white,
           fontSize: 10,
           fontWeight: FontWeight.w700,
           height: 1.2,
@@ -505,7 +619,7 @@ class StatGauge extends StatelessWidget {
                 painter: _GaugePainter(
                   progress: value.clamp(0, 1),
                   color: color,
-                  trackColor: AppColors.divider,
+                  trackColor: AppColors.ofDivider(context),
                 ),
               ),
               Column(
@@ -518,7 +632,7 @@ class StatGauge extends StatelessWidget {
                     style: TextStyle(
                       fontSize: size * 0.22,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: AppColors.ofTextPrimary(context),
                       fontFeatures: AppTypography.tabularFigures,
                     ),
                   ),
@@ -531,10 +645,10 @@ class StatGauge extends StatelessWidget {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
+            color: AppColors.ofTextSecondary(context),
           ),
         ),
       ],
@@ -671,7 +785,11 @@ class InfoRow extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: AppIconSizes.sm, color: AppColors.ofMuted(context)),
+            Icon(
+              icon,
+              size: AppIconSizes.sm,
+              color: AppColors.ofMuted(context),
+            ),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -826,13 +944,13 @@ class SectionTitle extends StatelessWidget {
             width: 3.5,
             height: 15,
             decoration: BoxDecoration(
-              color: AppColors.gold,
+              color: AppColors.primary,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(width: 8),
           if (icon != null) ...[
-            Icon(icon, size: 15, color: AppColors.amber),
+            Icon(icon, size: 15, color: AppColors.primary),
             const SizedBox(width: 6),
           ],
           Expanded(
@@ -885,11 +1003,7 @@ class EmptyState extends StatelessWidget {
                   width: 1,
                 ),
               ),
-              child: Icon(
-                icon,
-                size: 30,
-                color: AppColors.primary,
-              ),
+              child: Icon(icon, size: 30, color: AppColors.primary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -1045,19 +1159,8 @@ class _StatTileState extends State<StatTile> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.icon != null) ...[
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.xs),
-                border: Border.all(
-                  color: widget.color.withValues(alpha: 0.22),
-                  width: 0.8,
-                ),
-              ),
-              child: Icon(widget.icon, size: 18, color: widget.color),
-            ),
-            const SizedBox(height: 9),
+            Icon(widget.icon, size: 22, color: widget.color),
+            const SizedBox(height: 8),
           ],
           Text(
             widget.value,
@@ -1155,14 +1258,7 @@ class CompactStatChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 12, color: color),
-          ),
+          Icon(icon, size: 15, color: color),
           const SizedBox(width: 5),
           Expanded(
             child: Column(
@@ -1188,8 +1284,9 @@ class CompactStatChip extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
-                    color:
-                        isActive ? color : AppColors.ofTextSecondary(context),
+                    color: isActive
+                        ? color
+                        : AppColors.ofTextSecondary(context),
                     height: 1.1,
                   ),
                 ),
@@ -1203,7 +1300,7 @@ class CompactStatChip extends StatelessWidget {
     if (onTap == null) return chip;
 
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: InkWell(
         onTap: () {
           HapticFeedback.selectionClick();
@@ -1226,6 +1323,7 @@ class SectionGridCard extends StatelessWidget {
     this.badge,
     this.subtitle,
     this.enabled = true,
+    this.color = AppColors.primary,
   });
 
   final IconData icon;
@@ -1234,17 +1332,18 @@ class SectionGridCard extends StatelessWidget {
   final int? badge;
   final String? subtitle;
   final bool enabled;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final txtPrimary = AppColors.ofTextPrimary(context);
     final mutedCol = AppColors.ofMuted(context);
-    final iconColor = enabled ? AppColors.primary : mutedCol.withValues(alpha: 0.5);
+    final iconColor = enabled ? color : mutedCol.withValues(alpha: 0.5);
     final labelColor = enabled ? txtPrimary : mutedCol;
 
     return Material(
       color: AppColors.ofSurface(context),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         onTap: enabled && onTap != null
             ? () {
@@ -1252,10 +1351,10 @@ class SectionGridCard extends StatelessWidget {
                 onTap!();
               }
             : null,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(color: AppColors.ofBorder(context), width: 1),
             boxShadow: AppShadows.subtle,
           ),
@@ -1264,16 +1363,15 @@ class SectionGridCard extends StatelessWidget {
             children: [
               Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 10,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        icon,
-                        size: 34,
-                        color: iconColor,
-                      ),
+                      Icon(icon, size: 34, color: iconColor),
                       const SizedBox(height: 8),
                       Text(
                         label,
@@ -1310,8 +1408,14 @@ class SectionGridCard extends StatelessWidget {
                   top: 8,
                   end: 8,
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    constraints: const BoxConstraints(
+                      minWidth: 20,
+                      minHeight: 20,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     decoration: const BoxDecoration(
                       color: AppColors.badgeOrange,
                       shape: BoxShape.circle,
@@ -1320,7 +1424,7 @@ class SectionGridCard extends StatelessWidget {
                     child: Text(
                       badge! > 99 ? '99+' : '$badge',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.white,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         height: 1.1,

@@ -22,8 +22,7 @@ class AdminVehicleStockPage extends ConsumerStatefulWidget {
       _AdminVehicleStockPageState();
 }
 
-class _AdminVehicleStockPageState
-    extends ConsumerState<AdminVehicleStockPage> {
+class _AdminVehicleStockPageState extends ConsumerState<AdminVehicleStockPage> {
   String _query = '';
   bool _filterSpecialOnly = false;
   final _searchCtrl = TextEditingController();
@@ -89,8 +88,10 @@ class _AdminVehicleStockPageState
           ),
           IconButton(
             tooltip: 'حذف السيارة',
-            icon: const Icon(Icons.delete_outline_rounded,
-                color: AppColors.danger),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.danger,
+            ),
             onPressed: () => _deleteVehicle(context),
           ),
         ],
@@ -107,11 +108,10 @@ class _AdminVehicleStockPageState
             foregroundColor: AppColors.navy,
           ),
           const SizedBox(width: 10),
-          FloatingActionButton.extended(
-            heroTag: 'load_to_vehicle_fab',
+          AppPrimaryFab(
+            label: 'تحميل من المخزن',
+            icon: Icons.add,
             onPressed: _loadFromCentralStock,
-            icon: const Icon(Icons.add),
-            label: const Text('تحميل من المخزن'),
           ),
         ],
       ),
@@ -126,11 +126,13 @@ class _AdminVehicleStockPageState
           var rows = term.isEmpty
               ? allRows
               : allRows
-                  .where((r) =>
-                      r.productName.toLowerCase().contains(term) ||
-                      (r.barcode ?? '').toLowerCase().contains(term) ||
-                      (r.sku ?? '').toLowerCase().contains(term))
-                  .toList();
+                    .where(
+                      (r) =>
+                          r.productName.toLowerCase().contains(term) ||
+                          (r.barcode ?? '').toLowerCase().contains(term) ||
+                          (r.sku ?? '').toLowerCase().contains(term),
+                    )
+                    .toList();
 
           final lowCount = allRows.where((r) => r.isLow).length;
 
@@ -196,7 +198,8 @@ class _AdminVehicleStockPageState
                             isActive: _filterSpecialOnly,
                             onTap: () {
                               setState(
-                                  () => _filterSpecialOnly = !_filterSpecialOnly);
+                                () => _filterSpecialOnly = !_filterSpecialOnly,
+                              );
                             },
                           ),
                         ),
@@ -219,8 +222,8 @@ class _AdminVehicleStockPageState
                               message: _filterSpecialOnly
                                   ? 'لا توجد أصناف خاصة أو منخفضة في السيارة'
                                   : _query.isNotEmpty
-                                      ? 'لا توجد أصناف مطابقة للبحث'
-                                      : 'لا توجد بضاعة في هذه السيارة حالياً',
+                                  ? 'لا توجد أصناف مطابقة للبحث'
+                                  : 'لا توجد بضاعة في هذه السيارة حالياً',
                               icon: _filterSpecialOnly
                                   ? Icons.verified_rounded
                                   : Icons.inventory_2_outlined,
@@ -237,10 +240,8 @@ class _AdminVehicleStockPageState
                                 for (final row in rows)
                                   _VehicleStockRowItem(
                                     row: row,
-                                    onLoadMore: () =>
-                                        _loadSpecificProduct(row),
-                                    onReturn: () =>
-                                        _returnSpecificProduct(row),
+                                    onLoadMore: () => _loadSpecificProduct(row),
+                                    onReturn: () => _returnSpecificProduct(row),
                                   ),
                               ],
                             ),
@@ -276,12 +277,18 @@ class _AdminVehicleStockPageState
     );
 
     if (selected == null || !mounted) return;
-    await _promptAndTransfer(selected.product.id, selected.product.name, selected.quantity);
+    await _promptAndTransfer(
+      selected.product.id,
+      selected.product.name,
+      selected.quantity,
+    );
   }
 
   Future<void> _loadSpecificProduct(VehicleStockRow row) async {
     final centralStock = await ref.read(centralStockProvider.future);
-    final centralItem = centralStock.where((c) => c.product.id == row.productId).firstOrNull;
+    final centralItem = centralStock
+        .where((c) => c.product.id == row.productId)
+        .firstOrNull;
     final availableQty = centralItem?.quantity ?? 0;
 
     if (!mounted) return;
@@ -324,7 +331,9 @@ class _AdminVehicleStockPageState
 
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).loadToVehicle(
+      await ref
+          .read(catalogRepositoryProvider)
+          .loadToVehicle(
             vehicleId: widget.vehicle.id,
             productId: productId,
             quantity: qty,
@@ -382,7 +391,9 @@ class _AdminVehicleStockPageState
 
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).returnFromVehicle(
+      await ref
+          .read(catalogRepositoryProvider)
+          .returnFromVehicle(
             vehicleId: widget.vehicle.id,
             productId: productId,
             quantity: qty,
@@ -402,8 +413,9 @@ class _AdminVehicleStockPageState
   }
 
   Future<void> _returnFromVehicleGeneral() async {
-    final stock =
-        await ref.read(vehicleStockProvider(widget.vehicle.id).future);
+    final stock = await ref.read(
+      vehicleStockProvider(widget.vehicle.id).future,
+    );
     final available = stock.where((r) => r.quantity > 0).toList();
 
     if (!mounted) return;
@@ -424,7 +436,10 @@ class _AdminVehicleStockPageState
 
     if (selected == null || !mounted) return;
     await _promptAndReturn(
-        selected.productId, selected.productName, selected.quantity);
+      selected.productId,
+      selected.productName,
+      selected.quantity,
+    );
   }
 }
 
@@ -444,18 +459,14 @@ class _VehicleStockRowItem extends StatelessWidget {
     final color = row.isOut
         ? AppColors.danger
         : row.isLow
-            ? AppColors.warning
-            : AppColors.success;
+        ? AppColors.warning
+        : AppColors.success;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: [
-          AppIconTile(
-            icon: Icons.inventory_2_outlined,
-            color: color,
-            size: 38,
-          ),
+          AppIconTile(icon: Icons.inventory_2_outlined, color: color, size: 38),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -485,7 +496,10 @@ class _VehicleStockRowItem extends StatelessWidget {
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.muted,
+                  ),
                 ),
               ],
             ),
@@ -502,8 +516,10 @@ class _VehicleStockRowItem extends StatelessWidget {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              const Text('قطعة',
-                  style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+              const Text(
+                'قطعة',
+                style: TextStyle(fontSize: 10.5, color: AppColors.muted),
+              ),
             ],
           ),
           const SizedBox(width: 4),
@@ -518,8 +534,11 @@ class _VehicleStockRowItem extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'إضافة المزيد من المخزن العام',
-            icon: const Icon(Icons.add_shopping_cart,
-                size: 20, color: AppColors.primary),
+            icon: const Icon(
+              Icons.add_shopping_cart,
+              size: 20,
+              color: AppColors.primary,
+            ),
             onPressed: onLoadMore,
           ),
         ],
@@ -548,11 +567,13 @@ class _SelectVehicleProductSheetState
     final items = term.isEmpty
         ? widget.available
         : widget.available
-            .where((i) =>
-                i.productName.toLowerCase().contains(term) ||
-                (i.sku ?? '').toLowerCase().contains(term) ||
-                (i.barcode ?? '').toLowerCase().contains(term))
-            .toList();
+              .where(
+                (i) =>
+                    i.productName.toLowerCase().contains(term) ||
+                    (i.sku ?? '').toLowerCase().contains(term) ||
+                    (i.barcode ?? '').toLowerCase().contains(term),
+              )
+              .toList();
 
     return DraggableScrollableSheet(
       expand: false,
@@ -632,10 +653,12 @@ class _SelectCentralProductSheetState
     final items = term.isEmpty
         ? widget.available
         : widget.available
-            .where((i) =>
-                i.product.name.toLowerCase().contains(term) ||
-                (i.product.sku ?? '').toLowerCase().contains(term))
-            .toList();
+              .where(
+                (i) =>
+                    i.product.name.toLowerCase().contains(term) ||
+                    (i.product.sku ?? '').toLowerCase().contains(term),
+              )
+              .toList();
 
     return DraggableScrollableSheet(
       expand: false,

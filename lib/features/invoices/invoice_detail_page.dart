@@ -59,11 +59,8 @@ class InvoiceDetailPage extends ConsumerWidget {
             if (async.valueOrNull != null)
               IconButton(
                 tooltip: 'معاينة شكل الطباعة',
-                onPressed: () => showInvoicePreviewDialog(
-                  context,
-                  ref,
-                  async.valueOrNull!,
-                ),
+                onPressed: () =>
+                    showInvoicePreviewDialog(context, ref, async.valueOrNull!),
                 icon: const Icon(Icons.preview_outlined),
               ),
             IconButton(
@@ -215,7 +212,9 @@ class _Body extends ConsumerWidget {
                         : Fmt.moneyWithCurrency(remaining),
                     valueColor: invoice.isCancelled
                         ? AppColors.muted
-                        : (remaining > 0 ? AppColors.danger : AppColors.success),
+                        : (remaining > 0
+                              ? AppColors.danger
+                              : AppColors.success),
                   ),
                 ],
               ),
@@ -262,8 +261,10 @@ class _StatusHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: AppColors.deepInk,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        color: AppColors.ofSurface(context),
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(color: AppColors.ofBorder(context), width: 1),
+        boxShadow: AppShadows.subtle,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,8 +283,8 @@ class _StatusHeader extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 invoice.numberLabel,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppColors.ofTextPrimary(context),
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
                 ),
@@ -292,7 +293,7 @@ class _StatusHeader extends StatelessWidget {
               Text(
                 '·  ${Fmt.dateTime(invoice.approvedAt ?? invoice.createdAt)}',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.82),
+                  color: AppColors.ofTextSecondary(context),
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -308,8 +309,8 @@ class _StatusHeader extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             Fmt.moneyWithCurrency(invoice.total),
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: AppColors.ofTextPrimary(context),
               fontSize: 20,
               fontWeight: FontWeight.w800,
               fontFeatures: [FontFeature.tabularFigures()],
@@ -477,11 +478,8 @@ class _ActionBar extends ConsumerWidget {
             if (showPreview) ...[
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => showInvoicePreviewDialog(
-                    context,
-                    ref,
-                    invoice,
-                  ),
+                  onPressed: () =>
+                      showInvoicePreviewDialog(context, ref, invoice),
                   icon: const Icon(Icons.preview_outlined, size: 17),
                   label: Text(
                     isAdmin ? 'معاينة الفاتورة' : 'معاينة قبل الطباعة',
@@ -525,7 +523,11 @@ class _ActionBar extends ConsumerWidget {
                       value: 'preview',
                       child: Row(
                         children: [
-                          Icon(Icons.visibility_outlined, size: 18, color: AppColors.navy),
+                          Icon(
+                            Icons.visibility_outlined,
+                            size: 18,
+                            color: AppColors.navy,
+                          ),
                           SizedBox(width: 8),
                           Text('معاينة الفاتورة'),
                         ],
@@ -536,7 +538,11 @@ class _ActionBar extends ConsumerWidget {
                       value: 'print',
                       child: Row(
                         children: [
-                          Icon(Icons.print_outlined, size: 18, color: AppColors.navy),
+                          Icon(
+                            Icons.print_outlined,
+                            size: 18,
+                            color: AppColors.navy,
+                          ),
                           SizedBox(width: 8),
                           Text('طباعة الفاتورة'),
                         ],
@@ -656,10 +662,7 @@ class _ActionBar extends ConsumerWidget {
     try {
       final res = await ref
           .read(salesRepositoryProvider)
-          .cancelInvoice(
-            invoice.id,
-            reason: result.isEmpty ? null : result,
-          );
+          .cancelInvoice(invoice.id, reason: result.isEmpty ? null : result);
       if (context.mounted) {
         if (invoice.isDraft) {
           AppFeedback.success(context, 'تم إلغاء المسودة');
@@ -787,8 +790,10 @@ Future<String?> _showCancelReturnDialog(
   final controller = TextEditingController();
   final isDraft = invoice.isDraft;
   final totalQty = invoice.items.fold<int>(0, (s, e) => s + e.quantity);
-  final remaining =
-      (invoice.total - invoice.paidAmount).clamp(0.0, invoice.total);
+  final remaining = (invoice.total - invoice.paidAmount).clamp(
+    0.0,
+    invoice.total,
+  );
 
   final res = await showDialog<String>(
     context: context,
@@ -868,7 +873,10 @@ Future<String?> _showCancelReturnDialog(
             child: const Text('تراجع'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              backgroundBuilder: AppTheme.flatButtonBackground,
+            ),
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: Text(isDraft ? 'إلغاء المسودة' : 'تأكيد الإلغاء والمرتجع'),
           ),

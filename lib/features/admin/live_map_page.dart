@@ -62,21 +62,24 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
       ),
       body: locAsync.isLoading && shopsAsync.isLoading
           ? const LoadingView()
-          : locAsync.hasError && !locAsync.hasValue && shopsAsync.hasError && !shopsAsync.hasValue
-              ? ErrorView(
-                  message: describeError(
-                    locAsync.error ?? shopsAsync.error ?? 'خطأ غير معروف',
-                  ),
-                  onRetry: () {
-                    ref.invalidate(liveLocationsProvider);
-                    ref.invalidate(shopsProvider);
-                  },
-                )
-              : _buildMap(
-                  context,
-                  locAsync.valueOrNull ?? const [],
-                  shopsAsync.valueOrNull ?? const [],
-                ),
+          : locAsync.hasError &&
+                !locAsync.hasValue &&
+                shopsAsync.hasError &&
+                !shopsAsync.hasValue
+          ? ErrorView(
+              message: describeError(
+                locAsync.error ?? shopsAsync.error ?? 'خطأ غير معروف',
+              ),
+              onRetry: () {
+                ref.invalidate(liveLocationsProvider);
+                ref.invalidate(shopsProvider);
+              },
+            )
+          : _buildMap(
+              context,
+              locAsync.valueOrNull ?? const [],
+              shopsAsync.valueOrNull ?? const [],
+            ),
     );
   }
 
@@ -91,7 +94,10 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
     if (locations.isNotEmpty) {
       center = LatLng(locations.first.latitude, locations.first.longitude);
     } else if (locatedShops.isNotEmpty) {
-      center = LatLng(locatedShops.first.latitude!, locatedShops.first.longitude!);
+      center = LatLng(
+        locatedShops.first.latitude!,
+        locatedShops.first.longitude!,
+      );
     } else {
       center = _fallback;
     }
@@ -101,7 +107,9 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
         FlutterMap(
           options: MapOptions(
             initialCenter: center,
-            initialZoom: locations.isNotEmpty || locatedShops.isNotEmpty ? 13 : 10,
+            initialZoom: locations.isNotEmpty || locatedShops.isNotEmpty
+                ? 13
+                : 10,
           ),
           children: [
             TileLayer(
@@ -132,7 +140,9 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
+                                  color: AppColors.shadow.withValues(
+                                    alpha: 0.2,
+                                  ),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
@@ -151,7 +161,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.white,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
                                 color: AppColors.accent.withValues(alpha: 0.3),
@@ -159,7 +169,9 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
+                                  color: AppColors.shadow.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   blurRadius: 2,
                                 ),
                               ],
@@ -197,12 +209,14 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               color: AppColors.primary,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: Colors.white,
+                                color: AppColors.white,
                                 width: 2,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
+                                  color: AppColors.shadow.withValues(
+                                    alpha: 0.2,
+                                  ),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
@@ -210,7 +224,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                             ),
                             child: const Icon(
                               Icons.local_shipping,
-                              color: Colors.white,
+                              color: AppColors.white,
                               size: 18,
                             ),
                           ),
@@ -221,11 +235,13 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.white,
                               borderRadius: BorderRadius.circular(6),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
+                                  color: AppColors.shadow.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   blurRadius: 2,
                                 ),
                               ],
@@ -311,11 +327,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
               ),
               const SizedBox(height: 14),
               if (shop.phone != null && shop.phone!.isNotEmpty)
-                InfoRow(
-                  label: 'الهاتف',
-                  value: shop.phone!,
-                  dense: true,
-                ),
+                InfoRow(label: 'الهاتف', value: shop.phone!, dense: true),
               if (shop.previousDebt > 0)
                 InfoRow(
                   label: 'الرصيد السابق (دين)',
@@ -340,7 +352,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppColors.white,
                       ),
                       icon: const Icon(Icons.add_shopping_cart, size: 18),
                       label: const Text('إنشاء فاتورة للمحل'),
@@ -419,10 +431,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.locations,
-    required this.shopsCount,
-  });
+  const _SummaryCard({required this.locations, required this.shopsCount});
 
   final List<VehicleLiveLocation> locations;
   final int shopsCount;
@@ -437,7 +446,7 @@ class _SummaryCard extends StatelessWidget {
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: AppColors.shadow.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

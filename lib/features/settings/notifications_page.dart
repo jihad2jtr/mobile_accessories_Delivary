@@ -132,7 +132,7 @@ class _NotificationTile extends ConsumerWidget {
           children: [
             AppIconTile(
               icon: _icon(notification.type),
-              color: unread ? AppColors.primary : AppColors.muted,
+              color: unread ? AppColors.primary : AppColors.ofMuted(context),
               size: 38,
             ),
             const SizedBox(width: 12),
@@ -146,7 +146,7 @@ class _NotificationTile extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
-                      color: AppColors.navy,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
                   if (notification.body != null &&
@@ -154,16 +154,19 @@ class _NotificationTile extends ConsumerWidget {
                     const SizedBox(height: 3),
                     Text(
                       notification.body!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.muted,
+                        color: AppColors.ofTextSecondary(context),
                       ),
                     ),
                   ],
                   const SizedBox(height: 4),
                   Text(
                     Fmt.since(notification.createdAt),
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.ofMuted(context),
+                    ),
                   ),
                 ],
               ),
@@ -185,11 +188,11 @@ class _NotificationTile extends ConsumerWidget {
   }
 
   IconData _icon(String type) => switch (type) {
-        'invoice' => Icons.receipt_long_outlined,
-        'route' => Icons.route_outlined,
-        'stock' => Icons.inventory_2_outlined,
-        'debt' => Icons.account_balance_wallet_outlined,
-        'assignment' => Icons.local_shipping_outlined,
-        _ => Icons.notifications_outlined,
-      };
+    'invoice' => Icons.receipt_long_outlined,
+    'route' => Icons.route_outlined,
+    'stock' => Icons.inventory_2_outlined,
+    'debt' => Icons.account_balance_wallet_outlined,
+    'assignment' => Icons.local_shipping_outlined,
+    _ => Icons.notifications_outlined,
+  };
 }

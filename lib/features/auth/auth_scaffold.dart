@@ -62,18 +62,20 @@ class AuthScaffold extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: Material(
-                            color: Colors.white.withValues(alpha: 0.08),
+                            color: AppColors.white.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: IconButton(
                               onPressed: () => Navigator.of(context).maybePop(),
                               icon: const Icon(
                                 Icons.arrow_back_rounded,
-                                color: Colors.white,
+                                color: AppColors.white,
                                 size: 20,
                               ),
                               padding: EdgeInsets.zero,
-                              constraints:
-                                  const BoxConstraints.tightFor(width: 36, height: 36),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 36,
+                              ),
                               alignment: AlignmentDirectional.center,
                             ),
                           ),
@@ -85,17 +87,19 @@ class AuthScaffold extends StatelessWidget {
                             height: 52,
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.white,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: AppColors.primaryBorder,
                                 width: 1,
                               ),
-                              boxShadow: const [
+                              boxShadow: [
                                 BoxShadow(
-                                  color: Color(0x1F000000),
+                                  color: AppColors.shadow.withValues(
+                                    alpha: 0.12,
+                                  ),
                                   blurRadius: 10,
-                                  offset: Offset(0, 3),
+                                  offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
@@ -112,7 +116,7 @@ class AuthScaffold extends StatelessWidget {
                                 Text(
                                   title,
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: AppColors.white,
                                     fontSize: 21,
                                     fontWeight: FontWeight.w700,
                                     height: 1.35,
@@ -125,7 +129,9 @@ class AuthScaffold extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.72),
+                                      color: AppColors.white.withValues(
+                                        alpha: 0.72,
+                                      ),
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w400,
                                       height: 1.5,
@@ -153,7 +159,7 @@ class AuthScaffold extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: AppRadius.borderLg,
+                  borderRadius: AppRadius.borderMd,
                   border: Border.all(color: AppColors.border, width: 1.0),
                   boxShadow: AppShadows.card,
                 ),
@@ -173,8 +179,7 @@ class _AuthHeaderPattern extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.primary.withValues(alpha: 0.16);
+    final paint = Paint()..color = AppColors.primary.withValues(alpha: 0.16);
 
     canvas
       ..save()

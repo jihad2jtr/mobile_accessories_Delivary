@@ -109,11 +109,8 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                           return InvoiceTile(
                             invoice: inv,
                             showDistributor: true,
-                            onPreview: () => showInvoicePreviewDialog(
-                              context,
-                              ref,
-                              inv,
-                            ),
+                            onPreview: () =>
+                                showInvoicePreviewDialog(context, ref, inv),
                             onTap: () async {
                               await context.push('/invoice/${inv.id}');
                               ref.invalidate(pendingInvoicesProvider);
@@ -152,10 +149,10 @@ class _OrderSegmentedTab extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected
               ? AppColors.ofSelectedTile(context)
-              : Colors.transparent,
+              : AppColors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? AppColors.primary : Colors.transparent,
+            color: selected ? AppColors.primary : AppColors.transparent,
             width: 1,
           ),
         ),

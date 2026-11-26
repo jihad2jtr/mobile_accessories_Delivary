@@ -70,19 +70,19 @@ class DistributorHomePage extends ConsumerWidget {
             children: [
               Text(
                 profile?.displayName ?? 'الجملاني للأكسسوارات',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: AppColors.ofTextPrimary(context),
                 ),
               ),
               ctxAsync.maybeWhen(
                 data: (ctx) => ctx.hasVehicle
                     ? Text(
                         '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.gold,
+                          color: AppColors.ofTextSecondary(context),
                           fontWeight: FontWeight.w600,
                         ),
                       )
@@ -90,7 +90,7 @@ class DistributorHomePage extends ConsumerWidget {
                         'الجملاني للأكسسوارات',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.6),
+                          color: AppColors.ofTextSecondary(context),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -142,27 +142,29 @@ class DistributorHomePage extends ConsumerWidget {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.warningSoft,
+                    color: AppColors.ofWarning(context).withValues(alpha: 0.15),
                     borderRadius: AppRadius.borderSm,
                     border: Border.all(
-                      color: AppColors.warningBorder,
+                      color: AppColors.ofWarning(
+                        context,
+                      ).withValues(alpha: 0.35),
                       width: 1.0,
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.warning_amber_rounded,
-                        color: AppColors.warning,
+                        color: AppColors.ofWarning(context),
                         size: 20,
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'لم تُسند إليك سيارة بعد — تواصل مع الإدارة',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
+                            color: AppColors.ofTextPrimary(context),
                             fontSize: 12.5,
                           ),
                         ),
@@ -180,10 +182,14 @@ class DistributorHomePage extends ConsumerWidget {
                     ),
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: AppColors.successSoft,
+                      color: AppColors.ofSuccess(
+                        context,
+                      ).withValues(alpha: 0.12),
                       borderRadius: AppRadius.borderSm,
                       border: Border.all(
-                        color: AppColors.successBorder,
+                        color: AppColors.ofSuccess(
+                          context,
+                        ).withValues(alpha: 0.30),
                         width: 1.0,
                       ),
                     ),
@@ -192,8 +198,8 @@ class DistributorHomePage extends ConsumerWidget {
                         Container(
                           width: 9,
                           height: 9,
-                          decoration: const BoxDecoration(
-                            color: AppColors.success,
+                          decoration: BoxDecoration(
+                            color: AppColors.ofSuccess(context),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -201,9 +207,9 @@ class DistributorHomePage extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             'رحلة مفتوحة: ${ctx.route!.displayName}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: AppColors.navy,
+                              color: AppColors.ofTextPrimary(context),
                               fontSize: 13,
                               letterSpacing: -0.1,
                             ),
@@ -215,19 +221,21 @@ class DistributorHomePage extends ConsumerWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.ofSurfaceSubtle(context),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: AppColors.successBorder,
+                              color: AppColors.ofSuccess(
+                                context,
+                              ).withValues(alpha: 0.30),
                               width: 0.8,
                             ),
                           ),
-                          child: const Text(
+                          child: Text(
                             'التتبع نشط',
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.success,
+                              color: AppColors.ofSuccess(context),
                             ),
                           ),
                         ),
@@ -385,7 +393,9 @@ class _CompactRouteSlideActionState extends State<_CompactRouteSlideAction>
   @override
   Widget build(BuildContext context) {
     final isEnding = widget.isEnding;
-    final baseColor = isEnding ? AppColors.danger : AppColors.success;
+    final baseColor = isEnding
+        ? AppColors.ofDanger(context)
+        : AppColors.ofSuccess(context);
     final maxDrag = _maxDrag;
 
     final thumbLeft = isEnding
@@ -469,34 +479,34 @@ class _CompactRouteSlideActionState extends State<_CompactRouteSlideAction>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (isEnding) ...[
-                          const Icon(
+                          Icon(
                             Icons.keyboard_double_arrow_left,
                             size: 14,
-                            color: AppColors.danger,
+                            color: baseColor,
                           ),
                           const SizedBox(width: 2),
-                          const Text(
+                          Text(
                             'إنهاء الرحلة',
                             style: TextStyle(
-                              color: AppColors.danger,
+                              color: baseColor,
                               fontWeight: FontWeight.w800,
                               fontSize: 11,
                             ),
                           ),
                         ] else ...[
-                          const Text(
+                          Text(
                             'بدء الرحلة',
                             style: TextStyle(
-                              color: AppColors.success,
+                              color: baseColor,
                               fontWeight: FontWeight.w800,
                               fontSize: 11,
                             ),
                           ),
                           const SizedBox(width: 2),
-                          const Icon(
+                          Icon(
                             Icons.keyboard_double_arrow_right,
                             size: 14,
-                            color: AppColors.success,
+                            color: baseColor,
                           ),
                         ],
                       ],
@@ -524,7 +534,7 @@ class _CompactRouteSlideActionState extends State<_CompactRouteSlideAction>
                     ),
                     child: Icon(
                       isEnding ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                      color: Colors.white,
+                      color: AppColors.white,
                       size: 17,
                     ),
                   ),
@@ -556,19 +566,19 @@ class _QuickActions extends StatelessWidget {
       _Action(
         Icons.list_alt_outlined,
         'فواتيري',
-        AppColors.primary,
+        AppColors.sky,
         () => context.go('/invoices'),
       ),
       _Action(
         Icons.inventory_2_outlined,
         'مخزوني',
-        AppColors.primary,
+        AppColors.teal,
         () => context.go('/stock'),
       ),
       _Action(
         Icons.account_balance_wallet_outlined,
         'المصروفات',
-        AppColors.primary,
+        AppColors.coral,
         () => context.push('/expenses'),
       ),
       _Action(
@@ -580,19 +590,19 @@ class _QuickActions extends StatelessWidget {
       _Action(
         Icons.map_outlined,
         'الخريطة',
-        AppColors.primary,
+        AppColors.sky,
         () => context.push('/live-map'),
       ),
       _Action(
         Icons.notifications_outlined,
         'الإشعارات',
-        AppColors.primary,
+        AppColors.coral,
         () => context.go('/notifications'),
       ),
       _Action(
         Icons.print_outlined,
         'الطابعة',
-        AppColors.primary,
+        AppColors.teal,
         () => context.push('/printer'),
       ),
     ];
@@ -603,12 +613,13 @@ class _QuickActions extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 12,
       crossAxisSpacing: 12,
-      childAspectRatio: 0.95,
+      childAspectRatio: 0.92,
       children: [
         for (final a in actions)
           SectionGridCard(
             icon: a.icon,
             label: a.label,
+            color: a.color,
             enabled: a.onTap != null,
             onTap: a.onTap,
           ),
@@ -664,7 +675,7 @@ class _TodaySummary extends ConsumerWidget {
                     label: 'فواتير اليوم',
                     value: '${todayInvoices.length}',
                     icon: Icons.receipt_long_outlined,
-                    color: AppColors.info,
+                    color: AppColors.ofInfo(context),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -673,7 +684,7 @@ class _TodaySummary extends ConsumerWidget {
                     label: 'مبيعات اليوم',
                     value: Fmt.money(approvedTotal),
                     icon: Icons.payments_outlined,
-                    color: AppColors.success,
+                    color: AppColors.ofSuccess(context),
                   ),
                 ),
               ],

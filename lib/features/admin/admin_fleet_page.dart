@@ -79,7 +79,7 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
                   border: Border.all(color: AppColors.primary),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
+                dividerColor: AppColors.transparent,
                 labelColor: AppColors.ofTextPrimary(context),
                 unselectedLabelColor: AppColors.ofTextSecondary(context),
                 labelStyle: const TextStyle(
@@ -232,10 +232,7 @@ class _VehiclesTab extends ConsumerWidget {
       await ref.read(fleetRepositoryProvider).deleteVehicle(vehicle.id);
       onChanged();
       if (context.mounted) {
-        AppFeedback.success(
-          context,
-          'تم حذف سيارة "${vehicle.name}" بنجاح',
-        );
+        AppFeedback.success(context, 'تم حذف سيارة "${vehicle.name}" بنجاح');
       }
     } catch (e) {
       if (context.mounted) {
@@ -252,7 +249,7 @@ class _VehiclesTab extends ConsumerWidget {
     final distributor = await showModalBottomSheet<Profile>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -301,7 +298,9 @@ class _VehicleRow extends StatelessWidget {
           children: [
             AppIconTile(
               icon: Icons.local_shipping_outlined,
-              color: vehicle.isActive ? AppColors.success : AppColors.muted,
+              color: vehicle.isActive
+                  ? AppColors.ofSuccess(context)
+                  : AppColors.ofMuted(context),
               size: 40,
             ),
             const SizedBox(width: 12),
@@ -312,10 +311,10 @@ class _VehicleRow extends StatelessWidget {
                 children: [
                   Text(
                     vehicle.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -326,25 +325,25 @@ class _VehicleRow extends StatelessWidget {
                       if ((vehicle.capacityNote ?? '').isNotEmpty)
                         vehicle.capacityNote!,
                     ].join(' · '),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.muted,
+                      color: AppColors.ofTextSecondary(context),
                     ),
                   ),
                 ],
               ),
             ),
             if (!vehicle.isActive)
-              const StatusChip(
+              StatusChip(
                 label: 'متوقفة',
-                color: AppColors.muted,
+                color: AppColors.ofMuted(context),
                 compact: true,
               ),
             PopupMenuButton<String>(
-              icon: const Icon(
+              icon: Icon(
                 Icons.more_vert,
                 size: 20,
-                color: AppColors.muted,
+                color: AppColors.ofMuted(context),
               ),
               onSelected: (v) {
                 switch (v) {
@@ -395,16 +394,19 @@ class _VehicleRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete_outline_rounded,
-                          size: 18, color: AppColors.danger),
+                      Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: AppColors.ofDanger(context),
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'حذف السيارة',
-                        style: TextStyle(color: AppColors.danger),
+                        style: TextStyle(color: AppColors.ofDanger(context)),
                       ),
                     ],
                   ),
@@ -516,25 +518,27 @@ class _AssignmentRow extends StatelessWidget {
               children: [
                 Text(
                   '${assignment.vehicleName ?? '—'} · ${assignment.vehiclePlate ?? ''}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${assignment.distributorName ?? '—'} · من ${Fmt.since(assignment.assignedAt)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: AppColors.muted,
+                    color: AppColors.ofTextSecondary(context),
                   ),
                 ),
               ],
             ),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.ofDanger(context),
+            ),
             onPressed: onEnd,
             child: const Text('إنهاء'),
           ),
@@ -586,7 +590,8 @@ class _RoutesTab extends ConsumerWidget {
             ),
             if (routes.isEmpty)
               const EmptyState(
-                message: 'لا توجد رحلات حالياً.\nيبدأ المندوب الرحلة من حسابه عند استلام السيارة.',
+                message:
+                    'لا توجد رحلات حالياً.\nيبدأ المندوب الرحلة من حسابه عند استلام السيارة.',
                 icon: Icons.route_outlined,
               )
             else
@@ -646,7 +651,9 @@ class _RouteRow extends StatelessWidget {
         children: [
           AppIconTile(
             icon: Icons.route_outlined,
-            color: route.isOpen ? AppColors.success : AppColors.muted,
+            color: route.isOpen
+                ? AppColors.ofSuccess(context)
+                : AppColors.ofMuted(context),
             size: 40,
           ),
           const SizedBox(width: 12),
@@ -659,10 +666,10 @@ class _RouteRow extends StatelessWidget {
                   route.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -674,9 +681,9 @@ class _RouteRow extends StatelessWidget {
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: AppColors.muted,
+                    color: AppColors.ofTextSecondary(context),
                   ),
                 ),
               ],
@@ -684,18 +691,25 @@ class _RouteRow extends StatelessWidget {
           ),
           StatusChip(
             label: route.status.label,
-            color: route.isOpen ? AppColors.success : AppColors.muted,
+            color: route.isOpen
+                ? AppColors.ofSuccess(context)
+                : AppColors.ofMuted(context),
             compact: true,
           ),
           if (route.isOpen)
             IconButton(
               tooltip: 'تتبع الموقع على الخريطة',
-              icon: const Icon(Icons.location_on_outlined, color: AppColors.primary),
+              icon: const Icon(
+                Icons.location_on_outlined,
+                color: AppColors.primary,
+              ),
               onPressed: () => context.push('/live-map'),
             ),
           if (onClose != null)
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.ofDanger(context),
+              ),
               onPressed: onClose,
               child: const Text('إغلاق'),
             ),
@@ -734,18 +748,18 @@ class _DistributorPickerState extends ConsumerState<_DistributorPicker> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.border,
+              color: AppColors.ofBorder(context),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.all(14),
+          Padding(
+            padding: const EdgeInsets.all(14),
             child: Text(
               'اختر المندوب',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navy,
+                color: AppColors.ofTextPrimary(context),
               ),
             ),
           ),
@@ -861,7 +875,10 @@ class _VehicleFormDialogState extends State<_VehicleFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('إلغاء', style: TextStyle(color: AppColors.muted)),
+          child: Text(
+            'إلغاء',
+            style: TextStyle(color: AppColors.ofTextSecondary(context)),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_env.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/expense_models.dart';
@@ -71,18 +71,13 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       actions: [
         IconButton(
           tooltip: 'تحديث',
-          icon: const Icon(Icons.refresh),
+          icon: Icon(Icons.refresh),
           onPressed: () => ref.invalidate(expensesProvider),
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_card_outlined),
-        label: const Text(
-          'تسجيل مصروف',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
+      floatingActionButton: AppPrimaryFab(
+        label: 'تسجيل مصروف',
+        icon: Icons.add_card_outlined,
         onPressed: () => _showAddExpenseDialog(context),
       ),
       body: RefreshIndicator(
@@ -157,21 +152,24 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 // 4) قائمة المصروفات
                 Row(
                   children: [
-                    const Icon(Icons.receipt_long_outlined,
-                        size: 16, color: AppColors.muted),
+                    Icon(
+                      Icons.receipt_long_outlined,
+                      size: 16,
+                      color: AppColors.ofMuted(context),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'سجل العمليات (${visibleItems.length})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ofTextPrimary(context),
                       ),
                     ),
                     const Spacer(),
                     Text(
                       Fmt.moneyWithCurrency(summary.totalAmount),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
@@ -183,7 +181,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 const SizedBox(height: 8),
 
                 if (visibleItems.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
                     child: EmptyState(
                       icon: Icons.receipt_long_outlined,
@@ -212,18 +210,18 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   String get _dateRangeLabel => switch (_dateRange) {
-        'today' => 'اليوم',
-        'week' => 'آخر 7 أيام',
-        'month' => 'هذا الشهر',
-        _ => 'كل الفترات',
-      };
+    'today' => 'اليوم',
+    'week' => 'آخر 7 أيام',
+    'month' => 'هذا الشهر',
+    _ => 'كل الفترات',
+  };
 
   Future<void> _showAddExpenseDialog(BuildContext context) async {
     HapticFeedback.mediumImpact();
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       builder: (ctx) => const _AddExpenseSheet(),
     );
 
@@ -242,10 +240,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     if (note == null) return;
 
     try {
-      await ref.read(expenseRepositoryProvider).verifyExpense(
-            expense.id,
-            note: note.isEmpty ? null : note,
-          );
+      await ref
+          .read(expenseRepositoryProvider)
+          .verifyExpense(expense.id, note: note.isEmpty ? null : note);
       if (mounted) {
         AppFeedback.success(context, 'تم توثيق المصروف بنجاح');
         ref.invalidate(expensesProvider);
@@ -259,7 +256,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final confirm = await AppFeedback.confirm(
       context,
       title: 'حذف المصروف',
-      message: 'هل تريد بالتأكيد حذف مصروف «${expense.title}» بقيمة ${Fmt.moneyWithCurrency(expense.amount)}؟',
+      message:
+          'هل تريد بالتأكيد حذف مصروف «${expense.title}» بقيمة ${Fmt.moneyWithCurrency(expense.amount)}؟',
       confirmLabel: 'حذف',
       destructive: true,
     );
@@ -278,7 +276,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 }
 
-/// بطاقة ملخص إجمالي المصروفات
+/// White expense summary card with semantic metric accents.
 class _ExpenseSummaryCard extends StatelessWidget {
   const _ExpenseSummaryCard({
     required this.summary,
@@ -295,73 +293,53 @@ class _ExpenseSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.deepInk,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: const Border(
-          top: BorderSide(color: AppColors.primary, width: 3),
-        ),
+        color: AppColors.ofSurface(context),
+        borderRadius: AppRadius.borderMd,
+        border: Border.all(color: AppColors.ofBorder(context), width: 1),
+        boxShadow: AppShadows.subtle,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_outlined,
-                  color: Colors.white,
-                  size: 18,
-                ),
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                color: AppColors.primary,
+                size: 20,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isAdmin ? 'إجمالي المصروفات ($dateRangeLabel)' : 'مصروفاتي ($dateRangeLabel)',
+                  isAdmin
+                      ? 'إجمالي المصروفات ($dateRangeLabel)'
+                      : 'مصروفاتي ($dateRangeLabel)',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: AppColors.ofTextSecondary(context),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.5),
-                    width: 0.8,
-                  ),
-                ),
-                child: Text(
-                  '${summary.count} حركة',
-                  style: const TextStyle(
-                    color: AppColors.primaryLight,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              StatusChip(
+                label: '${summary.count} حركة',
+                color: AppColors.primary,
+                compact: true,
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             Fmt.moneyWithCurrency(summary.totalAmount),
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: AppColors.ofTextPrimary(context),
               fontSize: 24,
               fontWeight: FontWeight.w800,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 12),
-          Divider(color: Colors.white.withValues(alpha: 0.12), height: 1),
+          Divider(color: AppColors.ofBorder(context), height: 1),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -369,19 +347,19 @@ class _ExpenseSummaryCard extends StatelessWidget {
                 child: _MetricItem(
                   label: 'مصاريف اليوم',
                   value: Fmt.moneyWithCurrency(summary.todayAmount),
-                  color: AppColors.successBorder,
+                  color: AppColors.ofSuccess(context),
                 ),
               ),
               Container(
                 width: 1,
                 height: 24,
-                color: Colors.white.withValues(alpha: 0.15),
+                color: AppColors.ofBorder(context),
               ),
               Expanded(
                 child: _MetricItem(
                   label: 'مصاريف الشهر',
                   value: Fmt.moneyWithCurrency(summary.monthAmount),
-                  color: AppColors.infoBorder,
+                  color: AppColors.ofInfo(context),
                 ),
               ),
             ],
@@ -414,7 +392,7 @@ class _MetricItem extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 10.5,
-              color: Colors.white.withValues(alpha: 0.65),
+              color: AppColors.ofTextSecondary(context),
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -462,24 +440,27 @@ class _AdminFiltersBar extends ConsumerWidget {
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppColors.ofSurface(context),
                 borderRadius: AppRadius.borderSm,
                 border: Border.all(
-                  color: AppColors.border,
+                  color: AppColors.ofBorder(context),
                   width: 0.8,
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.person_outline,
-                      size: 18, color: AppColors.primary),
+                  Icon(
+                    Icons.person_outline,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
                   const SizedBox(width: 8),
-                  const Text(
+                  Text(
                     'المندوب:',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -488,10 +469,10 @@ class _AdminFiltersBar extends ConsumerWidget {
                       child: DropdownButton<String?>(
                         value: selectedDistributorId,
                         isExpanded: true,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.navy,
+                          color: AppColors.ofTextPrimary(context),
                         ),
                         items: [
                           const DropdownMenuItem<String?>(
@@ -572,10 +553,12 @@ class _DateChip extends StatelessWidget {
         duration: AppMotion.fast,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.surface,
+          color: selected
+              ? AppColors.ofPrimarySoft(context)
+              : AppColors.ofSurface(context),
           borderRadius: AppRadius.borderSm,
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
+            color: selected ? AppColors.primary : AppColors.ofBorder(context),
             width: selected ? 1.1 : 0.8,
           ),
         ),
@@ -584,7 +567,9 @@ class _DateChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? AppColors.primaryDark : AppColors.textSecondary,
+            color: selected
+                ? AppColors.ofPrimaryText(context)
+                : AppColors.ofTextSecondary(context),
           ),
         ),
       ),
@@ -612,7 +597,7 @@ class _CategoryChips extends StatelessWidget {
           _CatChip(
             icon: Icons.all_inclusive,
             label: 'الكل',
-            color: AppColors.navy,
+            color: AppColors.ofTextPrimary(context),
             selected: selectedCategory == null || selectedCategory == 'all',
             onTap: () => onSelected(null),
           ),
@@ -656,24 +641,32 @@ class _CatChip extends StatelessWidget {
         duration: AppMotion.fast,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.10) : AppColors.surface,
+          color: selected
+              ? color.withValues(alpha: 0.10)
+              : AppColors.ofSurface(context),
           borderRadius: AppRadius.borderSm,
           border: Border.all(
-            color: selected ? color.withValues(alpha: 0.55) : AppColors.border,
+            color: selected
+                ? color.withValues(alpha: 0.55)
+                : AppColors.ofBorder(context),
             width: selected ? 1.1 : 0.8,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: selected ? color : AppColors.muted),
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? color : AppColors.ofMuted(context),
+            ),
             const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? color : AppColors.textSecondary,
+                color: selected ? color : AppColors.ofTextSecondary(context),
               ),
             ),
           ],
@@ -745,7 +738,8 @@ class _ExpenseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cat = expense.category;
-    final canDelete = isAdmin ||
+    final canDelete =
+        isAdmin ||
         (!expense.isVerified &&
             expense.distributorId == currentUserId &&
             _isSameDay(expense.expenseDate, DateTime.now()));
@@ -781,19 +775,19 @@ class _ExpenseTile extends StatelessWidget {
                     Expanded(
                       child: Text(
                         expense.title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
+                          color: AppColors.ofTextPrimary(context),
                         ),
                       ),
                     ),
                     Text(
                       Fmt.moneyWithCurrency(expense.amount),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.danger,
+                        color: AppColors.ofDanger(context),
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -810,7 +804,9 @@ class _ExpenseTile extends StatelessWidget {
                     // شارة الفئة
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 1.5),
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
                       decoration: BoxDecoration(
                         color: cat.color.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(4),
@@ -829,23 +825,30 @@ class _ExpenseTile extends StatelessWidget {
                     if (isAdmin && expense.distributorName != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1.5),
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
                         decoration: BoxDecoration(
-                          color: AppColors.navy.withValues(alpha: 0.06),
+                          color: AppColors.ofTextPrimary(
+                            context,
+                          ).withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.person_outline,
-                                size: 10, color: AppColors.muted),
+                            Icon(
+                              Icons.person_outline,
+                              size: 10,
+                              color: AppColors.ofMuted(context),
+                            ),
                             const SizedBox(width: 3),
                             Text(
                               expense.distributorName!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.navy,
+                                color: AppColors.ofTextPrimary(context),
                               ),
                             ),
                           ],
@@ -856,23 +859,30 @@ class _ExpenseTile extends StatelessWidget {
                     if (expense.vehiclePlate != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1.5),
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
                         decoration: BoxDecoration(
-                          color: AppColors.info.withValues(alpha: 0.08),
+                          color: AppColors.ofInfo(
+                            context,
+                          ).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.directions_car_outlined,
-                                size: 10, color: AppColors.info),
+                            Icon(
+                              Icons.directions_car_outlined,
+                              size: 10,
+                              color: AppColors.ofInfo(context),
+                            ),
                             const SizedBox(width: 3),
                             Text(
                               expense.vehiclePlate!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.info,
+                                color: AppColors.ofInfo(context),
                               ),
                             ),
                           ],
@@ -882,9 +892,9 @@ class _ExpenseTile extends StatelessWidget {
                     // التاريخ والوقت
                     Text(
                       Fmt.date(expense.expenseDate),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.muted,
+                        color: AppColors.ofMuted(context),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -892,16 +902,26 @@ class _ExpenseTile extends StatelessWidget {
                     // شارة حالة التوثيق
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 1.5),
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
                       decoration: BoxDecoration(
                         color: expense.isVerified
-                            ? AppColors.successSoft
-                            : AppColors.warningSoft,
+                            ? AppColors.ofSuccess(
+                                context,
+                              ).withValues(alpha: 0.12)
+                            : AppColors.ofWarning(
+                                context,
+                              ).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                           color: expense.isVerified
-                              ? AppColors.successBorder
-                              : AppColors.warningBorder,
+                              ? AppColors.ofSuccess(
+                                  context,
+                                ).withValues(alpha: 0.30)
+                              : AppColors.ofWarning(
+                                  context,
+                                ).withValues(alpha: 0.35),
                           width: 0.7,
                         ),
                       ),
@@ -914,8 +934,8 @@ class _ExpenseTile extends StatelessWidget {
                                 : Icons.pending_outlined,
                             size: 10,
                             color: expense.isVerified
-                                ? AppColors.success
-                                : AppColors.warning,
+                                ? AppColors.ofSuccess(context)
+                                : AppColors.ofWarning(context),
                           ),
                           const SizedBox(width: 3),
                           Text(
@@ -924,8 +944,8 @@ class _ExpenseTile extends StatelessWidget {
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: expense.isVerified
-                                  ? AppColors.success
-                                  : AppColors.warning,
+                                  ? AppColors.ofSuccess(context)
+                                  : AppColors.ofWarning(context),
                             ),
                           ),
                         ],
@@ -942,7 +962,7 @@ class _ExpenseTile extends StatelessWidget {
                     expense.notes!.trim(),
                     style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.muted.withValues(alpha: 0.9),
+                      color: AppColors.ofMuted(context).withValues(alpha: 0.9),
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -962,9 +982,9 @@ class _ExpenseTile extends StatelessWidget {
                       if ((expense.verifyNote ?? '').trim().isNotEmpty)
                         expense.verifyNote!.trim(),
                     ].join(' · '),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10.5,
-                      color: AppColors.success,
+                      color: AppColors.ofSuccess(context),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -978,15 +998,19 @@ class _ExpenseTile extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: onVerify,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.success,
-                        side: const BorderSide(color: AppColors.successBorder),
+                        foregroundColor: AppColors.ofSuccess(context),
+                        side: BorderSide(
+                          color: AppColors.ofSuccess(
+                            context,
+                          ).withValues(alpha: 0.30),
+                        ),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                        textStyle: const TextStyle(
+                        textStyle: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      icon: const Icon(Icons.verified_outlined, size: 15),
+                      icon: Icon(Icons.verified_outlined, size: 15),
                       label: const Text('تم توثيق المصروف'),
                     ),
                   ),
@@ -999,8 +1023,11 @@ class _ExpenseTile extends StatelessWidget {
           if (canDelete) ...[
             const SizedBox(width: 6),
             IconButton(
-              icon: const Icon(Icons.delete_outline,
-                  size: 18, color: AppColors.muted),
+              icon: Icon(
+                Icons.delete_outline,
+                size: 18,
+                color: AppColors.ofMuted(context),
+              ),
               tooltip: 'حذف',
               visualDensity: VisualDensity.compact,
               onPressed: onDelete,
@@ -1058,8 +1085,8 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
     final vehicle = ctxAsync.valueOrNull?.vehicle;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       padding: EdgeInsets.fromLTRB(
@@ -1084,25 +1111,25 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                       color: AppColors.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.add_card_rounded,
                       color: AppColors.primary,
                       size: 19,
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'تسجيل مصروف جديد',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ofTextPrimary(context),
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, size: 20),
+                    icon: Icon(Icons.close, size: 20),
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -1111,12 +1138,12 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
               const SizedBox(height: 14),
 
               // اختيار الفئة
-              const Text(
+              Text(
                 'فئة المصروف',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
+                  color: AppColors.ofTextPrimary(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1133,7 +1160,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                         side: BorderSide(
                           color: _category == cat
                               ? cat.color.withValues(alpha: 0.55)
-                              : AppColors.border,
+                              : AppColors.ofBorder(context),
                           width: _category == cat ? 1.1 : 0.9,
                         ),
                         shape: RoundedRectangleBorder(
@@ -1144,7 +1171,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                           fontWeight: FontWeight.w600,
                           color: _category == cat
                               ? cat.color
-                              : AppColors.textPrimary,
+                              : AppColors.ofTextPrimary(context),
                         ),
                         onSelected: (selected) {
                           if (selected) {
@@ -1174,10 +1201,10 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                     for (final s in _quickSuggestions) ...[
                       ActionChip(
                         label: Text(s),
-                        labelStyle: const TextStyle(
+                        labelStyle: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.navy,
+                          color: AppColors.ofTextPrimary(context),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         onPressed: () {
@@ -1195,7 +1222,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
               // حقل البيان
               TextFormField(
                 controller: _titleCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'بيان المصروف *',
                   hintText: 'مثال: بنزين 30 لتر / صيانة إطار',
                   prefixIcon: Icon(Icons.edit_note_outlined, size: 20),
@@ -1212,9 +1239,10 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
               // حقل المبلغ
               TextFormField(
                 controller: _amountCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   fontFeatures: [FontFeature.tabularFigures()],
@@ -1222,7 +1250,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                 decoration: InputDecoration(
                   labelText: 'المبلغ (${AppEnv.currency}) *',
                   hintText: '0',
-                  prefixIcon: const Icon(Icons.payments_outlined, size: 20),
+                  prefixIcon: Icon(Icons.payments_outlined, size: 20),
                   suffixText: AppEnv.currency,
                 ),
                 validator: (val) {
@@ -1249,13 +1277,17 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                       onTap: () {
                         HapticFeedback.selectionClick();
                         final cur =
-                            double.tryParse(_amountCtrl.text.replaceAll(',', '')) ??
-                                0;
+                            double.tryParse(
+                              _amountCtrl.text.replaceAll(',', ''),
+                            ) ??
+                            0;
                         _amountCtrl.text = (cur + q).toInt().toString();
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(6),
@@ -1266,10 +1298,10 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                         ),
                         child: Text(
                           '+${Fmt.qty(q)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
+                            color: AppColors.ofPrimaryText(context),
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -1284,7 +1316,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                      icon: Icon(Icons.calendar_today_outlined, size: 16),
                       label: Text(
                         Fmt.date(_expenseDate),
                         style: const TextStyle(fontSize: 12),
@@ -1293,7 +1325,9 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                         final picked = await showDatePicker(
                           context: context,
                           initialDate: _expenseDate,
-                          firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                          firstDate: DateTime.now().subtract(
+                            const Duration(days: 30),
+                          ),
                           lastDate: DateTime.now().add(const Duration(days: 1)),
                         );
                         if (picked != null) {
@@ -1306,26 +1340,35 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.info.withValues(alpha: 0.08),
+                        color: AppColors.ofInfo(
+                          context,
+                        ).withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: AppColors.info.withValues(alpha: 0.25),
+                          color: AppColors.ofInfo(
+                            context,
+                          ).withValues(alpha: 0.25),
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.directions_car_outlined,
-                              size: 15, color: AppColors.info),
+                          Icon(
+                            Icons.directions_car_outlined,
+                            size: 15,
+                            color: AppColors.ofInfo(context),
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             vehicle.plateNumber,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.info,
+                              color: AppColors.ofInfo(context),
                             ),
                           ),
                         ],
@@ -1340,7 +1383,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
               TextFormField(
                 controller: _notesCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'ملاحظات إضافية (اختياري)',
                   hintText: 'أي تفاصيل أخرى حول المصروف...',
                   prefixIcon: Icon(Icons.notes_outlined, size: 20),
@@ -1356,12 +1399,15 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.white,
                         ),
                       )
-                    : const Icon(Icons.check_circle_outline),
+                    : Icon(Icons.check_circle_outline),
                 label: Text(_busy ? 'جاري الحفظ...' : 'تأكيد وحفظ المصروف'),
-                onPressed: _busy ? null : () => _submit(vehicle?.id, ctxAsync.valueOrNull?.route?.id),
+                onPressed: _busy
+                    ? null
+                    : () =>
+                          _submit(vehicle?.id, ctxAsync.valueOrNull?.route?.id),
               ),
             ],
           ),
@@ -1380,11 +1426,15 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
     HapticFeedback.mediumImpact();
 
     try {
-      await ref.read(expenseRepositoryProvider).createExpense(
+      await ref
+          .read(expenseRepositoryProvider)
+          .createExpense(
             title: _titleCtrl.text.trim(),
             amount: amount,
             category: _category,
-            notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+            notes: _notesCtrl.text.trim().isEmpty
+                ? null
+                : _notesCtrl.text.trim(),
             vehicleId: vehicleId,
             routeId: routeId,
             expenseDate: _expenseDate,

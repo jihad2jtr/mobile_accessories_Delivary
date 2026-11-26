@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../models/sales_models.dart';
 
@@ -38,7 +39,9 @@ class ReceiptBuilder {
         targetWidth: (widthPx >= width80 ? 140 : 100).round(),
       );
       final frame = await codec.getNextFrame();
-      doc.add(_ImageNode(frame.image, targetHeight: widthPx >= width80 ? 90 : 68));
+      doc.add(
+        _ImageNode(frame.image, targetHeight: widthPx >= width80 ? 90 : 68),
+      );
       doc.add(_SpaceNode(4));
     } catch (e) {
       debugPrint('Receipt logo load error: $e');
@@ -333,7 +336,7 @@ class _Document {
     final canvas = Canvas(recorder);
     canvas.drawRect(
       Rect.fromLTWH(0, 0, width, totalHeight),
-      Paint()..color = Colors.white,
+      Paint()..color = AppColors.white,
     );
 
     double cursor = padding;
@@ -420,7 +423,7 @@ class _TextNode extends _Node {
     _painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: style.copyWith(color: Colors.black),
+        style: style.copyWith(color: AppColors.printInk),
       ),
       textDirection: TextDirection.rtl,
       textAlign: align,
@@ -469,7 +472,7 @@ class _ColumnsNode extends _Node {
           style: TextStyle(
             fontSize: cell.size,
             fontWeight: cell.bold ? FontWeight.w700 : FontWeight.w400,
-            color: Colors.black,
+            color: AppColors.printInk,
           ),
         ),
         textDirection: TextDirection.rtl,
@@ -513,7 +516,7 @@ class _TableRowNode extends _Node {
           style: TextStyle(
             fontSize: cell.size,
             fontWeight: (bold || cell.bold) ? FontWeight.w700 : FontWeight.w400,
-            color: Colors.black,
+            color: AppColors.printInk,
           ),
         ),
         textDirection: TextDirection.rtl,
@@ -550,7 +553,7 @@ class _DividerNode extends _Node {
   @override
   void paint(Canvas canvas, double y, double padX, double contentWidth) {
     final paint = Paint()
-      ..color = Colors.black
+      ..color = AppColors.printInk
       ..strokeWidth = 1;
     final cy = y + padY + 0.5;
     if (!dashed) {

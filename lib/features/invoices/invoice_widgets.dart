@@ -100,7 +100,7 @@ class InvoiceTile extends StatelessWidget {
               // 2. الجزء غير الملوّن: معاينة وطباعة الفاتورة
               Expanded(
                 child: Material(
-                  color: Colors.transparent,
+                  color: AppColors.transparent,
                   child: InkWell(
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -220,40 +220,24 @@ class _OrderStatusSide extends StatelessWidget {
     final status = invoice.status;
     final (icon, label, sub) = switch (status) {
       InvoiceStatus.reviewed => (
-          Icons.verified_rounded,
-          'تمت المراجعة',
-          'من الأدمن',
-        ),
+        Icons.verified_rounded,
+        'تمت المراجعة',
+        'من الأدمن',
+      ),
       InvoiceStatus.sentToAdmin => (
-          Icons.send_rounded,
-          'مرسلة للإدارة',
-          'قيد المراجعة',
-        ),
-      InvoiceStatus.draft => (
-          Icons.edit_note_rounded,
-          'مسودة',
-          'لم تُرسل',
-        ),
-      InvoiceStatus.approved => (
-          Icons.task_alt_rounded,
-          'معتمدة',
-          'لم تُرسل',
-        ),
-      InvoiceStatus.printed => (
-          Icons.print_outlined,
-          'مطبوعة',
-          'لم تُرسل',
-        ),
-      InvoiceStatus.cancelled => (
-          Icons.cancel_outlined,
-          'ملغاة',
-          'غير معتمدة',
-        ),
+        Icons.send_rounded,
+        'مرسلة للإدارة',
+        'قيد المراجعة',
+      ),
+      InvoiceStatus.draft => (Icons.edit_note_rounded, 'مسودة', 'لم تُرسل'),
+      InvoiceStatus.approved => (Icons.task_alt_rounded, 'معتمدة', 'لم تُرسل'),
+      InvoiceStatus.printed => (Icons.print_outlined, 'مطبوعة', 'لم تُرسل'),
+      InvoiceStatus.cancelled => (Icons.cancel_outlined, 'ملغاة', 'غير معتمدة'),
       InvoiceStatus.partiallyReturned => (
-          Icons.assignment_return_outlined,
-          'مرتجع جزئي',
-          'تم التعديل',
-        ),
+        Icons.assignment_return_outlined,
+        'مرتجع جزئي',
+        'تم التعديل',
+      ),
     };
 
     return Material(
@@ -265,10 +249,7 @@ class _OrderStatusSide extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               left: BorderSide(color: statusColor, width: 3.5),
-              right: const BorderSide(
-                color: AppColors.divider,
-                width: 1,
-              ),
+              right: const BorderSide(color: AppColors.divider, width: 1),
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -276,11 +257,7 @@ class _OrderStatusSide extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                color: statusColor,
-                size: 16,
-              ),
+              Icon(icon, color: statusColor, size: 16),
               const SizedBox(height: 2),
               Text(
                 label,

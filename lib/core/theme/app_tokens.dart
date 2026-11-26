@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'app_colors.dart';
+
 /// مقاييس التصميم المركزية لنظام «الجملاني» — 60-30-10 Design System.
 class AppRadius {
   AppRadius._();
 
   static const double xs = 4.0;
   static const double sm = 8.0;
-  static const double md = 12.0;
-  static const double lg = 16.0;
-  static const double xl = 20.0;
-  static const double xxl = 28.0;
+  static const double md = 16.0;
+  static const double lg = 20.0;
+  static const double xl = 24.0;
+  static const double xxl = 32.0;
   static const double full = 999.0;
 
   static const BorderRadius borderXs = BorderRadius.all(Radius.circular(xs));
@@ -17,7 +19,9 @@ class AppRadius {
   static const BorderRadius borderMd = BorderRadius.all(Radius.circular(md));
   static const BorderRadius borderLg = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius borderXl = BorderRadius.all(Radius.circular(xl));
-  static const BorderRadius borderFull = BorderRadius.all(Radius.circular(full));
+  static const BorderRadius borderFull = BorderRadius.all(
+    Radius.circular(full),
+  );
 }
 
 class AppSpacing {
@@ -33,9 +37,17 @@ class AppSpacing {
   static const double xxxl = 32.0;
 
   static const EdgeInsets screenPadding = EdgeInsets.fromLTRB(16, 14, 16, 96);
-  static const EdgeInsets screenPaddingCompact = EdgeInsets.fromLTRB(14, 10, 14, 88);
+  static const EdgeInsets screenPaddingCompact = EdgeInsets.fromLTRB(
+    14,
+    10,
+    14,
+    88,
+  );
   static const EdgeInsets cardPadding = EdgeInsets.all(16);
-  static const EdgeInsets densePadding = EdgeInsets.symmetric(horizontal: 12, vertical: 9);
+  static const EdgeInsets densePadding = EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 9,
+  );
 }
 
 class AppHeights {
@@ -76,7 +88,7 @@ class AppShadows {
   /// ظل ناعم جداً للكروت العادية
   static const List<BoxShadow> subtle = [
     BoxShadow(
-      color: Color(0x0818181B),
+      color: AppColors.shadowSubtle,
       blurRadius: 10,
       offset: Offset(0, 2),
     ),
@@ -85,25 +97,25 @@ class AppShadows {
   /// ظل بطاقات القوائم والأقسام
   static const List<BoxShadow> card = [
     BoxShadow(
-      color: Color(0x0818181B),
-      blurRadius: 10,
-      offset: Offset(0, 2),
+      color: AppColors.shadowCard,
+      blurRadius: 14,
+      offset: Offset(0, 3),
     ),
   ];
 
   /// ظل المنصة العائمة للشريط السفلي
   static const List<BoxShadow> floatingBar = [
     BoxShadow(
-      color: Color(0x26161616),
-      blurRadius: 20,
+      color: AppColors.shadowFloatingBar,
+      blurRadius: 22,
       offset: Offset(0, -4),
     ),
   ];
 
-  /// وهج برتقالي للأزرار البارزة
+  /// وهج Coral-Orange للأزرار البارزة
   static const List<BoxShadow> fabGlow = [
     BoxShadow(
-      color: Color(0x66F97316),
+      color: AppColors.shadowFabGlow,
       blurRadius: 18,
       offset: Offset(0, 6),
     ),
@@ -112,7 +124,7 @@ class AppShadows {
   /// ظل العناصر المرتفعة
   static const List<BoxShadow> elevated = [
     BoxShadow(
-      color: Color(0x0A000000),
+      color: AppColors.shadowElevated,
       blurRadius: 12,
       offset: Offset(0, -2),
     ),
@@ -121,8 +133,8 @@ class AppShadows {
   /// ظل النوافذ المنبثقة
   static const List<BoxShadow> modal = [
     BoxShadow(
-      color: Color(0x14000000),
-      blurRadius: 22,
+      color: AppColors.shadowModal,
+      blurRadius: 24,
       offset: Offset(0, 8),
     ),
   ];

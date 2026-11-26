@@ -57,8 +57,7 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
     });
 
     try {
-      final width =
-          _is80 ? ReceiptBuilder.width80 : ReceiptBuilder.width58;
+      final width = _is80 ? ReceiptBuilder.width80 : ReceiptBuilder.width58;
       final uiImage = await ReceiptBuilder.buildInvoice(
         invoice: widget.invoice,
         companyName: AppEnv.companyName,
@@ -66,8 +65,7 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
         widthPx: width,
       );
 
-      final byteData =
-          await uiImage.toByteData(format: ui.ImageByteFormat.png);
+      final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.png);
       uiImage.dispose();
 
       if (byteData == null) {
@@ -202,43 +200,40 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                   child: _loading
                       ? const LoadingView(message: 'جاري تجهيز شكل الفاتورة...')
                       : _error != null
-                          ? ErrorView(
-                              message: _error!,
-                              onRetry: _renderPreview,
-                            )
-                          : InteractiveViewer(
-                              minScale: 0.8,
-                              maxScale: 2.5,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 16,
-                                ),
-                                child: Center(
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: AppColors.border,
+                      ? ErrorView(message: _error!, onRetry: _renderPreview)
+                      : InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 2.5,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 16,
+                            ),
+                            child: Center(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.border),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.shadow.withValues(
+                                        alpha: 0.08,
                                       ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x14000000),
-                                          blurRadius: 12,
-                                          offset: Offset(0, 4),
-                                        ),
-                                      ],
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
                                     ),
-                                    padding: const EdgeInsets.all(8),
-                                    child: Image.memory(
-                                      _imageBytes!,
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
+                                  ],
+                                ),
+                                padding: const EdgeInsets.all(8),
+                                child: Image.memory(
+                                  _imageBytes!,
+                                  fit: BoxFit.contain,
                                 ),
                               ),
                             ),
+                          ),
+                        ),
                 ),
               ),
               const Divider(height: 1),
@@ -265,11 +260,13 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: AppColors.white,
                                 ),
                               )
                             : const Icon(Icons.print_outlined, size: 20),
-                        label: Text(_printing ? 'جاري الإرسال...' : 'طباعة الآن'),
+                        label: Text(
+                          _printing ? 'جاري الإرسال...' : 'طباعة الآن',
+                        ),
                       ),
                     ),
                   ],

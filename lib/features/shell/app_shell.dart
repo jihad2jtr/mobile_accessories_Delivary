@@ -48,7 +48,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       context: shellContext,
       barrierDismissible: true,
       barrierLabel: 'إغلاق القائمة',
-      barrierColor: const Color(0x40192231),
+      barrierColor: AppColors.scrim.withValues(alpha: 0.35),
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         return SafeArea(
@@ -62,7 +62,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 bottom: 12,
               ),
               child: Material(
-                color: Colors.transparent,
+                color: AppColors.transparent,
                 child: AppDropdownMenuCard(
                   currentLocation: currentLocation,
                   onNavigate: (path, {bool push = false}) {
@@ -91,10 +91,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             begin: const Offset(0, -0.06),
             end: Offset.zero,
           ).animate(curved),
-          child: FadeTransition(
-            opacity: curved,
-            child: child,
-          ),
+          child: FadeTransition(opacity: curved, child: child),
         );
       },
     );
@@ -106,6 +103,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isAdmin = profile?.isAdmin ?? false;
     final location = GoRouterState.of(context).matchedLocation;
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final homeLocation = isAdmin ? '/dashboard' : '/home';
     final isHome = location == homeLocation;
@@ -145,18 +143,21 @@ class _AppShellState extends ConsumerState<AppShell> {
       },
       child: Scaffold(
         key: _scaffoldKey,
-        drawerScrimColor: const Color(0x73192231),
+        drawerScrimColor: AppColors.scrim.withValues(alpha: 0.45),
         drawer: widget.drawer,
         appBar: widget.showAppBar
             ? AppBar(
                 centerTitle: false,
                 titleSpacing: 4,
-                backgroundColor: AppColors.dockBlack,
-                foregroundColor: Colors.white,
-                surfaceTintColor: Colors.transparent,
+                backgroundColor: AppColors.ofSurface(context),
+                foregroundColor: AppColors.ofTextPrimary(context),
+                surfaceTintColor: AppColors.transparent,
                 elevation: 0,
-                systemOverlayStyle: SystemUiOverlayStyle.light,
-                title: widget.titleWidget ??
+                systemOverlayStyle: isDark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark,
+                title:
+                    widget.titleWidget ??
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -165,8 +166,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                           height: 32,
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.white,
                             borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: AppColors.ofBorder(context),
+                              width: 0.8,
+                            ),
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(7),
@@ -181,26 +186,29 @@ class _AppShellState extends ConsumerState<AppShell> {
                           child: Text(
                             widget.title,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: AppColors.ofTextPrimary(context),
                             ),
                           ),
                         ),
                       ],
                     ),
-                leading: widget.leading ??
+                leading:
+                    widget.leading ??
                     Builder(
                       builder: (ctx) {
                         final canPop = ModalRoute.of(ctx)?.canPop ?? false;
                         if (canPop) {
-                          return const BackButton(color: Colors.white);
+                          return BackButton(
+                            color: AppColors.ofTextPrimary(context),
+                          );
                         }
                         return IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.menu_rounded,
-                            color: Colors.white,
+                            color: AppColors.ofTextPrimary(context),
                             size: 26,
                           ),
                           tooltip: 'القائمة المنسدلة',
@@ -210,10 +218,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ),
                 actions: [
                   ...?widget.actions,
-                  const Padding(
-                    padding: EdgeInsetsDirectional.only(end: 6),
-                    child: ExecutiveThemeToggleButton(),
-                  ),
                   if (widget.actions == null)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 12),
@@ -229,45 +233,10 @@ class _AppShellState extends ConsumerState<AppShell> {
             : null,
         body: widget.body,
         floatingActionButton: widget.floatingActionButton,
-        bottomNavigationBar: isAdmin
-            ? _AdminBottomBar(location: location, unread: unread)
-            : _DistributorBottomBar(location: location),
-      ),
-    );
-  }
-}
-
-/// زر تبديل الوضع الليلي/النهاري في الشريط العلوي
-class ExecutiveThemeToggleButton extends ConsumerWidget {
-  const ExecutiveThemeToggleButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        ref.read(themeModeProvider.notifier).toggle();
-      },
-      child: Tooltip(
-        message: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.darkSurface,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.darkBorder,
-              width: 1,
-            ),
-          ),
-          child: Icon(
-            isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-            color: AppColors.gold,
-            size: 21,
-          ),
+        bottomNavigationBar: AppFloatingDock(
+          child: isAdmin
+              ? _AdminBottomBar(location: location, unread: unread)
+              : _DistributorBottomBar(location: location),
         ),
       ),
     );
@@ -299,16 +268,13 @@ class ExecutiveNotificationButton extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.darkSlate,
+              color: AppColors.ofSurfaceSubtle(context),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.darkBorder,
-                width: 1,
-              ),
+              border: Border.all(color: AppColors.ofBorder(context), width: 1),
             ),
             child: const Icon(
               Icons.notifications_rounded,
-              color: AppColors.gold,
+              color: AppColors.primary,
               size: 22,
             ),
           ),
@@ -322,7 +288,10 @@ class ExecutiveNotificationButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.badgeOrange,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.dockBlack, width: 1.8),
+                  border: Border.all(
+                    color: AppColors.ofSurface(context),
+                    width: 1.8,
+                  ),
                 ),
               ),
             ),
@@ -332,81 +301,7 @@ class ExecutiveNotificationButton extends StatelessWidget {
   }
 }
 
-/// رسام الشريط السفلي المنحني الفاخر مع نتوء ناعم متصل فوق التبويب النشط
-class _CurvedDockPainter extends CustomPainter {
-  const _CurvedDockPainter({
-    required this.bumpCenterX,
-    required this.color,
-    this.bumpHeight = 16.0,
-    this.bumpHalfWidth = 44.0,
-  });
-
-  final double bumpCenterX;
-  final Color color;
-  final double bumpHeight;
-  final double bumpHalfWidth;
-  static const double cornerRadius = 26.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final topY = bumpHeight;
-    final w = size.width;
-    final h = size.height;
-
-    final path = Path();
-    // البدء من الزاوية اليسرى بعد الانحناء العلوي
-    path.moveTo(0, topY + cornerRadius);
-    path.quadraticBezierTo(0, topY, cornerRadius, topY);
-
-    final leftBump = (bumpCenterX - bumpHalfWidth).clamp(cornerRadius, w - cornerRadius);
-    final rightBump = (bumpCenterX + bumpHalfWidth).clamp(cornerRadius, w - cornerRadius);
-
-    path.lineTo(leftBump, topY);
-
-    // النتوء المنحني الناعم (Cubic Bezier Bump)
-    path.cubicTo(
-      leftBump + bumpHalfWidth * 0.45,
-      topY,
-      bumpCenterX - bumpHalfWidth * 0.45,
-      0,
-      bumpCenterX,
-      0,
-    );
-    path.cubicTo(
-      bumpCenterX + bumpHalfWidth * 0.45,
-      0,
-      rightBump - bumpHalfWidth * 0.45,
-      topY,
-      rightBump,
-      topY,
-    );
-
-    path.lineTo(w - cornerRadius, topY);
-    path.quadraticBezierTo(w, topY, w, topY + cornerRadius);
-    path.lineTo(w, h);
-    path.lineTo(0, h);
-    path.close();
-
-    // ظل علوي ناعم
-    canvas.drawShadow(
-      path,
-      const Color(0x40161616),
-      10,
-      false,
-    );
-
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _CurvedDockPainter oldDelegate) =>
-      oldDelegate.bumpCenterX != bumpCenterX || oldDelegate.color != color;
-}
-
-/// الشريط السفلي للمندوب بتصميم الشريط الداكن المنحني والزر الذهبي العائم
+/// شريط عائم للمندوب مع زر إنشاء فاتورة بارز في المنتصف.
 class _DistributorBottomBar extends StatelessWidget {
   const _DistributorBottomBar({required this.location});
 
@@ -417,89 +312,66 @@ class _DistributorBottomBar extends StatelessWidget {
     final isInvoices =
         location == '/invoices' || location.startsWith('/invoices/');
     final isStock = location == '/stock';
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return SizedBox(
-      height: 82 + bottomPadding,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final centerX = width / 2;
-
-          return Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.bottomCenter,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _CurvedDockPainter(
-                    bumpCenterX: centerX,
-                    color: AppColors.dockDark,
-                    bumpHeight: 16,
-                    bumpHalfWidth: 46,
+      height: 72,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned.fill(
+            child: Row(
+              children: [
+                // فواتيري (في اليمين في RTL)
+                Expanded(
+                  child: _DistributorBarItem(
+                    icon: isInvoices
+                        ? Icons.receipt_long_rounded
+                        : Icons.receipt_long_outlined,
+                    label: 'فواتيري',
+                    isSelected: isInvoices,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (!isInvoices) context.go('/invoices');
+                    },
                   ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: bottomPadding,
-                height: 64,
-                child: Row(
-                  children: [
-                    // فواتيري (في اليمين في RTL)
-                    Expanded(
-                      child: _DistributorBarItem(
-                        icon: isInvoices
-                            ? Icons.receipt_long_rounded
-                            : Icons.receipt_long_outlined,
-                        label: 'فواتيري',
-                        isSelected: isInvoices,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          if (!isInvoices) context.go('/invoices');
-                        },
-                      ),
-                    ),
-                    // مساحة للزر الذهبي المركزي
-                    const SizedBox(width: 92),
-                    // مخزوني (في اليسار في RTL)
-                    Expanded(
-                      child: _DistributorBarItem(
-                        icon: isStock
-                            ? Icons.inventory_2_rounded
-                            : Icons.inventory_2_outlined,
-                        label: 'مخزوني',
-                        isSelected: isStock,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          if (!isStock) context.go('/stock');
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
-                bottom: 24 + bottomPadding,
-                child: _ElevatedInvoiceButton(
-                  onTap: () => context.push('/invoice/new'),
-                ),
-              ),
-              Positioned(
-                bottom: 6 + bottomPadding,
-                child: const Text(
-                  'إنشاء فاتورة',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.gold,
+                const SizedBox(width: 92),
+                // مخزوني (في اليسار في RTL)
+                Expanded(
+                  child: _DistributorBarItem(
+                    icon: isStock
+                        ? Icons.inventory_2_rounded
+                        : Icons.inventory_2_outlined,
+                    label: 'مخزوني',
+                    isSelected: isStock,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (!isStock) context.go('/stock');
+                    },
                   ),
                 ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: -14,
+            child: _ElevatedInvoiceButton(
+              onTap: () => context.push('/invoice/new'),
+            ),
+          ),
+          Positioned(
+            bottom: 4,
+            child: const Text(
+              'إنشاء فاتورة',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onDarkMuted,
               ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -543,7 +415,7 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
           ),
           child: const Icon(
             Icons.add_rounded,
-            color: AppColors.dockBlack,
+            color: AppColors.white,
             size: 30,
           ),
         ),
@@ -567,47 +439,58 @@ class _DistributorBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? AppColors.primary : AppColors.ofMuted(context);
+    final selectedColor = AppColors.white;
+    final unselectedColor = AppColors.white70;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 25),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: color,
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      child: Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              gradient: isSelected ? AppColors.activePillGradient : null,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              boxShadow: isSelected ? AppShadows.fabGlow : null,
             ),
-          ],
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  color: isSelected ? selectedColor : unselectedColor,
+                  size: 23,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? selectedColor : unselectedColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// الشريط السفلي المنحني للإدارة: أسود فحمي + زر مختار أصفر برتقالي + حركة انتقال سلسة
-class _AdminBottomBar extends StatefulWidget {
+/// شريط عائم للإدارة بحبوب نشطة بتدرج Coral-Orange.
+class _AdminBottomBar extends StatelessWidget {
   const _AdminBottomBar({required this.location, required this.unread});
 
   final String location;
   final int unread;
-
-  @override
-  State<_AdminBottomBar> createState() => _AdminBottomBarState();
-}
-
-class _AdminBottomBarState extends State<_AdminBottomBar> {
-  static int _lastSelectedIndex = 0;
 
   static const _tabs = [
     _Tab(
@@ -637,138 +520,35 @@ class _AdminBottomBarState extends State<_AdminBottomBar> {
     ),
   ];
 
-  late int _fromIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    _fromIndex = _lastSelectedIndex;
-    final current = _indexFor(widget.location, _tabs);
-    _lastSelectedIndex = current;
-  }
-
-  @override
-  void didUpdateWidget(covariant _AdminBottomBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final next = _indexFor(widget.location, _tabs);
-    if (next != _lastSelectedIndex) {
-      _fromIndex = _lastSelectedIndex;
-      _lastSelectedIndex = next;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final currentIndex = _indexFor(widget.location, _tabs);
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final currentIndex = _indexFor(location);
 
     return SizedBox(
-      height: 84 + bottomPadding,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final slotWidth = width / _tabs.length;
-
-          double xForIndex(int idx) {
-            final visual = isRtl ? (_tabs.length - 1 - idx) : idx;
-            return slotWidth * (visual + 0.5);
-          }
-
-          final beginX = xForIndex(_fromIndex);
-          final endX = xForIndex(currentIndex);
-
-          return TweenAnimationBuilder<double>(
-            key: ValueKey('dock_${_fromIndex}_$currentIndex'),
-            tween: Tween<double>(begin: beginX, end: endX),
-            duration: const Duration(milliseconds: 340),
-            curve: Curves.easeOutBack,
-            builder: (context, animX, _) {
-              return Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.bottomCenter,
-                children: [
-                  // خلفية الشريط السوداء مع النتوء المنحني المتحرك بسلاسة
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _CurvedDockPainter(
-                        bumpCenterX: animX,
-                        color: AppColors.dockBlack,
-                        bumpHeight: 17,
-                        bumpHalfWidth: 46,
-                      ),
-                    ),
-                  ),
-                  // عناصر التبويبات
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: bottomPadding,
-                    height: 64,
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < _tabs.length; i++)
-                          Expanded(
-                            child: _AdminDockItem(
-                              tab: _tabs[i],
-                              isSelected: i == currentIndex,
-                              showDot:
-                                  _tabs[i].badgeCount > 0 && widget.unread > 0,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                if (i != currentIndex) {
-                                  context.go(_tabs[i].path);
-                                }
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  // الدائرة الصفراء البرتقالية البارزة فوق التبويب النشط
-                  Positioned(
-                    left: animX - 28,
-                    bottom: 26 + bottomPadding,
-                    child: GestureDetector(
-                      onTap: () => HapticFeedback.selectionClick(),
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: AppColors.dockBlack, width: 3),
-                          boxShadow: AppShadows.fabGlow,
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          transitionBuilder: (child, anim) => ScaleTransition(
-                            scale: anim,
-                            child: child,
-                          ),
-                          child: Icon(
-                            _tabs[currentIndex].activeIcon,
-                            key: ValueKey(_tabs[currentIndex].path),
-                            color: AppColors.dockBlack,
-                            size: 28,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          );
-        },
+      height: 72,
+      child: Row(
+        children: [
+          for (var i = 0; i < _tabs.length; i++)
+            Expanded(
+              child: _AdminDockItem(
+                tab: _tabs[i],
+                isSelected: i == currentIndex,
+                showDot: _tabs[i].badgeCount > 0 && unread > 0,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  if (i != currentIndex) context.go(_tabs[i].path);
+                },
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  static int _indexFor(String location, List<_Tab> tabs) {
-    for (var i = 0; i < tabs.length; i++) {
-      if (location == tabs[i].path || location.startsWith('${tabs[i].path}/')) {
+  static int _indexFor(String location) {
+    for (var i = 0; i < _tabs.length; i++) {
+      if (location == _tabs[i].path ||
+          location.startsWith('${_tabs[i].path}/')) {
         return i;
       }
     }
@@ -791,55 +571,62 @@ class _AdminDockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (!isSelected) ...[
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+      child: Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: isSelected ? AppColors.activePillGradient : null,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              boxShadow: isSelected ? AppShadows.fabGlow : null,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
                     Icon(
-                      tab.icon,
-                      color: AppColors.ofMuted(context),
-                      size: 24,
+                      isSelected ? tab.activeIcon : tab.icon,
+                      color: isSelected ? AppColors.white : AppColors.white70,
+                      size: 23,
                     ),
                     if (showDot)
                       PositionedDirectional(
                         top: -2,
                         end: -3,
                         child: Container(
-                          width: 9,
-                          height: 9,
+                          width: 8,
+                          height: 8,
                           decoration: const BoxDecoration(
-                            color: AppColors.badgeOrange,
+                            color: AppColors.coralLight,
                             shape: BoxShape.circle,
                           ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 3),
-              ],
-              Text(
-                tab.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: isSelected ? 11.5 : 11,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? AppColors.primary
-                      : AppColors.ofMuted(context),
+                const SizedBox(height: 2),
+                Text(
+                  tab.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isSelected ? 10.5 : 10,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? AppColors.white : AppColors.white70,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -865,11 +652,7 @@ class _Tab {
 
 /// القائمة المنسدلة الذكية والمدمجة (Compact Dropdown Menu)
 class AppDropdownMenuCard extends ConsumerStatefulWidget {
-  const AppDropdownMenuCard({
-    super.key,
-    this.currentLocation,
-    this.onNavigate,
-  });
+  const AppDropdownMenuCard({super.key, this.currentLocation, this.onNavigate});
 
   final String? currentLocation;
   final void Function(String path, {bool push})? onNavigate;
@@ -941,6 +724,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final location = widget.currentLocation ?? '';
     final isAdmin = profile?.isAdmin ?? false;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     _syncExpandedSections(location, isAdmin);
 
@@ -963,27 +747,24 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
         maxHeight: MediaQuery.of(context).size.height * 0.80,
       ),
       decoration: BoxDecoration(
-        color: AppColors.ofSurface(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.ofBorder(context),
-          width: 1.0,
-        ),
-        boxShadow: const [
+        color: AppColors.charcoal,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.darkSlate, width: 1.0),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x2E192231),
+            color: AppColors.shadow.withValues(alpha: 0.30),
             blurRadius: 32,
-            offset: Offset(0, 12),
+            offset: const Offset(0, 12),
           ),
           BoxShadow(
-            color: Color(0x0F000000),
+            color: AppColors.shadow.withValues(alpha: 0.14),
             blurRadius: 10,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1096,6 +877,17 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         isSelected: location == '/profile',
                         onTap: () => _navigate('/profile'),
                       ),
+                      _CompactDrawerTile(
+                        icon: isDark
+                            ? Icons.light_mode_rounded
+                            : Icons.dark_mode_rounded,
+                        title: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
+                        isSelected: false,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          ref.read(themeModeProvider.notifier).toggle();
+                        },
+                      ),
                     ],
                   ),
 
@@ -1176,9 +968,9 @@ class _DropdownMenuHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: AppColors.ofSurface(context),
+        color: AppColors.charcoal,
         border: Border(
-          bottom: BorderSide(color: AppColors.ofBorder(context), width: 1.0),
+          bottom: BorderSide(color: AppColors.darkSlate, width: 1.0),
         ),
       ),
       child: Column(
@@ -1196,10 +988,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                     height: 26,
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: AppColors.ofSurface(context),
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: AppColors.ofBorder(context),
+                        color: AppColors.darkSlate,
                         width: 0.8,
                       ),
                     ),
@@ -1209,10 +1001,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
+                  const Text(
                     'الجملاني للأكسسوارات',
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: AppColors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                       letterSpacing: -0.2,
@@ -1227,12 +1019,12 @@ class _DropdownMenuHeader extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: AppColors.ofSurfaceSubtle(context),
+                    color: AppColors.darkSlate,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.close_rounded,
-                    color: AppColors.ofMuted(context),
+                    color: AppColors.onDarkMuted,
                     size: 16,
                   ),
                 ),
@@ -1259,7 +1051,7 @@ class _DropdownMenuHeader extends StatelessWidget {
                     child: Text(
                       initial,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
                       ),
@@ -1274,7 +1066,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppColors.success,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.ofSurface(context), width: 1.5),
+                        border: Border.all(
+                          color: AppColors.charcoal,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -1291,10 +1086,10 @@ class _DropdownMenuHeader extends StatelessWidget {
                         Flexible(
                           child: Text(
                             name,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
-                              color: AppColors.ofTextPrimary(context),
+                              color: AppColors.white,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1303,7 +1098,7 @@ class _DropdownMenuHeader extends StatelessWidget {
                         const SizedBox(width: 3),
                         const Icon(
                           Icons.verified_rounded,
-                          color: AppColors.primary,
+                          color: AppColors.primaryLight,
                           size: 13,
                         ),
                       ],
@@ -1313,12 +1108,12 @@ class _DropdownMenuHeader extends StatelessWidget {
                       vehicle != null
                           ? '${vehicle.name} · ${vehicle.plateNumber}'
                           : (profile?.isAdmin == true
-                              ? 'مدير النظام'
-                              : 'سيارة مبيعات'),
-                      style: TextStyle(
+                                ? 'مدير النظام'
+                                : 'سيارة مبيعات'),
+                      style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.ofMuted(context),
+                        color: AppColors.onDarkMuted,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1357,7 +1152,7 @@ class _DropdownSection extends StatelessWidget {
       children: [
         // عنوان القسم القابل للطي
         Material(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();
@@ -1372,8 +1167,8 @@ class _DropdownSection extends StatelessWidget {
                     icon,
                     size: 16,
                     color: isExpanded
-                        ? AppColors.primary
-                        : AppColors.ofMuted(context),
+                        ? AppColors.primaryLight
+                        : AppColors.onDarkMuted,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1383,8 +1178,8 @@ class _DropdownSection extends StatelessWidget {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: isExpanded
-                            ? AppColors.primary
-                            : AppColors.ofTextSecondary(context),
+                            ? AppColors.white
+                            : AppColors.onDarkMuted,
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -1393,10 +1188,10 @@ class _DropdownSection extends StatelessWidget {
                     turns: isExpanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    child: Icon(
+                    child: const Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 18,
-                      color: AppColors.ofMuted(context),
+                      color: AppColors.onDarkMuted,
                     ),
                   ),
                 ],
@@ -1447,7 +1242,7 @@ class _CompactDrawerTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1.5),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
@@ -1458,11 +1253,8 @@ class _CompactDrawerTile extends StatelessWidget {
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.ofSelectedTile(context) : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              border: isSelected
-                  ? Border.all(color: AppColors.ofSelectedTileBorder(context), width: 1.0)
-                  : null,
+              gradient: isSelected ? AppColors.activePillGradient : null,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Row(
               children: [
@@ -1472,16 +1264,14 @@ class _CompactDrawerTile extends StatelessWidget {
                     height: 4,
                     margin: const EdgeInsetsDirectional.only(end: 5),
                     decoration: const BoxDecoration(
-                      color: AppColors.primary,
+                      color: AppColors.white,
                       shape: BoxShape.circle,
                     ),
                   ),
                 Icon(
                   icon,
                   size: 16,
-                  color: isSelected
-                      ? AppColors.primary
-                      : AppColors.ofMuted(context),
+                  color: isSelected ? AppColors.white : AppColors.onDarkMuted,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1493,8 +1283,8 @@ class _CompactDrawerTile extends StatelessWidget {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isSelected
-                          ? AppColors.primary
-                          : AppColors.ofTextPrimary(context),
+                          ? AppColors.white
+                          : AppColors.white.withValues(alpha: 0.88),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1538,15 +1328,15 @@ class _DropdownMenuFooter extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
-        color: AppColors.ofSurface(context),
-        border: Border(top: BorderSide(color: AppColors.ofBorder(context), width: 1.0)),
+        color: AppColors.charcoal,
+        border: Border(top: BorderSide(color: AppColors.darkSlate, width: 1.0)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // زر تسجيل الخروج المصغر والآمن
           Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
               onTap: () async {
@@ -1576,26 +1366,23 @@ class _DropdownMenuFooter extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.dangerSoft,
+                  color: AppColors.dangerSoftDark,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: AppColors.dangerBorder,
-                    width: 1.0,
-                  ),
+                  border: Border.all(color: AppColors.dangerBorder, width: 1.0),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.logout_rounded,
-                      color: AppColors.danger,
+                      color: AppColors.dangerLight,
                       size: 15,
                     ),
                     SizedBox(width: 6),
                     Text(
                       'تسجيل الخروج',
                       style: TextStyle(
-                        color: AppColors.danger,
+                        color: AppColors.dangerLight,
                         fontWeight: FontWeight.w700,
                         fontSize: 11.5,
                       ),
@@ -1610,7 +1397,7 @@ class _DropdownMenuFooter extends StatelessWidget {
             'الجملاني للأكسسوارات • v1.0',
             style: TextStyle(
               fontSize: 9,
-              color: AppColors.muted,
+              color: AppColors.onDarkSubtle,
               fontWeight: FontWeight.w500,
             ),
           ),

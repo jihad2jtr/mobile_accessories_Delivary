@@ -25,10 +25,7 @@ class _SplashPageState extends State<SplashPage>
     )..repeat();
 
     _carAnimation = Tween<double>(begin: -0.2, end: 1.2).animate(
-      CurvedAnimation(
-        parent: _carController,
-        curve: Curves.easeInOutCubic,
-      ),
+      CurvedAnimation(parent: _carController, curve: Curves.easeInOutCubic),
     );
   }
 
@@ -56,10 +53,10 @@ class _SplashPageState extends State<SplashPage>
                     height: 116,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.8),
+                        color: AppColors.white.withValues(alpha: 0.8),
                         width: 1.5,
                       ),
                       boxShadow: [
@@ -68,10 +65,10 @@ class _SplashPageState extends State<SplashPage>
                           blurRadius: 30,
                           offset: const Offset(0, 8),
                         ),
-                        const BoxShadow(
-                          color: Color(0x2E000000),
+                        BoxShadow(
+                          color: AppColors.shadow.withValues(alpha: 0.18),
                           blurRadius: 15,
-                          offset: Offset(0, 4),
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
@@ -92,7 +89,7 @@ class _SplashPageState extends State<SplashPage>
                   const Text(
                     'الجملاني للأكسسوارات',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.white,
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
@@ -118,7 +115,7 @@ class _SplashPageState extends State<SplashPage>
                   Text(
                     AppEnv.companyName,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.7),
+                      color: AppColors.white.withValues(alpha: 0.7),
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -152,11 +149,11 @@ class _SplashPageState extends State<SplashPage>
                                       decoration: BoxDecoration(
                                         gradient: const LinearGradient(
                                           colors: [
-                                            Colors.transparent,
-                                            Color(0xFFFED7AA),
+                                            AppColors.transparent,
+                                            AppColors.primaryBorder,
                                             AppColors.primary,
-                                            Color(0xFFFED7AA),
-                                            Colors.transparent,
+                                            AppColors.primaryBorder,
+                                            AppColors.transparent,
                                           ],
                                         ),
                                         borderRadius: BorderRadius.circular(2),
@@ -178,10 +175,12 @@ class _SplashPageState extends State<SplashPage>
                                           width: 6,
                                           height: 2,
                                           decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.25),
-                                            borderRadius:
-                                                BorderRadius.circular(1),
+                                            color: AppColors.white.withValues(
+                                              alpha: 0.25,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              1,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -201,18 +200,21 @@ class _SplashPageState extends State<SplashPage>
                                         Container(
                                           width: 14,
                                           height: 2.5,
-                                          margin:
-                                              const EdgeInsets.only(right: 3),
+                                          margin: const EdgeInsets.only(
+                                            right: 3,
+                                          ),
                                           decoration: BoxDecoration(
                                             gradient: LinearGradient(
                                               colors: [
-                                                Colors.transparent,
-                                                AppColors.primary
-                                                    .withValues(alpha: 0.65),
+                                                AppColors.transparent,
+                                                AppColors.primary.withValues(
+                                                  alpha: 0.65,
+                                                ),
                                               ],
                                             ),
-                                            borderRadius:
-                                                BorderRadius.circular(2),
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
                                           ),
                                         ),
 
@@ -221,8 +223,9 @@ class _SplashPageState extends State<SplashPage>
                                           padding: const EdgeInsets.all(6),
                                           decoration: BoxDecoration(
                                             color: AppColors.primary,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                             boxShadow: [
                                               BoxShadow(
                                                 color: AppColors.primary
@@ -234,7 +237,7 @@ class _SplashPageState extends State<SplashPage>
                                           ),
                                           child: const Icon(
                                             Icons.local_shipping_rounded,
-                                            color: Colors.white,
+                                            color: AppColors.white,
                                             size: 22,
                                           ),
                                         ),
@@ -261,15 +264,16 @@ class _SplashPageState extends State<SplashPage>
                         height: 14,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(AppColors.primary),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppColors.primary,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         'جاري فحص الوردية والاتصال السحابي...',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.65),
+                          color: AppColors.white.withValues(alpha: 0.65),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
                         ),

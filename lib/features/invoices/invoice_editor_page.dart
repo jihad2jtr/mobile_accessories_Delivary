@@ -315,7 +315,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -397,7 +397,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -678,12 +678,12 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
             constraints: const BoxConstraints(maxWidth: 440),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.ofSurface(context),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppColors.ofBorder(context)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: AppColors.shadow.withValues(alpha: 0.04),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),
@@ -696,8 +696,11 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: (isAdmin ? AppColors.info : AppColors.warning)
-                        .withValues(alpha: 0.12),
+                    color:
+                        (isAdmin
+                                ? AppColors.ofInfo(context)
+                                : AppColors.ofWarning(context))
+                            .withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -705,16 +708,18 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                         ? Icons.admin_panel_settings_outlined
                         : Icons.alt_route_rounded,
                     size: 38,
-                    color: isAdmin ? AppColors.info : AppColors.warning,
+                    color: isAdmin
+                        ? AppColors.ofInfo(context)
+                        : AppColors.ofWarning(context),
                   ),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   isAdmin ? 'حساب إدارة النظام' : 'لا توجد رحلة توزيع نشطة',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -723,9 +728,9 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                   isAdmin
                       ? 'أنت مسجّل كمدير نظام. إصدار فواتير البيع الميدانية وخصم المخزون مرتبط بمركبات ورحلات المندوبين اليومية.\n\nيمكنك مراجعة واعتماد وتعديل كافة الفواتير من قائمة الفواتير.'
                       : 'لإصدار فواتير بيع وخصم المنتجات من مخزون السيارة، يجب بدء رحلة التوزيع اليومية أولاً لربط الفاتورة بنشاطك.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.muted,
+                    color: AppColors.ofMuted(context),
                     height: 1.55,
                   ),
                   textAlign: TextAlign.center,
@@ -744,7 +749,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                       ),
                       onPressed: () => _startRouteFromEditor(context, ref),
                       icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                      label: const Text(
+                      label: Text(
                         'بدء رحلة التوزيع الآن',
                         style: TextStyle(
                           fontSize: 14,
@@ -767,7 +772,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                       ),
                       onPressed: () => context.go('/invoices'),
                       icon: const Icon(Icons.receipt_long_outlined, size: 20),
-                      label: const Text(
+                      label: Text(
                         'الانتقال إلى قائمة الفواتير',
                         style: TextStyle(
                           fontSize: 14,
@@ -857,11 +862,13 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
             Container(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(bottom: BorderSide(color: AppColors.border)),
+                color: AppColors.ofSurface(context),
+                border: Border(
+                  bottom: BorderSide(color: AppColors.ofBorder(context)),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
+                    color: AppColors.shadow.withValues(alpha: 0.03),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -890,6 +897,9 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                         height: 48,
                         child: FilledButton.tonalIcon(
                           style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.ofPrimarySoft(context),
+                            foregroundColor: AppColors.ofPrimaryText(context),
+                            backgroundBuilder: AppTheme.flatButtonBackground,
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
@@ -902,11 +912,8 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                             }
                             _openProductPicker(stock);
                           },
-                          icon: const Icon(
-                            Icons.playlist_add_rounded,
-                            size: 18,
-                          ),
-                          label: const Text(
+                          icon: Icon(Icons.playlist_add_rounded, size: 18),
+                          label: Text(
                             'إضافة يدوية',
                             style: TextStyle(
                               fontSize: 11.5,
@@ -977,9 +984,11 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: AppColors.ofSurface(context),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(
+                              color: AppColors.ofBorder(context),
+                            ),
                           ),
                           child: Column(
                             children: [
@@ -992,19 +1001,19 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                   ),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.add_shopping_cart_outlined,
                                   size: 26,
                                   color: AppColors.primary,
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              const Text(
+                              Text(
                                 'لا توجد أصناف في الفاتورة بعد',
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.navy,
+                                  color: AppColors.ofTextPrimary(context),
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -1012,9 +1021,9 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                 stock.isEmpty
                                     ? 'لا يوجد مخزون متاح في سيارتك حالياً'
                                     : 'المخزون المتاح في سيارتك: ${stock.where((r) => r.quantity > 0).length} صنف جاهز للبيع',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
-                                  color: AppColors.muted,
+                                  color: AppColors.ofMuted(context),
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -1054,11 +1063,13 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
             // الشريط السفلي: المجاميع المصغرة + أزرار الإجراءات
             Container(
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                color: AppColors.ofSurface(context),
+                border: Border(
+                  top: BorderSide(color: AppColors.ofBorder(context)),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: AppColors.shadow.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, -3),
                   ),
@@ -1089,7 +1100,9 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
                                 ),
-                                side: const BorderSide(color: AppColors.border),
+                                side: BorderSide(
+                                  color: AppColors.ofBorder(context),
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -1097,12 +1110,12 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                               onPressed: _busy
                                   ? null
                                   : () => _save(thenApprove: false),
-                              child: const Text(
+                              child: Text(
                                 'حفظ مسودة',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.navy,
+                                  color: AppColors.ofTextPrimary(context),
                                 ),
                                 maxLines: 1,
                               ),
@@ -1126,11 +1139,11 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                 elevation: 1,
                               ),
                               onPressed: () => _scanAndPickQuantity(stock),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.qr_code_scanner_rounded,
                                 size: 17,
                               ),
-                              label: const Text(
+                              label: Text(
                                 'مسح باركود',
                                 style: TextStyle(
                                   fontSize: 12,
@@ -1149,6 +1162,8 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.success,
+                                backgroundBuilder:
+                                    AppTheme.flatButtonBackground,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
                                 ),
@@ -1166,14 +1181,11 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                       height: 14,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Colors.white,
+                                        color: AppColors.white,
                                       ),
                                     )
-                                  : const Icon(
-                                      Icons.check_circle_outline,
-                                      size: 16,
-                                    ),
-                              label: const Text(
+                                  : Icon(Icons.check_circle_outline, size: 16),
+                              label: Text(
                                 'اعتماد',
                                 style: TextStyle(
                                   fontSize: 12,
@@ -1221,7 +1233,7 @@ class _ShopSelector extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.ofSurface(context),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isOpen
@@ -1229,8 +1241,10 @@ class _ShopSelector extends StatelessWidget {
                 : (shop == null
                       ? AppColors.primary
                       : (isAutoSelected
-                            ? AppColors.success.withValues(alpha: 0.6)
-                            : AppColors.border)),
+                            ? AppColors.ofSuccess(
+                                context,
+                              ).withValues(alpha: 0.6)
+                            : AppColors.ofBorder(context))),
             width: (isOpen || shop == null || isAutoSelected) ? 1.4 : 1,
           ),
         ),
@@ -1240,14 +1254,19 @@ class _ShopSelector extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: (isAutoSelected ? AppColors.success : AppColors.primary)
-                    .withValues(alpha: 0.12),
+                color:
+                    (isAutoSelected
+                            ? AppColors.ofSuccess(context)
+                            : AppColors.primary)
+                        .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Icon(
                 Icons.storefront_outlined,
                 size: 16,
-                color: isAutoSelected ? AppColors.success : AppColors.primary,
+                color: isAutoSelected
+                    ? AppColors.ofSuccess(context)
+                    : AppColors.primary,
               ),
             ),
             const SizedBox(width: 8),
@@ -1266,7 +1285,7 @@ class _ShopSelector extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             color: shop == null
                                 ? AppColors.primary
-                                : AppColors.navy,
+                                : AppColors.ofTextPrimary(context),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1280,13 +1299,15 @@ class _ShopSelector extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.success.withValues(alpha: 0.12),
+                            color: AppColors.ofSuccess(
+                              context,
+                            ).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Text(
+                          child: Text(
                             'الأقرب',
                             style: TextStyle(
-                              color: AppColors.success,
+                              color: AppColors.ofSuccess(context),
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1310,8 +1331,10 @@ class _ShopSelector extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       color: isAutoSelected
-                          ? AppColors.success
-                          : (isOpen ? AppColors.primary : AppColors.muted),
+                          ? AppColors.ofSuccess(context)
+                          : (isOpen
+                                ? AppColors.primary
+                                : AppColors.ofMuted(context)),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1321,7 +1344,7 @@ class _ShopSelector extends StatelessWidget {
             ),
             Icon(
               isOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-              color: isOpen ? AppColors.primary : AppColors.muted,
+              color: isOpen ? AppColors.primary : AppColors.ofMuted(context),
               size: 22,
             ),
           ],
@@ -1351,10 +1374,12 @@ class _LineEditor extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: overStock ? AppColors.danger : AppColors.border,
+          color: overStock
+              ? AppColors.ofDanger(context)
+              : AppColors.ofBorder(context),
         ),
       ),
       child: Column(
@@ -1376,10 +1401,10 @@ class _LineEditor extends StatelessWidget {
                       line.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
+                        color: AppColors.ofTextPrimary(context),
                       ),
                     ),
                     Text(
@@ -1393,7 +1418,9 @@ class _LineEditor extends StatelessWidget {
                       ].join(' · '),
                       style: TextStyle(
                         fontSize: 10,
-                        color: overStock ? AppColors.danger : AppColors.muted,
+                        color: overStock
+                            ? AppColors.ofDanger(context)
+                            : AppColors.ofMuted(context),
                         fontWeight: overStock
                             ? FontWeight.w700
                             : FontWeight.w400,
@@ -1405,9 +1432,13 @@ class _LineEditor extends StatelessWidget {
               InkWell(
                 onTap: onRemove,
                 borderRadius: BorderRadius.circular(4),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.all(4),
-                  child: Icon(Icons.close, size: 16, color: AppColors.muted),
+                  child: Icon(
+                    Icons.close,
+                    size: 16,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
               ),
             ],
@@ -1431,7 +1462,7 @@ class _LineEditor extends StatelessWidget {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     fontFeatures: [FontFeature.tabularFigures()],
@@ -1443,13 +1474,15 @@ class _LineEditor extends StatelessWidget {
                       vertical: 5,
                     ),
                     prefixText: 'س: ',
-                    prefixStyle: const TextStyle(
+                    prefixStyle: TextStyle(
                       fontSize: 10,
-                      color: AppColors.muted,
+                      color: AppColors.ofMuted(context),
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(
+                        color: AppColors.ofBorder(context),
+                      ),
                     ),
                   ),
                   onChanged: (v) {
@@ -1461,10 +1494,10 @@ class _LineEditor extends StatelessWidget {
               const Spacer(),
               Text(
                 Fmt.moneyWithCurrency(line.total),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+                  color: AppColors.ofTextPrimary(context),
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -1487,7 +1520,7 @@ class _QtyStepper extends StatelessWidget {
     return Container(
       height: 28,
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.ofBorder(context)),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
@@ -1500,10 +1533,10 @@ class _QtyStepper extends StatelessWidget {
             child: Text(
               '$value',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 12.5,
-                color: AppColors.navy,
+                color: AppColors.ofTextPrimary(context),
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -1547,9 +1580,11 @@ class _CompactTotalsRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: AppColors.ofBg(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: AppColors.ofBorder(context).withValues(alpha: 0.7),
+        ),
       ),
       child: Row(
         children: [
@@ -1558,23 +1593,26 @@ class _CompactTotalsRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'المجموع',
-                style: TextStyle(fontSize: 9.5, color: AppColors.muted),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: AppColors.ofMuted(context),
+                ),
               ),
               Text(
                 Fmt.money(subtotal),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
+                  color: AppColors.ofTextPrimary(context),
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
           const SizedBox(width: 8),
-          Container(height: 22, width: 1, color: AppColors.border),
+          Container(height: 22, width: 1, color: AppColors.ofBorder(context)),
           const SizedBox(width: 8),
 
           // الخصم
@@ -1582,9 +1620,12 @@ class _CompactTotalsRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'الخصم',
-                style: TextStyle(fontSize: 9.5, color: AppColors.muted),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: AppColors.ofMuted(context),
+                ),
               ),
               SizedBox(
                 width: 58,
@@ -1598,11 +1639,11 @@ class _CompactTotalsRow extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: discountValue > 0
-                        ? AppColors.danger
-                        : AppColors.navy,
+                        ? AppColors.ofDanger(context)
+                        : AppColors.ofTextPrimary(context),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                     border: InputBorder.none,
@@ -1615,7 +1656,7 @@ class _CompactTotalsRow extends StatelessWidget {
           ),
 
           const Spacer(),
-          Container(height: 22, width: 1, color: AppColors.border),
+          Container(height: 22, width: 1, color: AppColors.ofBorder(context)),
           const SizedBox(width: 8),
 
           // الإجمالي
@@ -1623,20 +1664,20 @@ class _CompactTotalsRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'الإجمالي الصافي',
                 style: TextStyle(
                   fontSize: 9.5,
-                  color: AppColors.muted,
+                  color: AppColors.ofMuted(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 Fmt.moneyWithCurrency(total),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w900,
-                  color: AppColors.success,
+                  color: AppColors.ofSuccess(context),
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -1713,7 +1754,7 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppColors.ofBorder(context),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1723,9 +1764,9 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: AppColors.ofBg(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.ofBorder(context)),
                 ),
                 child: Row(
                   children: [
@@ -1741,10 +1782,10 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                         children: [
                           Text(
                             widget.row.productName,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
+                              color: AppColors.ofTextPrimary(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1757,9 +1798,9 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                               'متوفر: ${widget.row.quantity}',
                               Fmt.moneyWithCurrency(_price),
                             ].join(' · '),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.muted,
+                              color: AppColors.ofMuted(context),
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                             maxLines: 1,
@@ -1775,7 +1816,7 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                 const SizedBox(height: 6),
                 Text(
                   'الصنف مضاف مسبقاً للفاتورة (الكمية الحالية: ${widget.existingQty})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.primary,
                     fontWeight: FontWeight.w600,
@@ -1792,9 +1833,9 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                   horizontal: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppColors.ofSurface(context),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.ofBorder(context)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1818,13 +1859,13 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                         controller: _qtyCtrl,
                         keyboardType: TextInputType.number,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.navy,
+                          color: AppColors.ofTextPrimary(context),
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
                           isDense: true,
@@ -1874,7 +1915,7 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                               fontWeight: FontWeight.w700,
                               color: _qty == q
                                   ? AppColors.primary
-                                  : AppColors.navy,
+                                  : AppColors.ofTextPrimary(context),
                             ),
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             onPressed: () => _setQty(q),
@@ -1883,7 +1924,7 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                         ),
                     ActionChip(
                       label: Text('الكل (${widget.row.quantity})'),
-                      labelStyle: const TextStyle(
+                      labelStyle: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
@@ -1904,26 +1945,26 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: AppColors.ofBg(context),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'إجمالي الصنف:',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.muted,
+                        color: AppColors.ofMuted(context),
                       ),
                     ),
                     Text(
                       Fmt.moneyWithCurrency(total),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.navy,
+                        color: AppColors.ofTextPrimary(context),
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -1952,7 +1993,7 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                         });
                       },
                       icon: const Icon(Icons.check, size: 18),
-                      label: const Text(
+                      label: Text(
                         'تأكيد وإضافة',
                         style: TextStyle(
                           fontSize: 12.5,
@@ -1979,7 +2020,7 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
                         });
                       },
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
-                      label: const Text(
+                      label: Text(
                         'تأكيد ومسح آخر',
                         style: TextStyle(
                           fontSize: 11.5,
@@ -2025,9 +2066,9 @@ class _PaymentSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.ofBorder(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2036,24 +2077,27 @@ class _PaymentSection extends StatelessWidget {
           Row(
             children: [
               _buildStatusButton(
+                context,
                 status: PaymentStatus.unpaid,
                 label: 'غير مدفوعة',
                 icon: Icons.cancel_outlined,
-                activeColor: AppColors.warning,
+                activeColor: AppColors.ofWarning(context),
               ),
               const SizedBox(width: 6),
               _buildStatusButton(
+                context,
                 status: PaymentStatus.partial,
                 label: 'مدفوعة جزئياً',
                 icon: Icons.timelapse_rounded,
-                activeColor: AppColors.info,
+                activeColor: AppColors.ofInfo(context),
               ),
               const SizedBox(width: 6),
               _buildStatusButton(
+                context,
                 status: PaymentStatus.paid,
                 label: 'مدفوعة',
                 icon: Icons.check_circle_outline_rounded,
-                activeColor: AppColors.success,
+                activeColor: AppColors.ofSuccess(context),
               ),
             ],
           ),
@@ -2073,7 +2117,7 @@ class _PaymentSection extends StatelessWidget {
                         decimal: true,
                       ),
                       textAlign: TextAlign.start,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -2085,15 +2129,17 @@ class _PaymentSection extends StatelessWidget {
                           vertical: 8,
                         ),
                         labelText: 'المدفوع',
-                        labelStyle: const TextStyle(fontSize: 11),
+                        labelStyle: TextStyle(fontSize: 11),
                         suffixText: 'ر.ي',
-                        suffixStyle: const TextStyle(
+                        suffixStyle: TextStyle(
                           fontSize: 11,
-                          color: AppColors.muted,
+                          color: AppColors.ofMuted(context),
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: AppColors.border),
+                          borderSide: BorderSide(
+                            color: AppColors.ofBorder(context),
+                          ),
                         ),
                       ),
                     ),
@@ -2106,29 +2152,33 @@ class _PaymentSection extends StatelessWidget {
                     height: 38,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.08),
+                      color: AppColors.ofDanger(
+                        context,
+                      ).withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: AppColors.danger.withValues(alpha: 0.25),
+                        color: AppColors.ofDanger(
+                          context,
+                        ).withValues(alpha: 0.25),
                       ),
                     ),
                     alignment: Alignment.center,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'المتبقي:',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: AppColors.danger,
+                            color: AppColors.ofDanger(context),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         Text(
                           Fmt.moneyWithCurrency(remaining),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.danger,
+                            color: AppColors.ofDanger(context),
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -2147,18 +2197,18 @@ class _PaymentSection extends StatelessWidget {
             height: 38,
             child: TextField(
               controller: notes,
-              style: const TextStyle(fontSize: 12.5),
+              style: TextStyle(fontSize: 12.5),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'ملاحظات على الفاتورة (اختياري)...',
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 12,
-                  color: AppColors.muted,
+                  color: AppColors.ofMuted(context),
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.edit_note_rounded,
                   size: 18,
-                  color: AppColors.muted,
+                  color: AppColors.ofMuted(context),
                 ),
                 prefixIconConstraints: const BoxConstraints(
                   minWidth: 32,
@@ -2169,21 +2219,18 @@ class _PaymentSection extends StatelessWidget {
                   vertical: 8,
                 ),
                 filled: true,
-                fillColor: AppColors.background,
+                fillColor: AppColors.ofBg(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.border),
+                  borderSide: BorderSide(color: AppColors.ofBorder(context)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: AppColors.border),
+                  borderSide: BorderSide(color: AppColors.ofBorder(context)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.2,
-                  ),
+                  borderSide: BorderSide(color: AppColors.primary, width: 1.2),
                 ),
               ),
             ),
@@ -2193,7 +2240,8 @@ class _PaymentSection extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusButton({
+  Widget _buildStatusButton(
+    BuildContext context, {
     required PaymentStatus status,
     required String label,
     required IconData icon,
@@ -2204,7 +2252,7 @@ class _PaymentSection extends StatelessWidget {
       child: Material(
         color: isSelected
             ? activeColor.withValues(alpha: 0.12)
-            : Colors.transparent,
+            : AppColors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: () {
@@ -2217,7 +2265,7 @@ class _PaymentSection extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: isSelected ? activeColor : AppColors.border,
+                color: isSelected ? activeColor : AppColors.ofBorder(context),
                 width: isSelected ? 1.5 : 1,
               ),
             ),
@@ -2228,7 +2276,7 @@ class _PaymentSection extends StatelessWidget {
                 Icon(
                   icon,
                   size: 14,
-                  color: isSelected ? activeColor : AppColors.muted,
+                  color: isSelected ? activeColor : AppColors.ofMuted(context),
                 ),
                 const SizedBox(width: 4),
                 Flexible(
@@ -2239,7 +2287,9 @@ class _PaymentSection extends StatelessWidget {
                       fontWeight: isSelected
                           ? FontWeight.w800
                           : FontWeight.w600,
-                      color: isSelected ? activeColor : AppColors.muted,
+                      color: isSelected
+                          ? activeColor
+                          : AppColors.ofMuted(context),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2331,12 +2381,12 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: AppColors.shadow.withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -2354,17 +2404,17 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                   child: TextField(
                     controller: _searchCtrl,
                     onChanged: (v) => setState(() => _q = v),
-                    style: const TextStyle(fontSize: 12.5),
+                    style: TextStyle(fontSize: 12.5),
                     decoration: InputDecoration(
                       hintText: 'ابحث باسم المحل أو المنطقة...',
-                      hintStyle: const TextStyle(
+                      hintStyle: TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.muted,
+                        color: AppColors.ofMuted(context),
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search,
                         size: 18,
-                        color: AppColors.muted,
+                        color: AppColors.ofMuted(context),
                       ),
                       suffixIcon: _q.isNotEmpty
                           ? IconButton(
@@ -2381,18 +2431,22 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                         vertical: 8,
                       ),
                       filled: true,
-                      fillColor: AppColors.background,
+                      fillColor: AppColors.ofBg(context),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(
+                          color: AppColors.ofBorder(context),
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(
+                          color: AppColors.ofBorder(context),
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.primary),
+                        borderSide: BorderSide(color: AppColors.primary),
                       ),
                     ),
                   ),
@@ -2406,14 +2460,14 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                   height: 38,
                   width: 38,
                   decoration: BoxDecoration(
-                    color: AppColors.background,
+                    color: AppColors.ofBg(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppColors.ofBorder(context)),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close,
                     size: 18,
-                    color: AppColors.muted,
+                    color: AppColors.ofMuted(context),
                   ),
                 ),
               ),
@@ -2423,12 +2477,15 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 280),
             child: list.isEmpty
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
                     child: Center(
                       child: Text(
                         'لا توجد نتائج',
-                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.ofMuted(context),
+                        ),
                       ),
                     ),
                   )
@@ -2437,7 +2494,7 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                     padding: EdgeInsets.zero,
                     itemCount: list.length,
                     separatorBuilder: (context, index) =>
-                        const Divider(height: 1, color: AppColors.divider),
+                        Divider(height: 1, color: AppColors.ofDivider(context)),
                     itemBuilder: (context, i) {
                       final s = list[i];
                       final dist = distances[s.id];
@@ -2455,7 +2512,7 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? AppColors.primary.withValues(alpha: 0.08)
-                                : Colors.transparent,
+                                : AppColors.transparent,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -2491,7 +2548,9 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                                   : FontWeight.w600,
                                               color: isSelected
                                                   ? AppColors.primary
-                                                  : AppColors.navy,
+                                                  : AppColors.ofTextPrimary(
+                                                      context,
+                                                    ),
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -2514,7 +2573,7 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                                     .withValues(alpha: 0.4),
                                               ),
                                             ),
-                                            child: const Text(
+                                            child: Text(
                                               'الأقرب إليك',
                                               style: TextStyle(
                                                 fontSize: 9.5,
@@ -2536,9 +2595,9 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                             s.phone!.isNotEmpty)
                                           s.phone!,
                                       ].join(' · '),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10.5,
-                                        color: AppColors.muted,
+                                        color: AppColors.ofMuted(context),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -2558,7 +2617,7 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                         ? AppColors.accent.withValues(
                                             alpha: 0.1,
                                           )
-                                        : AppColors.surfaceSubtle,
+                                        : AppColors.ofSurfaceSubtle(context),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Row(
@@ -2569,7 +2628,9 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                         size: 10,
                                         color: isNearest
                                             ? AppColors.accent
-                                            : AppColors.textSecondary,
+                                            : AppColors.ofTextSecondary(
+                                                context,
+                                              ),
                                       ),
                                       const SizedBox(width: 2),
                                       Text(
@@ -2579,7 +2640,9 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                           fontWeight: FontWeight.w600,
                                           color: isNearest
                                               ? AppColors.accent
-                                              : AppColors.textSecondary,
+                                              : AppColors.ofTextSecondary(
+                                                  context,
+                                                ),
                                         ),
                                       ),
                                     ],
@@ -2590,16 +2653,16 @@ class _ShopDropdownPanelState extends State<_ShopDropdownPanel> {
                                 const SizedBox(width: 6),
                                 Text(
                                   'دين: ${Fmt.money(s.previousDebt)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10.5,
-                                    color: AppColors.danger,
+                                    color: AppColors.ofDanger(context),
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ],
                               if (isSelected) ...[
                                 const SizedBox(width: 4),
-                                const Icon(
+                                Icon(
                                   Icons.check,
                                   size: 18,
                                   color: AppColors.primary,
@@ -2726,7 +2789,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                       ),
                     IconButton(
                       tooltip: 'مسح الباركود بالكاميرا',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.qr_code_scanner_rounded,
                         color: AppColors.primary,
                       ),
@@ -2787,7 +2850,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                 ),
                 isDense: true,
                 filled: true,
-                fillColor: AppColors.background,
+                fillColor: AppColors.ofBg(context),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 10,
@@ -2820,14 +2883,14 @@ class _ProductPickerState extends State<_ProductPicker> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? AppColors.primary.withValues(alpha: 0.05)
-                              : AppColors.surface,
+                              : AppColors.ofSurface(context),
                           borderRadius: BorderRadius.circular(
                             AppTheme.radiusSmall,
                           ),
                           border: Border.all(
                             color: isSelected
                                 ? AppColors.primary.withValues(alpha: 0.4)
-                                : AppColors.border,
+                                : AppColors.ofBorder(context),
                             width: isSelected ? 1.4 : 1,
                           ),
                         ),
@@ -2841,10 +2904,10 @@ class _ProductPickerState extends State<_ProductPicker> {
                             size: 38,
                             borderRadius: 8,
                             color: r.isLow
-                                ? AppColors.warning
+                                ? AppColors.ofWarning(context)
                                 : (isSelected
                                       ? AppColors.primary
-                                      : AppColors.success),
+                                      : AppColors.ofSuccess(context)),
                           ),
                           title: Text(
                             r.productName,
@@ -2855,7 +2918,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                                   : FontWeight.w600,
                               color: isSelected
                                   ? AppColors.primary
-                                  : AppColors.navy,
+                                  : AppColors.ofTextPrimary(context),
                             ),
                           ),
                           subtitle: Text(
@@ -2866,9 +2929,9 @@ class _ProductPickerState extends State<_ProductPicker> {
                                 'بار: ${r.barcode}',
                               if ((r.sku ?? '').isNotEmpty) 'رمز: ${r.sku}',
                             ].join(' · '),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.muted,
+                              color: AppColors.ofMuted(context),
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -2895,7 +2958,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                                           setState(() {});
                                         },
                                         borderRadius: BorderRadius.circular(6),
-                                        child: const Padding(
+                                        child: Padding(
                                           padding: EdgeInsets.all(6),
                                           child: Icon(
                                             Icons.remove,
@@ -2910,7 +2973,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                                         ),
                                         child: Text(
                                           '$qty',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w800,
                                             color: AppColors.primary,
@@ -2941,7 +3004,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                                             Icons.add,
                                             size: 16,
                                             color: qty >= r.quantity
-                                                ? AppColors.muted
+                                                ? AppColors.ofMuted(context)
                                                 : AppColors.primary,
                                           ),
                                         ),
@@ -2954,6 +3017,8 @@ class _ProductPickerState extends State<_ProductPicker> {
                                     backgroundColor: AppColors.primary
                                         .withValues(alpha: 0.08),
                                     foregroundColor: AppColors.primary,
+                                    backgroundBuilder:
+                                        AppTheme.flatButtonBackground,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                       vertical: 4,
@@ -2965,7 +3030,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                                     ),
                                   ),
                                   icon: const Icon(Icons.add, size: 16),
-                                  label: const Text(
+                                  label: Text(
                                     'إضافة',
                                     style: TextStyle(
                                       fontSize: 12,
@@ -2999,11 +3064,13 @@ class _ProductPickerState extends State<_ProductPicker> {
           Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.border)),
+              color: AppColors.ofSurface(context),
+              border: Border(
+                top: BorderSide(color: AppColors.ofBorder(context)),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: AppColors.shadow.withValues(alpha: 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, -3),
                 ),
@@ -3020,7 +3087,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                           children: [
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.shopping_bag_outlined,
                                   size: 16,
                                   color: AppColors.primary,
@@ -3028,10 +3095,10 @@ class _ProductPickerState extends State<_ProductPicker> {
                                 const SizedBox(width: 4),
                                 Text(
                                   '$_totalSelectedCount ${_totalSelectedCount == 1 ? 'صنف' : 'أصناف'} في الفاتورة',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.navy,
+                                    color: AppColors.ofTextPrimary(context),
                                   ),
                                 ),
                               ],
@@ -3039,10 +3106,10 @@ class _ProductPickerState extends State<_ProductPicker> {
                             const SizedBox(height: 2),
                             Text(
                               Fmt.moneyWithCurrency(_totalSelectedPrice),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.success,
+                                color: AppColors.ofSuccess(context),
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -3064,7 +3131,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                             Navigator.of(context).pop();
                           },
                           icon: const Icon(Icons.check, size: 18),
-                          label: const Text(
+                          label: Text(
                             'تأكيد وإضافة',
                             style: TextStyle(fontWeight: FontWeight.w800),
                           ),
@@ -3102,7 +3169,7 @@ class _SheetHandle extends StatelessWidget {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: AppColors.border,
+            color: AppColors.ofBorder(context),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -3110,10 +3177,10 @@ class _SheetHandle extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+              color: AppColors.ofTextPrimary(context),
             ),
           ),
         ),
