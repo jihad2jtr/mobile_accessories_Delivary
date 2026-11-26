@@ -37,28 +37,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
-    redirect: (context, state) {
+    redirect: (_, state) {
       final auth = ref.read(authControllerProvider);
-      final location = state.matchedLocation;
-      final onAuthRoute = location == '/login' || location == '/register';
-      final profile = auth.valueOrNull;
-
-      // لم تُقرأ الجلسة بعد، أو عملية دخول/تسجيل جارية: أبقِ المستخدم حيث هو.
-      if (profile == null && auth.isLoading) {
-        if (location == '/' || onAuthRoute) return null;
-        return '/';
-      }
-
-      // غير مسجّل الدخول: مسموح فقط بصفحات الدخول.
-      if (profile == null) {
-        return onAuthRoute ? null : '/login';
-      }
-
-      // مسجّل الدخول: امنعه من العودة لصفحات الدخول أو شاشة البداية.
-      if (onAuthRoute || location == '/') {
-        return profile.isAdmin ? '/dashboard' : '/home';
-      }
-      return null;
+      return resolveAuthRedirect(
+        profile: auth.valueOrNull,
+        isLoading: auth.isLoading,
+        location: state.matchedLocation,
+      );
     },
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashPage()),
@@ -130,6 +115,37 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
   );
 });
+
+String? resolveAuthRedirect({
+  required Profile? profile,
+  required bool isLoading,
+  required String location,
+}) {
+  final onAuthRoute = location == '/login' || location == '/register';
+
+  // لم تُقرأ الجلسة بعد، أو عملية دخول/تسجيل جارية: أبقِ المستخدم حيث هو.
+  if (profile == null && isLoading) {
+    if (location == '/' || onAuthRoute) return null;
+    return '/';
+  }
+
+  // غير مسجّل الدخول: مسموح فقط بصفحات الدخول.
+  if (profile == null) {
+    return onAuthRoute ? null : '/login';
+  }
+
+  // مسجّل الدخول: امنعه من العودة لصفحات الدخول أو شاشة البداية.
+  if (onAuthRoute || location == '/') {
+    return profile.isAdmin ? '/dashboard' : '/home';
+  }
+
+  // صفحات المندوب الخاصة غير متاحة للإدارة.
+  if (profile.isAdmin && (location == '/invoices' || location == '/stock')) {
+    return '/dashboard';
+  }
+
+  return null;
+}
 
 /// يُبلِّغ الـ Router بأي تغيير في حالة المصادقة لإعادة تقييم التحويلات.
 class _AuthRefreshListenable extends ChangeNotifier {

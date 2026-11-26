@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:masar/app/router.dart';
 import 'package:masar/core/constants/enums.dart';
 import 'package:masar/core/theme/app_colors.dart';
 import 'package:masar/core/theme/app_theme.dart';
@@ -9,10 +10,61 @@ import 'package:masar/core/utils/ui_helpers.dart';
 import 'package:masar/data/models/user_models.dart';
 import 'package:masar/features/admin/users_page.dart';
 import 'package:masar/features/auth/login_page.dart';
+import 'package:masar/features/shell/app_shell.dart';
+import 'package:masar/state/auth_controller.dart';
 import 'package:masar/state/data_providers.dart';
 import 'package:masar/widgets/app_widgets.dart';
 
 void main() {
+  test('distributor-only routes are blocked for admins', () {
+    const admin = Profile(
+      id: 'admin-1',
+      fullName: 'مدير النظام',
+      role: UserRole.admin,
+      isActive: true,
+    );
+
+    for (final location in ['/invoices', '/stock']) {
+      expect(
+        resolveAuthRedirect(
+          profile: admin,
+          isLoading: false,
+          location: location,
+        ),
+        '/dashboard',
+      );
+    }
+
+    expect(
+      resolveAuthRedirect(
+        profile: admin,
+        isLoading: false,
+        location: '/orders',
+      ),
+      isNull,
+    );
+  });
+
+  test('distributors retain access to their invoices and stock', () {
+    const distributor = Profile(
+      id: 'distributor-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+    );
+
+    for (final location in ['/invoices', '/stock']) {
+      expect(
+        resolveAuthRedirect(
+          profile: distributor,
+          isLoading: false,
+          location: location,
+        ),
+        isNull,
+      );
+    }
+  });
+
   testWidgets('يبني الثيم الأساسي ويعرض المحتوى العربي', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -281,6 +333,41 @@ void main() {
       find.text('هل تريد تسجيل الخروج الآن؟'),
     );
     expect(message.style?.color, AppColors.darkTextSecondary);
+  });
+
+  testWidgets('sidebar shows a flat list without section headers', (
+    tester,
+  ) async {
+    const admin = Profile(
+      id: 'admin-1',
+      fullName: 'مدير النظام',
+      role: UserRole.admin,
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(admin),
+          myContextProvider.overrideWith((ref) async => const MyContext()),
+          unreadNotificationsProvider.overrideWith((ref) async => 0),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(
+            body: AppDropdownMenuCard(currentLocation: '/dashboard'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('العمليات والمبيعات'), findsNothing);
+    expect(find.text('الأدوات والإعدادات'), findsNothing);
+    expect(find.text('الرئيسية'), findsOneWidget);
+    expect(find.text('التنبيهات'), findsOneWidget);
+    expect(find.text('إعدادات الطابعة'), findsOneWidget);
+    expect(find.text('الملف الشخصي'), findsOneWidget);
   });
 
   testWidgets('users page text adapts to the dark theme', (tester) async {

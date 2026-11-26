@@ -663,10 +663,6 @@ class AppDropdownMenuCard extends ConsumerStatefulWidget {
 }
 
 class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
-  bool _operationsExpanded = true;
-  bool _toolsExpanded = false;
-  String? _lastLocation;
-
   // الصفحات المتاحة من الشاشة الرئيسية لا تتكرر في القائمة الجانبية.
   static const _adminHomeRoutes = <String>{
     '/orders',
@@ -690,33 +686,6 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     '/printer',
   };
 
-  void _syncExpandedSections(String location) {
-    if (_lastLocation == location) return;
-    _lastLocation = location;
-
-    final isOps =
-        location == '/home' ||
-        location == '/dashboard' ||
-        location == '/invoices' ||
-        location.startsWith('/invoices/') ||
-        location == '/stock' ||
-        location == '/shops' ||
-        location.startsWith('/shop/') ||
-        location == '/live-map' ||
-        location == '/expenses';
-
-    final isTools =
-        location == '/notifications' ||
-        location == '/printer' ||
-        location == '/profile';
-
-    if (isOps) {
-      _operationsExpanded = true;
-    } else if (isTools) {
-      _toolsExpanded = true;
-    }
-  }
-
   void _navigate(String path, {bool push = false}) {
     if (widget.onNavigate != null) {
       widget.onNavigate!(path, push: push);
@@ -734,24 +703,11 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
   Widget build(BuildContext context) {
     final profile = ref.watch(currentProfileProvider);
     final ctxAsync = ref.watch(myContextProvider);
-    final ctx = ctxAsync.valueOrNull;
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final location = widget.currentLocation ?? '';
     final isAdmin = profile?.isAdmin ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    _syncExpandedSections(location);
-
-    // قراءة البيانات الحية للشارات السريعة
-    final vehicleId = ctx?.vehicle?.id;
-    final stockRows = vehicleId != null
-        ? ref.watch(vehicleStockProvider(vehicleId)).valueOrNull
-        : null;
-    final stockCount = stockRows?.length ?? 0;
-    final myInvoices = profile?.id != null
-        ? ref.watch(myInvoicesProvider(profile!.id)).valueOrNull
-        : null;
-    final invoicesCount = myInvoices?.length ?? 0;
     final homeRoutes = isAdmin ? _adminHomeRoutes : _distributorHomeRoutes;
 
     return Container(
@@ -790,101 +746,48 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                   vertical: 8,
                 ),
                 children: [
-                  // 1. قسم العمليات والمبيعات (منسدل)
-                  _DropdownSection(
-                    title: 'العمليات والمبيعات',
-                    icon: Icons.storefront_rounded,
-                    isExpanded: _operationsExpanded,
-                    onToggle: () {
-                      setState(() {
-                        _operationsExpanded = !_operationsExpanded;
-                      });
-                    },
-                    children: [
-                      _CompactDrawerTile(
-                        icon: Icons.dashboard_rounded,
-                        title: 'الرئيسية',
-                        isSelected:
-                            location == '/home' || location == '/dashboard',
-                        onTap: () =>
-                            _navigate(isAdmin ? '/dashboard' : '/home'),
-                      ),
-                      if (!homeRoutes.contains('/invoices'))
-                        _CompactDrawerTile(
-                          icon: Icons.receipt_long_rounded,
-                          title: 'فواتيري',
-                          badgeText: invoicesCount > 0
-                              ? '$invoicesCount'
-                              : null,
-                          badgeColor: AppColors.purple,
-                          badgeBgColor: AppColors.purpleSoft,
-                          isSelected: location == '/invoices',
-                          onTap: () => _navigate('/invoices'),
-                        ),
-                      if (!homeRoutes.contains('/stock'))
-                        _CompactDrawerTile(
-                          icon: Icons.inventory_2_rounded,
-                          title: 'مخزوني',
-                          badgeText: stockCount > 0 ? '$stockCount' : null,
-                          badgeColor: AppColors.primary,
-                          badgeBgColor: AppColors.primarySoft,
-                          isSelected: location == '/stock',
-                          onTap: () => _navigate('/stock'),
-                        ),
-                    ],
+                  _CompactDrawerTile(
+                    icon: Icons.dashboard_rounded,
+                    title: 'الرئيسية',
+                    isSelected: location == '/home' || location == '/dashboard',
+                    onTap: () => _navigate(isAdmin ? '/dashboard' : '/home'),
                   ),
-
-                  const SizedBox(height: 6),
-
-                  // 2. قسم الأدوات والإعدادات (منسدل)
-                  _DropdownSection(
-                    title: 'الأدوات والإعدادات',
-                    icon: Icons.tune_rounded,
-                    isExpanded: _toolsExpanded,
-                    onToggle: () {
-                      setState(() {
-                        _toolsExpanded = !_toolsExpanded;
-                      });
+                  if (!homeRoutes.contains('/notifications'))
+                    _CompactDrawerTile(
+                      icon: Icons.notifications_rounded,
+                      title: 'التنبيهات',
+                      badgeText: unread > 0 ? '$unread' : null,
+                      badgeColor: AppColors.danger,
+                      badgeBgColor: AppColors.dangerSoft,
+                      isSelected: location == '/notifications',
+                      onTap: () => _navigate('/notifications', push: true),
+                    ),
+                  if (!homeRoutes.contains('/printer'))
+                    _CompactDrawerTile(
+                      icon: Icons.print_rounded,
+                      title: 'إعدادات الطابعة',
+                      badgeText: 'متصل',
+                      badgeColor: AppColors.success,
+                      badgeBgColor: AppColors.successSoft,
+                      isSelected: location == '/printer',
+                      onTap: () => _navigate('/printer', push: true),
+                    ),
+                  _CompactDrawerTile(
+                    icon: Icons.person_rounded,
+                    title: 'الملف الشخصي',
+                    isSelected: location == '/profile',
+                    onTap: () => _navigate('/profile'),
+                  ),
+                  _CompactDrawerTile(
+                    icon: isDark
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
+                    title: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
+                    isSelected: false,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref.read(themeModeProvider.notifier).toggle();
                     },
-                    children: [
-                      if (!homeRoutes.contains('/notifications'))
-                        _CompactDrawerTile(
-                          icon: Icons.notifications_rounded,
-                          title: 'التنبيهات',
-                          badgeText: unread > 0 ? '$unread' : null,
-                          badgeColor: AppColors.danger,
-                          badgeBgColor: AppColors.dangerSoft,
-                          isSelected: location == '/notifications',
-                          onTap: () => _navigate('/notifications', push: true),
-                        ),
-                      if (!homeRoutes.contains('/printer'))
-                        _CompactDrawerTile(
-                          icon: Icons.print_rounded,
-                          title: 'إعدادات الطابعة',
-                          badgeText: 'متصل',
-                          badgeColor: AppColors.success,
-                          badgeBgColor: AppColors.successSoft,
-                          isSelected: location == '/printer',
-                          onTap: () => _navigate('/printer', push: true),
-                        ),
-                      _CompactDrawerTile(
-                        icon: Icons.person_rounded,
-                        title: 'الملف الشخصي',
-                        isSelected: location == '/profile',
-                        onTap: () => _navigate('/profile'),
-                      ),
-                      _CompactDrawerTile(
-                        icon: isDark
-                            ? Icons.light_mode_rounded
-                            : Icons.dark_mode_rounded,
-                        title: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
-                        isSelected: false,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          ref.read(themeModeProvider.notifier).toggle();
-                        },
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -935,37 +838,43 @@ class _DropdownMenuHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: AppColors.darkSlate,
-                        width: 0.8,
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: AppColors.darkSlate,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        fit: BoxFit.contain,
                       ),
                     ),
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      fit: BoxFit.contain,
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: Text(
+                        'الجملاني للأكسسوارات',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'الجملاني للأكسسوارات',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               InkWell(
                 onTap: () => Navigator.pop(context),
@@ -1080,95 +989,6 @@ class _DropdownMenuHeader extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _DropdownSection extends StatelessWidget {
-  const _DropdownSection({
-    required this.title,
-    required this.icon,
-    required this.isExpanded,
-    required this.onToggle,
-    required this.children,
-  });
-
-  final String title;
-  final IconData icon;
-  final bool isExpanded;
-  final VoidCallback onToggle;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // عنوان القسم القابل للطي
-        Material(
-          color: AppColors.transparent,
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onToggle();
-            },
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: isExpanded
-                        ? AppColors.primaryLight
-                        : AppColors.onDarkMuted,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: isExpanded
-                            ? AppColors.white
-                            : AppColors.onDarkMuted,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ),
-                  AnimatedRotation(
-                    turns: isExpanded ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: AppColors.onDarkMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // محتوى القسم المنسدل
-        AnimatedCrossFade(
-          firstChild: const SizedBox(width: double.infinity),
-          secondChild: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 4, bottom: 2),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-          crossFadeState: isExpanded
-              ? CrossFadeState.showSecond
-              : CrossFadeState.showFirst,
-          duration: const Duration(milliseconds: 200),
-          sizeCurve: Curves.easeOutCubic,
-        ),
-      ],
     );
   }
 }
