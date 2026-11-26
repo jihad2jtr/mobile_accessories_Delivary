@@ -761,7 +761,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                     icon: Icons.person_rounded,
                     title: 'الملف الشخصي',
                     isSelected: location == '/profile',
-                    onTap: () => _navigate('/profile'),
+                    onTap: () => _navigate('/profile', push: true),
                   ),
                   _CompactDrawerTile(
                     icon: isDark

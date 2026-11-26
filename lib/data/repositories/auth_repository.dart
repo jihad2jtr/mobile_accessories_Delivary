@@ -100,6 +100,13 @@ class AuthRepository {
     });
   }
 
+  /// حذف مستخدم (الإدارة فقط)
+  Future<void> deleteUser(String userId) async {
+    await _client.rpc('admin_delete_user', params: {
+      'p_user_id': userId,
+    });
+  }
+
   /// حفظ رمز جهاز المستخدم للإشعارات (FCM Token)
   Future<void> saveFcmToken(String token) async {
     final uid = currentUserId;

@@ -1058,6 +1058,7 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
 
   ExpenseCategory _category = ExpenseCategory.fuel;
   DateTime _expenseDate = DateTime.now();
+  String? _selectedDistributorId;
   bool _busy = false;
 
   static const _quickAmounts = [5000, 10000, 25000, 50000, 100000];
@@ -1081,6 +1082,8 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = ref.watch(currentProfileProvider)?.isAdmin ?? false;
+    final distributorsAsync = isAdmin ? ref.watch(distributorsProvider) : null;
     final ctxAsync = ref.watch(myContextProvider);
     final vehicle = ctxAsync.valueOrNull?.vehicle;
 
@@ -1136,6 +1139,41 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                 ],
               ),
               const SizedBox(height: 14),
+
+              // اختيار المندوب (إجباري للإدارة)
+              if (isAdmin) ...[
+                distributorsAsync!.when(
+                  loading: () => const LinearProgressIndicator(),
+                  error: (e, _) => Text(
+                    'تعذر تحميل المندوبين: ${describeError(e)}',
+                    style: const TextStyle(color: AppColors.danger, fontSize: 12),
+                  ),
+                  data: (distributors) => DropdownButtonFormField<String>(
+                    initialValue: _selectedDistributorId,
+                    decoration: const InputDecoration(
+                      labelText: 'المندوب *',
+                      hintText: 'اختر المندوب بشكل إجباري',
+                      prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                    ),
+                    items: [
+                      for (final d in distributors)
+                        DropdownMenuItem(
+                          value: d.id,
+                          child: Text(d.displayName),
+                        ),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _selectedDistributorId = v),
+                    validator: (val) {
+                      if (val == null || val.isEmpty) {
+                        return 'يجب تحديد المندوب لتسجيل المصروف';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               // اختيار الفئة
               Text(
@@ -1406,8 +1444,11 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
                 label: Text(_busy ? 'جاري الحفظ...' : 'تأكيد وحفظ المصروف'),
                 onPressed: _busy
                     ? null
-                    : () =>
-                          _submit(vehicle?.id, ctxAsync.valueOrNull?.route?.id),
+                    : () => _submit(
+                          vehicle?.id,
+                          ctxAsync.valueOrNull?.route?.id,
+                          isAdmin: isAdmin,
+                        ),
               ),
             ],
           ),
@@ -1416,8 +1457,17 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
     );
   }
 
-  Future<void> _submit(String? vehicleId, String? routeId) async {
+  Future<void> _submit(
+    String? vehicleId,
+    String? routeId, {
+    required bool isAdmin,
+  }) async {
     if (!_formKey.currentState!.validate()) return;
+    if (isAdmin &&
+        (_selectedDistributorId == null || _selectedDistributorId!.isEmpty)) {
+      AppFeedback.info(context, 'يجب تحديد المندوب أولاً');
+      return;
+    }
 
     final amount = double.tryParse(_amountCtrl.text.replaceAll(',', ''));
     if (amount == null || amount <= 0) return;
@@ -1432,11 +1482,12 @@ class _AddExpenseSheetState extends ConsumerState<_AddExpenseSheet> {
             title: _titleCtrl.text.trim(),
             amount: amount,
             category: _category,
+            distributorId: isAdmin ? _selectedDistributorId : null,
             notes: _notesCtrl.text.trim().isEmpty
                 ? null
                 : _notesCtrl.text.trim(),
-            vehicleId: vehicleId,
-            routeId: routeId,
+            vehicleId: isAdmin ? null : vehicleId,
+            routeId: isAdmin ? null : routeId,
             expenseDate: _expenseDate,
           );
 

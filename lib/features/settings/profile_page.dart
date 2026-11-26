@@ -108,9 +108,28 @@ class ProfilePage extends ConsumerWidget {
     );
 
     if (isAdmin) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('حسابي')),
-        body: content,
+      return PopScope(
+        canPop: Navigator.of(context).canPop(),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && context.mounted) {
+            context.go('/dashboard');
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('حسابي'),
+            leading: BackButton(
+              onPressed: () {
+                if (Navigator.of(context).canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/dashboard');
+                }
+              },
+            ),
+          ),
+          body: content,
+        ),
       );
     }
     return AppShell(title: 'حسابي', body: content);

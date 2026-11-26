@@ -51,6 +51,7 @@ class ExpenseRepository {
     required String title,
     required double amount,
     required ExpenseCategory category,
+    String? distributorId,
     String? notes,
     String? vehicleId,
     String? routeId,
@@ -69,6 +70,7 @@ class ExpenseRepository {
         'p_vehicle_id': vehicleId,
         'p_route_id': routeId,
         'p_expense_date': dateStr,
+        'p_distributor_id': ?distributorId,
       });
       if (res is Map<String, dynamic>) {
         return Expense.fromJson(res);
@@ -81,7 +83,7 @@ class ExpenseRepository {
     if (uid == null) throw Exception('يجب تسجيل الدخول لتسجيل المصروف');
 
     final insertData = <String, dynamic>{
-      'distributor_id': uid,
+      'distributor_id': distributorId ?? uid,
       'title': title.trim(),
       'amount': amount,
       'category': category.db,
