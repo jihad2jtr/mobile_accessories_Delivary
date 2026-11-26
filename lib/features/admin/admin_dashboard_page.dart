@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +8,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/user_models.dart';
-import '../../state/auth_controller.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../shell/app_shell.dart';
@@ -21,7 +18,6 @@ class AdminDashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(currentProfileProvider);
     final statsAsync = ref.watch(dashboardStatsProvider);
 
     return AppShell(
@@ -41,14 +37,10 @@ class AdminDashboardPage extends ConsumerWidget {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 104),
             children: [
-              _WelcomeSearchRow(
-                name: profile?.displayName ?? 'الادمن',
-                onSearchTap: () => _openGlobalSearch(context, ref),
+              _SalesSummaryCard(
+                stats: stats,
+                onSearchTap: () => _openGlobalSearch(context),
               ),
-              const SizedBox(height: 16),
-              _HeroSalesCard(stats: stats),
-              const SizedBox(height: 14),
-              _OperationalKpiRow(stats: stats),
               const SizedBox(height: 22),
               const _QuickSectionsHeader(),
               const SizedBox(height: 12),
@@ -60,7 +52,7 @@ class AdminDashboardPage extends ConsumerWidget {
     );
   }
 
-  void _openGlobalSearch(BuildContext context, WidgetRef ref) {
+  void _openGlobalSearch(BuildContext context) {
     HapticFeedback.selectionClick();
     showModalBottomSheet<void>(
       context: context,
@@ -71,75 +63,19 @@ class AdminDashboardPage extends ConsumerWidget {
   }
 }
 
-/// صف الترحيب + زر البحث المربع (Radius 14px)
-class _WelcomeSearchRow extends StatelessWidget {
-  const _WelcomeSearchRow({required this.name, required this.onSearchTap});
+/// Compact sales summary with the operational counters in one card.
+class _SalesSummaryCard extends StatelessWidget {
+  const _SalesSummaryCard({required this.stats, required this.onSearchTap});
 
-  final String name;
+  final DashboardStats stats;
   final VoidCallback onSearchTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'أهلاً، $name',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.ofTextPrimary(context),
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                'نظرة عامة على مؤشرات وعمليات التوزيع',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.ofTextSecondary(context),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        GestureDetector(
-          onTap: onSearchTap,
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.ofSurface(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.ofBorder(context), width: 1),
-              boxShadow: AppShadows.subtle,
-            ),
-            child: Icon(
-              Icons.search_rounded,
-              color: AppColors.ofTextPrimary(context),
-              size: 24,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+    final hasLowStock = stats.lowStockProducts > 0;
 
-/// White sales summary card with the shared coral-orange accent.
-class _HeroSalesCard extends StatelessWidget {
-  const _HeroSalesCard({required this.stats});
-
-  final DashboardStats stats;
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
+      key: const Key('admin-sales-summary-card'),
       decoration: BoxDecoration(
         color: AppColors.ofSurface(context),
         borderRadius: AppRadius.borderMd,
@@ -161,72 +97,105 @@ class _HeroSalesCard extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.directional(
-              textDirection: Directionality.of(context),
-              end: -26,
-              top: -18,
-              child: SizedBox(
-                width: 170,
-                height: 170,
-                child: CustomPaint(painter: _GeometricWireframeRingPainter()),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       const Icon(
                         Icons.account_balance_wallet_outlined,
                         color: AppColors.primary,
-                        size: 20,
+                        size: 16,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Text(
                         'مبيعات اليوم',
                         style: TextStyle(
                           color: AppColors.ofTextSecondary(context),
-                          fontSize: 13.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          Fmt.moneyWithCurrency(stats.todaySalesTotal),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            color: AppColors.ofTextPrimary(context),
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                            fontFeatures: AppTypography.tabularFigures,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'البحث السريع',
+                        onPressed: onSearchTap,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 30,
+                          height: 30,
+                        ),
+                        icon: Icon(
+                          Icons.search_rounded,
+                          color: AppColors.ofTextSecondary(context),
+                          size: 18,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    Fmt.moneyWithCurrency(stats.todaySalesTotal),
-                    style: TextStyle(
-                      color: AppColors.ofTextPrimary(context),
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      height: 1.2,
-                      fontFeatures: AppTypography.tabularFigures,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 6),
                   Divider(color: AppColors.ofBorder(context), height: 1),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(
-                        child: _HeroMetricItem(
+                        child: _SalesMetricItem(
                           icon: Icons.receipt_long_outlined,
                           label: 'فواتير جديدة',
                           value: '${stats.newInvoices}',
                         ),
                       ),
-                      Container(
-                        width: 1,
-                        height: 24,
-                        color: AppColors.ofBorder(context),
-                      ),
                       Expanded(
-                        child: _HeroMetricItem(
+                        child: _SalesMetricItem(
                           icon: Icons.route_outlined,
                           label: 'رحلات مفتوحة',
                           value: '${stats.openRoutes}',
+                        ),
+                      ),
+                      Expanded(
+                        child: _SalesMetricItem(
+                          icon: Icons.storefront_rounded,
+                          label: 'المحلات',
+                          value: '${stats.shops}',
+                          onTap: () => context.push('/shops'),
+                        ),
+                      ),
+                      Expanded(
+                        child: _SalesMetricItem(
+                          icon: Icons.people_alt_rounded,
+                          label: 'المندوبون',
+                          value: '${stats.distributors}',
+                          onTap: () => context.push('/users'),
+                        ),
+                      ),
+                      Expanded(
+                        child: _SalesMetricItem(
+                          icon: hasLowStock
+                              ? Icons.warning_amber_rounded
+                              : Icons.check_circle_outline_rounded,
+                          label: 'أصناف منخفضة',
+                          value: '${stats.lowStockProducts}',
+                          accent: hasLowStock
+                              ? AppColors.ofDanger(context)
+                              : AppColors.ofSuccess(context),
+                          onTap: () => context.go('/central-stock'),
                         ),
                       ),
                     ],
@@ -241,283 +210,79 @@ class _HeroSalesCard extends StatelessWidget {
   }
 }
 
-class _HeroMetricItem extends StatelessWidget {
-  const _HeroMetricItem({
+class _SalesMetricItem extends StatelessWidget {
+  const _SalesMetricItem({
     required this.icon,
     required this.label,
     required this.value,
+    this.accent,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Color? accent;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, color: AppColors.primary, size: 16),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            '$label: ',
+    final color = accent ?? AppColors.primary;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 13),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.ofTextPrimary(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                    fontFeatures: AppTypography.tabularFigures,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              height: 1.1,
               color: AppColors.ofTextSecondary(context),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            color: AppColors.ofTextPrimary(context),
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            fontFeatures: AppTypography.tabularFigures,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// رسام النقش الهندسي الدائري الشبكي الخفيف في خلفية البطاقة الرئيسية
-class _GeometricWireframeRingPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final paint = Paint()
-      ..color = AppColors.primary.withValues(alpha: 0.08)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-
-    for (final r in [34.0, 52.0, 70.0]) {
-      canvas.drawCircle(center, r, paint);
-    }
-
-    final spokePaint = Paint()
-      ..color = AppColors.primary.withValues(alpha: 0.05)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-
-    for (var i = 0; i < 8; i++) {
-      final angle = (math.pi / 4) * i;
-      final p1 = Offset(
-        center.dx + 22 * math.cos(angle),
-        center.dy + 22 * math.sin(angle),
-      );
-      final p2 = Offset(
-        center.dx + 76 * math.cos(angle),
-        center.dy + 76 * math.sin(angle),
-      );
-      canvas.drawLine(p1, p2, spokePaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// صف الإحصائيات الثلاثي (3-Column KPI Stats Row)
-class _OperationalKpiRow extends StatelessWidget {
-  const _OperationalKpiRow({required this.stats});
-
-  final DashboardStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasLowStock = stats.lowStockProducts > 0;
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 1) المحلات
-          Expanded(
-            child: _KpiCenterCard(
-              onTap: () => context.push('/shops'),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.storefront_rounded,
-                    color: AppColors.primary,
-                    size: 28,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '${stats.shops}',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ofTextPrimary(context),
-                      fontFeatures: AppTypography.tabularFigures,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'المحلات',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ofTextSecondary(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-
-          // 2) المندوبون
-          Expanded(
-            child: _KpiCenterCard(
-              onTap: () => context.push('/users'),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.people_alt_rounded,
-                    color: AppColors.primary,
-                    size: 28,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '${stats.distributors}',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ofTextPrimary(context),
-                      fontFeatures: AppTypography.tabularFigures,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'المندوبون',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ofTextSecondary(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-
-          // 3) أصناف منخفضة
-          Expanded(
-            child: _KpiCenterCard(
-              onTap: () => context.go('/central-stock'),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: hasLowStock
-                          ? AppColors.dangerSoft
-                          : AppColors.successSoft,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: hasLowStock
-                            ? AppColors.danger.withValues(alpha: 0.25)
-                            : AppColors.successBorder,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          hasLowStock
-                              ? Icons.warning_amber_rounded
-                              : Icons.check_circle_outline_rounded,
-                          size: 13,
-                          color: hasLowStock
-                              ? AppColors.danger
-                              : AppColors.success,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${stats.lowStockProducts} أصناف',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: hasLowStock
-                                ? AppColors.danger
-                                : AppColors.success,
-                            fontFeatures: AppTypography.tabularFigures,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'أصناف منخفضة',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ofTextPrimary(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    hasLowStock ? 'تحتاج إعادة توريد' : 'المخزون مستقر',
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: AppColors.ofMuted(context),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],
       ),
     );
-  }
-}
 
-class _KpiCenterCard extends StatelessWidget {
-  const _KpiCenterCard({required this.child, this.onTap});
+    if (onTap == null) return content;
 
-  final Widget child;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
     return Material(
-      color: AppColors.ofSurface(context),
-      borderRadius: BorderRadius.circular(16),
+      color: AppColors.transparent,
+      borderRadius: AppRadius.borderSm,
       child: InkWell(
         onTap: () {
           HapticFeedback.selectionClick();
-          onTap?.call();
+          onTap!();
         },
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.ofBorder(context), width: 1),
-            boxShadow: AppShadows.subtle,
-          ),
-          child: child,
-        ),
+        borderRadius: AppRadius.borderSm,
+        child: content,
       ),
     );
   }
@@ -652,7 +417,7 @@ class _QuickGrid extends StatelessWidget {
         crossAxisCount: 3,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.92,
+        childAspectRatio: 0.88,
       ),
       itemBuilder: (context, i) => SectionGridCard(
         icon: items[i].icon,

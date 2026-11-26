@@ -158,42 +158,14 @@ class _AppShellState extends ConsumerState<AppShell> {
                     : SystemUiOverlayStyle.dark,
                 title:
                     widget.titleWidget ??
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            color: AppColors.white,
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(
-                              color: AppColors.ofBorder(context),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(7),
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            widget.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ofTextPrimary(context),
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      widget.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ofTextPrimary(context),
+                      ),
                     ),
                 leading:
                     widget.leading ??
@@ -206,12 +178,27 @@ class _AppShellState extends ConsumerState<AppShell> {
                           );
                         }
                         return IconButton(
-                          icon: Icon(
-                            Icons.menu_rounded,
-                            color: AppColors.ofTextPrimary(context),
-                            size: 26,
+                          icon: Container(
+                            width: 32,
+                            height: 32,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: AppColors.ofBorder(context),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(7),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                fit: BoxFit.contain,
+                              ),
+                            ),
                           ),
-                          tooltip: 'القائمة المنسدلة',
+                          tooltip: 'فتح القائمة الجانبية',
                           onPressed: () => _openDropdownMenu(ctx, location),
                         );
                       },
@@ -443,7 +430,7 @@ class _DistributorBarItem extends StatelessWidget {
     final unselectedColor = AppColors.white70;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       child: Material(
         color: AppColors.transparent,
         child: InkWell(
@@ -452,7 +439,7 @@ class _DistributorBarItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
             decoration: BoxDecoration(
               gradient: isSelected ? AppColors.activePillGradient : null,
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -682,8 +669,6 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     '/expenses',
     '/shops',
     '/live-map',
-    '/notifications',
-    '/printer',
   };
 
   void _navigate(String path, {bool push = false}) {
@@ -822,6 +807,13 @@ class _DropdownMenuHeader extends StatelessWidget {
     final vehicle = ctx?.vehicle;
     final name = profile?.displayName ?? 'المستخدم';
     final initial = name.trim().isNotEmpty ? name.trim().characters.first : 'م';
+    final model = vehicle?.model?.trim();
+    final vehicleLabel = vehicle != null
+        ? [
+            vehicle.name,
+            if (model != null && model.isNotEmpty) model,
+          ].join(' · ')
+        : (profile?.isAdmin == true ? 'مدير النظام' : 'لم تُسند إليك سيارة');
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -969,11 +961,7 @@ class _DropdownMenuHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      vehicle != null
-                          ? '${vehicle.name} · ${vehicle.plateNumber}'
-                          : (profile?.isAdmin == true
-                                ? 'مدير النظام'
-                                : 'سيارة مبيعات'),
+                      vehicleLabel,
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,

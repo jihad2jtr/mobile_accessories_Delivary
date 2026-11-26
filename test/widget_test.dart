@@ -1,21 +1,168 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:masar/app/router.dart';
 import 'package:masar/core/constants/enums.dart';
 import 'package:masar/core/theme/app_colors.dart';
 import 'package:masar/core/theme/app_theme.dart';
 import 'package:masar/core/utils/ui_helpers.dart';
+import 'package:masar/data/models/fleet_models.dart';
+import 'package:masar/data/models/sales_models.dart';
 import 'package:masar/data/models/user_models.dart';
+import 'package:masar/features/admin/admin_dashboard_page.dart';
 import 'package:masar/features/admin/users_page.dart';
+import 'package:masar/features/distributor/distributor_home_page.dart';
 import 'package:masar/features/auth/login_page.dart';
 import 'package:masar/features/shell/app_shell.dart';
 import 'package:masar/state/auth_controller.dart';
 import 'package:masar/state/data_providers.dart';
+import 'package:masar/state/tracking_controller.dart';
 import 'package:masar/widgets/app_widgets.dart';
 
+Future<void> _pumpDistributorHome(
+  WidgetTester tester, {
+  required MyContext ctx,
+  Size surfaceSize = const Size(390, 844),
+}) async {
+  const distributor = Profile(
+    id: 'distributor-1',
+    fullName: 'أحمد المندوب',
+    role: UserRole.distributor,
+    isActive: true,
+  );
+  final router = GoRouter(
+    initialLocation: '/home',
+    routes: [
+      GoRoute(path: '/home', builder: (_, _) => const DistributorHomePage()),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.binding.setSurfaceSize(surfaceSize);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        currentProfileProvider.overrideWithValue(distributor),
+        myContextProvider.overrideWith((ref) async => ctx),
+        myInvoicesProvider.overrideWith((ref, id) async => <Invoice>[]),
+        unreadNotificationsProvider.overrideWith((ref) async => 0),
+        trackingControllerProvider.overrideWith(_FakeTrackingController.new),
+      ],
+      child: MaterialApp.router(
+        theme: AppTheme.dark,
+        routerConfig: router,
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpAdminDashboard(
+  WidgetTester tester, {
+  Size surfaceSize = const Size(390, 844),
+}) async {
+  const admin = Profile(
+    id: 'admin-1',
+    fullName: 'مدير النظام',
+    role: UserRole.admin,
+    isActive: true,
+  );
+  const stats = DashboardStats(<String, dynamic>{
+    'today_sales_total': 12500.0,
+    'new_invoices': 7,
+    'open_routes': 2,
+    'shops': 12,
+    'distributors': 5,
+    'low_stock_products': 3,
+  });
+  final router = GoRouter(
+    initialLocation: '/dashboard',
+    routes: [
+      GoRoute(
+        path: '/dashboard',
+        builder: (_, _) => const AdminDashboardPage(),
+      ),
+      GoRoute(
+        path: '/shops',
+        builder: (_, _) => const Scaffold(body: Text('shops route')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.binding.setSurfaceSize(surfaceSize);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        currentProfileProvider.overrideWithValue(admin),
+        dashboardStatsProvider.overrideWith((ref) async => stats),
+        myContextProvider.overrideWith((ref) async => const MyContext()),
+        unreadNotificationsProvider.overrideWith((ref) async => 0),
+      ],
+      child: MaterialApp.router(
+        theme: AppTheme.dark,
+        routerConfig: router,
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+class _FakeTrackingController extends TrackingController {
+  @override
+  TrackingStatus build() => const TrackingStatus();
+
+  @override
+  Future<void> start(String routeId) async {}
+
+  @override
+  void stop() {}
+}
+
 void main() {
+  testWidgets('admin dashboard merges counters into a compact sales card', (
+    tester,
+  ) async {
+    await _pumpAdminDashboard(tester);
+
+    expect(find.text('أهلاً، مدير النظام'), findsNothing);
+    expect(find.text('نظرة عامة على مؤشرات وعمليات التوزيع'), findsNothing);
+    expect(find.byTooltip('البحث السريع'), findsOneWidget);
+
+    final card = find.byKey(const Key('admin-sales-summary-card'));
+    expect(card, findsOneWidget);
+    expect(tester.getSize(card).height, lessThan(130));
+
+    for (final label in ['المحلات', 'المندوبون', 'أصناف منخفضة']) {
+      expect(
+        find.descendant(of: card, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.descendant(of: card, matching: find.text('المحلات')));
+    await tester.pumpAndSettle();
+    expect(find.text('shops route'), findsOneWidget);
+  });
+
+  testWidgets('compact admin sales card fits a narrow phone', (tester) async {
+    await _pumpAdminDashboard(tester, surfaceSize: const Size(320, 720));
+
+    final card = find.byKey(const Key('admin-sales-summary-card'));
+    expect(card, findsOneWidget);
+    expect(tester.getSize(card).height, lessThan(130));
+    expect(tester.takeException(), isNull);
+  });
+
   test('distributor-only routes are blocked for admins', () {
     const admin = Profile(
       id: 'admin-1',
@@ -335,6 +482,178 @@ void main() {
     expect(message.style?.color, AppColors.darkTextSecondary);
   });
 
+  testWidgets('open route card has a large rounded end button beside details', (
+    tester,
+  ) async {
+    const vehicle = Vehicle(
+      id: 'vehicle-1',
+      name: 'مرسيدس',
+      plateNumber: 'أ ب ج 123',
+      isActive: true,
+    );
+    const route = DistributionRoute(
+      id: 'route-1',
+      vehicleId: 'vehicle-1',
+      distributorId: 'distributor-1',
+      status: RouteStatus.open,
+      name: 'رحلة الصباح',
+    );
+
+    await _pumpDistributorHome(
+      tester,
+      ctx: const MyContext(vehicle: vehicle, route: route),
+    );
+
+    expect(find.text('رحلة مفتوحة'), findsOneWidget);
+    expect(find.text('رحلة الصباح'), findsOneWidget);
+
+    final card = find.byKey(const Key('distributor-route-control-card'));
+    final button = find.byKey(const Key('distributor-route-action-button'));
+    final endAction = find.text('إنهاء الرحلة');
+    expect(card, findsOneWidget);
+    expect(button, findsOneWidget);
+    expect(endAction, findsOneWidget);
+
+    final buttonSize = tester.getSize(button);
+    expect(buttonSize.width, greaterThanOrEqualTo(120));
+    expect(buttonSize.height, greaterThanOrEqualTo(52));
+    final decoration =
+        tester.widget<Container>(button).decoration! as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(18));
+
+    final cardRect = tester.getRect(card);
+    final buttonRect = tester.getRect(button);
+    final titleRect = tester.getRect(find.text('رحلة الصباح'));
+    expect(buttonRect.center.dy, closeTo(cardRect.center.dy, 24));
+    expect(buttonRect.right, lessThanOrEqualTo(titleRect.left));
+    expect(
+      find.ancestor(of: endAction, matching: find.byType(AppBar)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: endAction, matching: find.byType(ListView)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'هل أنت متأكد من إنهاء رحلة التوزيع الحالية؟ تأكد من اعتماد أو إلغاء كل الفواتير المسودة أولاً.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('closed route card has a large start button beside details', (
+    tester,
+  ) async {
+    const vehicle = Vehicle(
+      id: 'vehicle-1',
+      name: 'مرسيدس',
+      plateNumber: 'أ ب ج 123',
+      isActive: true,
+    );
+
+    await _pumpDistributorHome(tester, ctx: const MyContext(vehicle: vehicle));
+
+    expect(find.text('رحلة التوزيع'), findsOneWidget);
+    expect(find.text('جاهز للانطلاق'), findsOneWidget);
+
+    final button = find.byKey(const Key('distributor-route-action-button'));
+    final startAction = find.text('بدء الرحلة');
+    expect(button, findsOneWidget);
+    expect(startAction, findsOneWidget);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(52));
+    expect(
+      find.ancestor(of: startAction, matching: find.byType(AppBar)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: startAction, matching: find.byType(ListView)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('بدء رحلة التوزيع'), findsOneWidget);
+  });
+
+  testWidgets('route card and action button fit a narrow phone', (
+    tester,
+  ) async {
+    const vehicle = Vehicle(
+      id: 'vehicle-1',
+      name: 'مرسيدس',
+      plateNumber: 'أ ب ج 123',
+      isActive: true,
+    );
+
+    await _pumpDistributorHome(
+      tester,
+      ctx: const MyContext(vehicle: vehicle),
+      surfaceSize: const Size(320, 720),
+    );
+
+    final button = find.byKey(const Key('distributor-route-action-button'));
+    expect(button, findsOneWidget);
+    expect(tester.getSize(button).width, greaterThanOrEqualTo(120));
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(52));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('app logo replaces menu button and opens sidebar', (
+    tester,
+  ) async {
+    const admin = Profile(
+      id: 'admin-1',
+      fullName: 'مدير النظام',
+      role: UserRole.admin,
+      isActive: true,
+    );
+    final router = GoRouter(
+      initialLocation: '/dashboard',
+      routes: [
+        GoRoute(
+          path: '/dashboard',
+          builder: (_, _) =>
+              const AppShell(title: 'اللوحة', body: SizedBox.shrink()),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(admin),
+          myContextProvider.overrideWith((ref) async => const MyContext()),
+          unreadNotificationsProvider.overrideWith((ref) async => 0),
+        ],
+        child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.menu_rounded), findsNothing);
+    expect(find.byTooltip('فتح القائمة الجانبية'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName == 'assets/images/logo.png',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('فتح القائمة الجانبية'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppDropdownMenuCard), findsOneWidget);
+  });
+
   testWidgets('sidebar shows a flat list without section headers', (
     tester,
   ) async {
@@ -368,6 +687,78 @@ void main() {
     expect(find.text('التنبيهات'), findsOneWidget);
     expect(find.text('إعدادات الطابعة'), findsOneWidget);
     expect(find.text('الملف الشخصي'), findsOneWidget);
+  });
+
+  testWidgets('distributor sidebar includes printer and notifications', (
+    tester,
+  ) async {
+    const distributor = Profile(
+      id: 'distributor-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(distributor),
+          myContextProvider.overrideWith((ref) async => const MyContext()),
+          unreadNotificationsProvider.overrideWith((ref) async => 2),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(
+            body: AppDropdownMenuCard(currentLocation: '/home'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('التنبيهات'), findsOneWidget);
+    expect(find.text('إعدادات الطابعة'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('sidebar shows assigned vehicle name and model', (tester) async {
+    const distributor = Profile(
+      id: 'distributor-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+    );
+    const vehicle = Vehicle(
+      id: 'vehicle-1',
+      name: 'مرسيدس',
+      plateNumber: 'أ ب ج 123',
+      model: 'سبرنتر',
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(distributor),
+          myContextProvider.overrideWith(
+            (ref) async => const MyContext(vehicle: vehicle),
+          ),
+          unreadNotificationsProvider.overrideWith((ref) async => 0),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(
+            body: AppDropdownMenuCard(currentLocation: '/home'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('أحمد المندوب'), findsOneWidget);
+    expect(find.text('مرسيدس · سبرنتر'), findsOneWidget);
+    expect(find.text('سيارة مبيعات'), findsNothing);
+    expect(find.text('مرسيدس · أ ب ج 123'), findsNothing);
   });
 
   testWidgets('users page text adapts to the dark theme', (tester) async {

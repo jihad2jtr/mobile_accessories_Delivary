@@ -26,6 +26,7 @@ class DistributorHomePage extends ConsumerWidget {
     final profile = ref.watch(currentProfileProvider);
     final ctxAsync = ref.watch(myContextProvider);
     final tracking = ref.watch(trackingControllerProvider);
+    final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
 
     // تفعيل التتبع تلقائياً في الخلفية فور توفر رحلة مفتوحة دون الحاجة لأي زر يدوي
     ref.listen(myContextProvider, (prev, next) {
@@ -54,68 +55,54 @@ class DistributorHomePage extends ConsumerWidget {
       titleWidget: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              'assets/images/logo.png',
-              width: 32,
-              height: 32,
-              fit: BoxFit.contain,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                profile?.displayName ?? 'الجملاني للأكسسوارات',
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.ofTextPrimary(context),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  profile?.displayName ?? 'الجملاني للأكسسوارات',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ofTextPrimary(context),
+                  ),
                 ),
-              ),
-              ctxAsync.maybeWhen(
-                data: (ctx) => ctx.hasVehicle
-                    ? Text(
-                        '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.ofTextSecondary(context),
-                          fontWeight: FontWeight.w600,
+                ctxAsync.maybeWhen(
+                  data: (ctx) => ctx.hasVehicle
+                      ? Text(
+                          '${ctx.vehicle!.name} · ${ctx.vehicle!.plateNumber}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.ofTextSecondary(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : Text(
+                          'الجملاني للأكسسوارات',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.ofTextSecondary(context),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      )
-                    : Text(
-                        'الجملاني للأكسسوارات',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.ofTextSecondary(context),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                orElse: () => const SizedBox.shrink(),
-              ),
-            ],
+                  orElse: () => const SizedBox.shrink(),
+                ),
+              ],
+            ),
           ),
         ],
       ),
       actions: [
-        ctxAsync.maybeWhen(
-          data: (ctx) {
-            if (!ctx.hasVehicle) return const SizedBox.shrink();
-            return _CompactRouteSlideAction(
-              isEnding: ctx.hasOpenRoute,
-              onAction: () {
-                if (ctx.hasOpenRoute) {
-                  _endRoute(context, ref, ctx.route!);
-                } else {
-                  _startRoute(context, ref);
-                }
-              },
-            );
-          },
-          orElse: () => const SizedBox.shrink(),
+        ExecutiveNotificationButton(
+          unread: unread,
+          onTap: () => context.push('/notifications'),
         ),
       ],
       body: RefreshIndicator(
@@ -174,75 +161,11 @@ class DistributorHomePage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
               ] else ...[
-                if (ctx.hasOpenRoute) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.ofSuccess(
-                        context,
-                      ).withValues(alpha: 0.12),
-                      borderRadius: AppRadius.borderSm,
-                      border: Border.all(
-                        color: AppColors.ofSuccess(
-                          context,
-                        ).withValues(alpha: 0.30),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: AppColors.ofSuccess(context),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'رحلة مفتوحة: ${ctx.route!.displayName}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ofTextPrimary(context),
-                              fontSize: 13,
-                              letterSpacing: -0.1,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.ofSurfaceSubtle(context),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: AppColors.ofSuccess(
-                                context,
-                              ).withValues(alpha: 0.30),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Text(
-                            'التتبع نشط',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ofSuccess(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                _RouteControlCard(
+                  ctx: ctx,
+                  onStart: () => _startRoute(context, ref),
+                  onEnd: () => _endRoute(context, ref, ctx.route!),
+                ),
               ],
               const SectionTitle('إجراءات سريعة', icon: Icons.bolt_outlined),
               _QuickActions(ctx: ctx),
@@ -323,223 +246,252 @@ Future<void> _endRoute(
   }
 }
 
-/// زر سحب مدمج وصغير للشريط العلوي (سحب يمين تفعيل / سحب يسار إيقاف)
-class _CompactRouteSlideAction extends StatefulWidget {
-  const _CompactRouteSlideAction({
+/// بطاقة الرحلة في الصفحة مع زر كبير لبدء الرحلة أو إنهائها.
+class _RouteControlCard extends StatelessWidget {
+  const _RouteControlCard({
+    required this.ctx,
+    required this.onStart,
+    required this.onEnd,
+  });
+
+  final MyContext ctx;
+  final VoidCallback onStart;
+  final VoidCallback onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOpen = ctx.hasOpenRoute;
+    final accent = isOpen
+        ? AppColors.ofSuccess(context)
+        : AppColors.ofInfo(context);
+    final radius = BorderRadius.circular(AppRadius.lg);
+
+    return Container(
+      key: const Key('distributor-route-control-card'),
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.10),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.ofSurface(context),
+            borderRadius: radius,
+            border: Border.all(
+              color: accent.withValues(alpha: 0.30),
+              width: 1.0,
+            ),
+          ),
+          child: Stack(
+            children: [
+              PositionedDirectional(
+                top: -42,
+                end: -34,
+                child: Container(
+                  width: 126,
+                  height: 126,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.06),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final buttonWidth = constraints.maxWidth < 290
+                        ? 124.0
+                        : 136.0;
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: accent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      isOpen ? 'رحلة مفتوحة' : 'رحلة التوزيع',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                isOpen
+                                    ? ctx.route!.displayName
+                                    : 'جاهز للانطلاق',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.ofTextPrimary(context),
+                                  height: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    isOpen
+                                        ? Icons.gps_fixed_rounded
+                                        : Icons.info_outline_rounded,
+                                    size: 13,
+                                    color: accent,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      isOpen
+                                          ? 'التتبع نشط ويمكنك إصدار الفواتير'
+                                          : 'ابدأ الرحلة لتفعيل التتبع وإصدار الفواتير',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        height: 1.35,
+                                        color: AppColors.ofTextSecondary(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _RouteActionButton(
+                          isEnding: isOpen,
+                          onAction: isOpen ? onEnd : onStart,
+                          width: buttonWidth,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// زر إجراء الرحلة الكبير والمستدير.
+class _RouteActionButton extends StatelessWidget {
+  const _RouteActionButton({
     required this.isEnding,
     required this.onAction,
+    required this.width,
   });
 
   final bool isEnding;
   final VoidCallback onAction;
-
-  @override
-  State<_CompactRouteSlideAction> createState() =>
-      _CompactRouteSlideActionState();
-}
-
-class _CompactRouteSlideActionState extends State<_CompactRouteSlideAction>
-    with SingleTickerProviderStateMixin {
-  double _dragOffset = 0.0;
-  late AnimationController _animController;
-  late Animation<double> _animation;
-
-  static const double _width = 134.0;
-  static const double _height = 32.0;
-  static const double _thumbSize = 26.0;
-  static const double _padding = 3.0;
-
-  double get _maxDrag => _width - _thumbSize - (_padding * 2);
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant _CompactRouteSlideAction oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isEnding != widget.isEnding) {
-      _dragOffset = 0.0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  void _reset() {
-    _animation =
-        Tween<double>(begin: _dragOffset, end: 0.0).animate(
-          CurvedAnimation(parent: _animController, curve: Curves.easeOut),
-        )..addListener(() {
-          setState(() => _dragOffset = _animation.value);
-        });
-    _animController.forward(from: 0.0);
-  }
-
-  void _trigger() {
-    HapticFeedback.heavyImpact();
-    setState(() => _dragOffset = 0.0);
-    widget.onAction();
-  }
+  final double width;
 
   @override
   Widget build(BuildContext context) {
-    final isEnding = widget.isEnding;
-    final baseColor = isEnding
+    final color = isEnding
         ? AppColors.ofDanger(context)
         : AppColors.ofSuccess(context);
-    final maxDrag = _maxDrag;
+    final label = isEnding ? 'إنهاء الرحلة' : 'بدء الرحلة';
+    final radius = BorderRadius.circular(18);
 
-    final thumbLeft = isEnding
-        ? _padding + (maxDrag - _dragOffset)
-        : _padding + _dragOffset;
-
-    final progress = maxDrag > 0
-        ? (_dragOffset / maxDrag).clamp(0.0, 1.0)
-        : 0.0;
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 10),
-      child: Tooltip(
-        message: isEnding
-            ? 'اسحب لليسار لإنهاء الرحلة'
-            : 'اسحب لليمين لبدء الرحلة',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragUpdate: (details) {
-            if (_animController.isAnimating) _animController.stop();
-            setState(() {
-              final delta = isEnding ? -details.delta.dx : details.delta.dx;
-              _dragOffset = (_dragOffset + delta).clamp(0.0, maxDrag);
-            });
-          },
-          onHorizontalDragEnd: (details) {
-            if (_dragOffset >= maxDrag * 0.65) {
-              _trigger();
-            } else {
-              _reset();
-            }
-          },
-          child: Container(
-            width: _width,
-            height: _height,
-            decoration: BoxDecoration(
-              color: baseColor.withValues(alpha: 0.1 + (progress * 0.1)),
-              borderRadius: BorderRadius.circular(_height / 2),
-              border: Border.all(
-                color: baseColor.withValues(alpha: 0.35 + (progress * 0.25)),
-                width: 1.2,
-              ),
+    return Semantics(
+      button: true,
+      label: label,
+      child: Container(
+        key: const Key('distributor-route-action-button'),
+        width: width,
+        height: 56,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.28),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
             ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // تظليل التعبئة النشط أثناء السحب
-                if (isEnding)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: _thumbSize + (_padding * 2) + _dragOffset,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: baseColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(_height / 2),
-                      ),
-                    ),
-                  )
-                else
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: _thumbSize + (_padding * 2) + _dragOffset,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: baseColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(_height / 2),
-                      ),
-                    ),
-                  ),
-
-                // النص التوجيهي في الوسط
-                Center(
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 100),
-                    opacity: (1.0 - (progress * 1.6)).clamp(0.0, 1.0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isEnding) ...[
-                          Icon(
-                            Icons.keyboard_double_arrow_left,
-                            size: 14,
-                            color: baseColor,
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            'إنهاء الرحلة',
-                            style: TextStyle(
-                              color: baseColor,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ] else ...[
-                          Text(
-                            'بدء الرحلة',
-                            style: TextStyle(
-                              color: baseColor,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.keyboard_double_arrow_right,
-                            size: 14,
-                            color: baseColor,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-
-                // مقبض السحب (Thumb)
-                Positioned(
-                  left: thumbLeft,
-                  top: _padding,
-                  child: Container(
-                    width: _thumbSize,
-                    height: _thumbSize,
+          ],
+        ),
+        child: Material(
+          color: AppColors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              onAction();
+            },
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
                     decoration: BoxDecoration(
-                      color: baseColor,
+                      color: AppColors.white.withValues(alpha: 0.18),
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: baseColor.withValues(alpha: 0.35),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1.5),
-                        ),
-                      ],
                     ),
                     child: Icon(
                       isEnding ? Icons.stop_rounded : Icons.play_arrow_rounded,
                       color: AppColors.white,
-                      size: 17,
+                      size: 19,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -592,18 +544,6 @@ class _QuickActions extends StatelessWidget {
         'الخريطة',
         AppColors.sky,
         () => context.push('/live-map'),
-      ),
-      _Action(
-        Icons.notifications_outlined,
-        'الإشعارات',
-        AppColors.coral,
-        () => context.go('/notifications'),
-      ),
-      _Action(
-        Icons.print_outlined,
-        'الطابعة',
-        AppColors.teal,
-        () => context.push('/printer'),
       ),
     ];
 
