@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/sales_models.dart';
 import '../../data/services/receipt_builder.dart';
+import '../../state/core_providers.dart';
 import '../../state/printer_controller.dart';
 import '../../widgets/app_widgets.dart';
 import 'print_flow.dart';
@@ -36,6 +37,7 @@ class InvoicePreviewDialog extends ConsumerStatefulWidget {
 }
 
 class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
+  late Invoice _invoice;
   Uint8List? _imageBytes;
   bool _loading = true;
   String? _error;
@@ -45,6 +47,7 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
   @override
   void initState() {
     super.initState();
+    _invoice = widget.invoice;
     final settings = ref.read(printerControllerProvider).valueOrNull;
     _is80 = settings?.paper80 ?? true;
     _renderPreview();
@@ -57,9 +60,18 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
     });
 
     try {
+      if (_invoice.items.isEmpty && _invoice.id.isNotEmpty) {
+        final full = await ref
+            .read(salesRepositoryProvider)
+            .getInvoice(_invoice.id);
+        if (full != null) {
+          _invoice = full;
+        }
+      }
+
       final width = _is80 ? ReceiptBuilder.width80 : ReceiptBuilder.width58;
       final uiImage = await ReceiptBuilder.buildInvoice(
-        invoice: widget.invoice,
+        invoice: _invoice,
         companyName: AppEnv.companyName,
         currency: AppEnv.currency,
         widthPx: width,
@@ -94,7 +106,7 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
       final success = await printInvoiceWithFeedback(
         context,
         ref,
-        widget.invoice,
+        _invoice,
       );
       if (success && mounted) {
         Navigator.of(context).pop();
@@ -111,11 +123,12 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
+        key: const Key('invoice-preview-dialog'),
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radius),
         ),
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.ofSurface(context),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: 480,
@@ -146,17 +159,17 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                         children: [
                           Text(
                             'معاينة الفاتورة ${invoice.numberLabel}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
+                              color: AppColors.ofTextPrimary(context),
                             ),
                           ),
                           Text(
                             invoice.shopName ?? 'محل غير معروف',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.muted,
+                              color: AppColors.ofTextSecondary(context),
                             ),
                           ),
                         ],
@@ -191,12 +204,13 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: AppColors.ofDivider(context)),
 
               // ---------- منطقة العرض (صورة الفاتورة الحرارية) ----------
               Expanded(
                 child: Container(
-                  color: AppColors.background,
+                  key: const Key('invoice-preview-stage'),
+                  color: AppColors.ofBg(context),
                   child: _loading
                       ? const LoadingView(message: 'جاري تجهيز شكل الفاتورة...')
                       : _error != null
@@ -211,10 +225,13 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                             ),
                             child: Center(
                               child: Container(
+                                key: const Key('invoice-preview-paper'),
                                 decoration: BoxDecoration(
                                   color: AppColors.white,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(
+                                    color: AppColors.ofBorder(context),
+                                  ),
                                   boxShadow: [
                                     BoxShadow(
                                       color: AppColors.shadow.withValues(
@@ -236,7 +253,7 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
                         ),
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: AppColors.ofDivider(context)),
 
               // ---------- شريط الإجراءات السفلي ----------
               Padding(

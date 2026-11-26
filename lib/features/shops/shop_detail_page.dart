@@ -42,8 +42,10 @@ class ShopDetailPage extends ConsumerWidget {
             IconButton(
               tooltip: 'حذف المحل',
               onPressed: () => _deleteShop(context, ref, shop),
-              icon: const Icon(Icons.delete_outline_rounded,
-                  color: AppColors.danger),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.ofDanger(context),
+              ),
             ),
         ],
       ),
@@ -75,9 +77,9 @@ class ShopDetailPage extends ConsumerWidget {
                     ? null
                     : Text(
                         'ملاحظة الدين: ${account.debtNote}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.muted,
+                          color: AppColors.ofTextSecondary(context),
                         ),
                       ),
                 children: [
@@ -92,19 +94,19 @@ class ShopDetailPage extends ConsumerWidget {
                   InfoRow(
                     label: 'المدفوع',
                     value: Fmt.moneyWithCurrency(account.paidTotal),
-                    valueColor: AppColors.success,
+                    valueColor: AppColors.ofSuccess(context),
                   ),
                   InfoRow(
                     label: 'غير المدفوع',
                     value: Fmt.moneyWithCurrency(account.unpaidTotal),
-                    valueColor: AppColors.warning,
+                    valueColor: AppColors.ofWarning(context),
                   ),
                   InfoRow(
                     label: 'الرصيد الحالي',
                     value: Fmt.moneyWithCurrency(account.currentDebt),
                     valueColor: account.hasDebt
-                        ? AppColors.danger
-                        : AppColors.success,
+                        ? AppColors.ofDanger(context)
+                        : AppColors.ofSuccess(context),
                   ),
                   InfoRow(
                     label: 'عدد الفواتير',
@@ -258,11 +260,12 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
     ];
 
     return Container(
+      key: const Key('shop-detail-header'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.ofBorder(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,10 +280,10 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
                   children: [
                     Text(
                       shop.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                        color: AppColors.ofTextPrimary(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -288,9 +291,9 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
                       lines.isEmpty
                           ? 'لا توجد بيانات إضافية'
                           : lines.join(' · '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.muted,
+                        color: AppColors.ofTextSecondary(context),
                       ),
                     ),
                   ],
@@ -299,14 +302,14 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
               if (shop.previousDebt > 0)
                 StatusChip(
                   label: Fmt.money(shop.previousDebt),
-                  color: AppColors.danger,
+                  color: AppColors.ofDanger(context),
                   icon: Icons.warning_amber_rounded,
                   compact: true,
                 ),
             ],
           ),
           const SizedBox(height: 12),
-          const Divider(height: 1),
+          Divider(height: 1, color: AppColors.ofDivider(context)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -315,7 +318,9 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
                     ? Icons.location_on
                     : Icons.location_off_outlined,
                 size: 16,
-                color: shop.hasLocation ? AppColors.accent : AppColors.muted,
+                color: shop.hasLocation
+                    ? AppColors.ofPrimaryText(context)
+                    : AppColors.ofMuted(context),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -325,7 +330,9 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
                       : 'الموقع غير محدد على الخريطة',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: shop.hasLocation ? AppColors.navy : AppColors.muted,
+                    color: shop.hasLocation
+                        ? AppColors.ofTextPrimary(context)
+                        : AppColors.ofMuted(context),
                     fontWeight: shop.hasLocation
                         ? FontWeight.w600
                         : FontWeight.normal,
@@ -422,7 +429,10 @@ class _DebtDialogState extends State<_DebtDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('إلغاء', style: TextStyle(color: AppColors.muted)),
+          child: Text(
+            'إلغاء',
+            style: TextStyle(color: AppColors.ofMuted(context)),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(

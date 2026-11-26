@@ -14,15 +14,21 @@ import 'package:masar/data/models/catalog_models.dart';
 import 'package:masar/data/models/fleet_models.dart';
 import 'package:masar/data/models/sales_models.dart';
 import 'package:masar/data/models/user_models.dart';
+import 'package:masar/data/services/printer_service.dart';
 import 'package:masar/data/services/receipt_builder.dart';
 import 'package:masar/features/admin/admin_dashboard_page.dart';
 import 'package:masar/features/admin/users_page.dart';
 import 'package:masar/features/distributor/distributor_home_page.dart';
 import 'package:masar/features/distributor/vehicle_stock_page.dart';
 import 'package:masar/features/auth/login_page.dart';
+import 'package:masar/features/invoices/invoice_detail_page.dart';
+import 'package:masar/features/invoices/invoice_preview_dialog.dart';
+import 'package:masar/features/shops/shop_detail_page.dart';
+import 'package:masar/features/shops/shops_page.dart';
 import 'package:masar/features/shell/app_shell.dart';
 import 'package:masar/state/auth_controller.dart';
 import 'package:masar/state/data_providers.dart';
+import 'package:masar/state/printer_controller.dart';
 import 'package:masar/state/tracking_controller.dart';
 import 'package:masar/widgets/app_widgets.dart';
 
@@ -131,6 +137,61 @@ class _FakeTrackingController extends TrackingController {
   @override
   void stop() {}
 }
+
+class _FakePrinterController extends PrinterController {
+  @override
+  Future<PrinterSettings> build() async => const PrinterSettings();
+}
+
+const _testInvoice = Invoice(
+  id: 'invoice-1',
+  invoiceNumber: 1001,
+  distributorId: 'distributor-1',
+  shopId: 'shop-1',
+  status: InvoiceStatus.approved,
+  subtotal: 25000,
+  discount: 0,
+  total: 25000,
+  paymentStatus: PaymentStatus.paid,
+  paidAmount: 25000,
+  remainingAmount: 0,
+  shopName: 'محل الجملاني',
+  items: [
+    InvoiceItem(
+      id: 'item-1',
+      invoiceId: 'invoice-1',
+      productName: 'زيت محرك',
+      quantity: 1,
+      unitPrice: 25000,
+      lineTotal: 25000,
+    ),
+  ],
+);
+
+const _testShop = Shop(
+  id: 'shop-1',
+  name: 'محل الجملاني',
+  contactName: 'أبو أحمد',
+  phone: '0912345678',
+  address: 'شارع الرئيسي',
+  area: 'المزة',
+  latitude: 33.5138,
+  longitude: 36.2765,
+  previousDebt: 15000,
+  debtNote: 'دين الشهر الماضي',
+);
+
+const _testShopAccount = ShopAccount({
+  'shop_id': 'shop-1',
+  'shop_name': 'محل الجملاني',
+  'previous_debt': 15000.0,
+  'invoices_total': 25000.0,
+  'paid_total': 10000.0,
+  'unpaid_total': 15000.0,
+  'current_debt': 15000.0,
+  'invoices_count': 1,
+  'debt_note': 'دين الشهر الماضي',
+});
 
 void main() {
   testWidgets('admin dashboard merges counters into a compact sales card', (
@@ -800,6 +861,104 @@ void main() {
     expect(details.style?.color, AppColors.darkMuted);
   });
 
+  testWidgets('shops page text adapts to dark mode', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          shopsProvider.overrideWith((ref) async => [_testShop]),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: ShopsPage(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final name = tester.widget<Text>(find.text(_testShop.name));
+    expect(name.style?.color, AppColors.darkTextPrimary);
+
+    final details = tester.widget<Text>(
+      find.text('المزة · 0912345678 · أبو أحمد'),
+    );
+    expect(details.style?.color, AppColors.darkTextSecondary);
+
+    final moreIcon = tester.widget<Icon>(find.byIcon(Icons.more_vert));
+    expect(moreIcon.color, AppColors.darkMuted);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shop detail header adapts to dark mode', (tester) async {
+    const distributor = Profile(
+      id: 'distributor-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+    );
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(distributor),
+          shopsProvider.overrideWith((ref) async => [_testShop]),
+          shopAccountProvider.overrideWith((ref, id) async => _testShopAccount),
+          shopInvoicesProvider.overrideWith((ref, id) async => <Invoice>[]),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: ShopDetailPage(shopId: 'shop-1'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final headerFinder = find.byKey(const Key('shop-detail-header'));
+    final header = tester.widget<Container>(headerFinder);
+    final decoration = header.decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.darkSurface);
+    expect((decoration.border! as Border).top.color, AppColors.darkBorder);
+
+    final name = tester.widget<Text>(
+      find.descendant(of: headerFinder, matching: find.text(_testShop.name)),
+    );
+    expect(name.style?.color, AppColors.darkTextPrimary);
+
+    final details = tester.widget<Text>(
+      find.descendant(
+        of: headerFinder,
+        matching: find.text(
+          'المزة · شارع الرئيسي · 0912345678 · المسؤول: أبو أحمد',
+        ),
+      ),
+    );
+    expect(details.style?.color, AppColors.darkTextSecondary);
+
+    final divider = tester.widget<Divider>(
+      find.descendant(of: headerFinder, matching: find.byType(Divider)),
+    );
+    expect(divider.color, AppColors.darkBorder);
+
+    final location = tester.widget<Text>(
+      find.descendant(
+        of: headerFinder,
+        matching: find.text(
+          'محدد على الخريطة: ${_testShop.latitude!.toStringAsFixed(4)}, '
+          '${_testShop.longitude!.toStringAsFixed(4)}',
+        ),
+      ),
+    );
+    expect(location.style?.color, AppColors.darkTextPrimary);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('vehicle stock return selector adapts to dark mode', (
     tester,
   ) async {
@@ -908,29 +1067,7 @@ void main() {
   testWidgets('invoice receipt uses a black logo and thick dividers', (
     tester,
   ) async {
-    const invoice = Invoice(
-      id: 'invoice-1',
-      invoiceNumber: 1001,
-      distributorId: 'distributor-1',
-      shopId: 'shop-1',
-      status: InvoiceStatus.approved,
-      subtotal: 25000,
-      discount: 0,
-      total: 25000,
-      paymentStatus: PaymentStatus.paid,
-      paidAmount: 25000,
-      remainingAmount: 0,
-      items: [
-        InvoiceItem(
-          id: 'item-1',
-          invoiceId: 'invoice-1',
-          productName: 'زيت محرك',
-          quantity: 1,
-          unitPrice: 25000,
-          lineTotal: 25000,
-        ),
-      ],
-    );
+    const invoice = _testInvoice;
 
     for (final width in [ReceiptBuilder.width58, ReceiptBuilder.width80]) {
       ui.Image? receipt;
@@ -991,6 +1128,90 @@ void main() {
       }
       expect(thickestDivider, greaterThanOrEqualTo(1.8));
     }
+  });
+
+  testWidgets('invoice preview dialog adapts to dark mode', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          printerControllerProvider.overrideWith(_FakePrinterController.new),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const Scaffold(
+            body: Center(child: InvoicePreviewDialog(invoice: _testInvoice)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final dialogFinder = find.byKey(const Key('invoice-preview-dialog'));
+    final dialog = tester.widget<Dialog>(dialogFinder);
+    expect(dialog.backgroundColor, AppColors.darkSurface);
+
+    final title = tester.widget<Text>(
+      find.text('معاينة الفاتورة ${_testInvoice.numberLabel}'),
+    );
+    expect(title.style?.color, AppColors.darkTextPrimary);
+    final shop = tester.widget<Text>(find.text('محل الجملاني'));
+    expect(shop.style?.color, AppColors.darkTextSecondary);
+
+    final stage = tester.widget<Container>(
+      find.byKey(const Key('invoice-preview-stage')),
+    );
+    expect(stage.color, AppColors.darkBackground);
+
+    final dividers = tester.widgetList<Divider>(
+      find.descendant(of: dialogFinder, matching: find.byType(Divider)),
+    );
+    expect(dividers, hasLength(2));
+    for (final divider in dividers) {
+      expect(divider.color, AppColors.darkBorder);
+    }
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('invoice detail print action bar adapts to dark mode', (
+    tester,
+  ) async {
+    const distributor = Profile(
+      id: 'distributor-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(distributor),
+          invoiceDetailProvider.overrideWith((ref, id) async => _testInvoice),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const InvoiceDetailPage(invoiceId: 'invoice-1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final actionBar = tester.widget<Container>(
+      find.byKey(const Key('invoice-detail-action-bar')),
+    );
+    final decoration = actionBar.decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.darkSurface);
+    expect((decoration.border! as Border).top.color, AppColors.darkBorder);
+
+    final moreIcon = tester.widget<Icon>(find.byIcon(Icons.more_vert));
+    expect(moreIcon.color, AppColors.darkTextPrimary);
+    expect(find.text('طباعة الفاتورة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.text('إرسال للإدارة'), findsOneWidget);
   });
 
   testWidgets('login page uses shared themed card and primary button', (

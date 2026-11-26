@@ -352,10 +352,10 @@ class _ItemRow extends StatelessWidget {
                         item.productName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
+                          color: AppColors.ofTextPrimary(context),
                         ),
                       ),
                     ),
@@ -389,10 +389,10 @@ class _ItemRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '${Fmt.qty(item.quantity)} × ${Fmt.money(item.unitPrice)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.muted,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: AppColors.ofMuted(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -400,11 +400,11 @@ class _ItemRow extends StatelessWidget {
           ),
           Text(
             Fmt.money(item.lineTotal),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-              fontFeatures: [FontFeature.tabularFigures()],
+              color: AppColors.ofTextPrimary(context),
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -453,10 +453,11 @@ class _ActionBar extends ConsumerWidget {
     }
 
     return Container(
+      key: const Key('invoice-detail-action-bar'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
+        border: Border(top: BorderSide(color: AppColors.ofBorder(context))),
       ),
       child: SafeArea(
         top: false,
@@ -494,8 +495,12 @@ class _ActionBar extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _cancel(context, ref),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.dangerBorder),
+                    foregroundColor: AppColors.ofDanger(context),
+                    side: BorderSide(
+                      color: AppColors.ofDanger(
+                        context,
+                      ).withValues(alpha: 0.45),
+                    ),
                   ),
                   icon: const Icon(Icons.assignment_return_outlined, size: 17),
                   label: const Text('إلغاء (مرتجع)'),
@@ -505,7 +510,10 @@ class _ActionBar extends ConsumerWidget {
             if (canSend || canCancel || (canPrint && canReview)) ...[
               const SizedBox(width: 4),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: AppColors.navy),
+                icon: Icon(
+                  Icons.more_vert,
+                  color: AppColors.ofTextPrimary(context),
+                ),
                 onSelected: (value) async {
                   if (value == 'preview') {
                     await showInvoicePreviewDialog(context, ref, invoice);
@@ -517,16 +525,16 @@ class _ActionBar extends ConsumerWidget {
                     await _cancel(context, ref);
                   }
                 },
-                itemBuilder: (_) => [
+                itemBuilder: (context) => [
                   if (!showPreview)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'preview',
                       child: Row(
                         children: [
                           Icon(
                             Icons.visibility_outlined,
                             size: 18,
-                            color: AppColors.navy,
+                            color: AppColors.ofTextPrimary(context),
                           ),
                           SizedBox(width: 8),
                           Text('معاينة الفاتورة'),
@@ -534,14 +542,14 @@ class _ActionBar extends ConsumerWidget {
                       ),
                     ),
                   if (canPrint && canReview)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'print',
                       child: Row(
                         children: [
                           Icon(
                             Icons.print_outlined,
                             size: 18,
-                            color: AppColors.navy,
+                            color: AppColors.ofTextPrimary(context),
                           ),
                           SizedBox(width: 8),
                           Text('طباعة الفاتورة'),
@@ -558,17 +566,19 @@ class _ActionBar extends ConsumerWidget {
                       value: 'cancel',
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.assignment_return_outlined,
                             size: 18,
-                            color: AppColors.danger,
+                            color: AppColors.ofDanger(context),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             invoice.isDraft
                                 ? 'إلغاء المسودة'
                                 : 'إلغاء الفاتورة (مرتجع)',
-                            style: const TextStyle(color: AppColors.danger),
+                            style: TextStyle(
+                              color: AppColors.ofDanger(context),
+                            ),
                           ),
                         ],
                       ),

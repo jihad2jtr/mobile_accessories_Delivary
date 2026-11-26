@@ -176,7 +176,7 @@ class _ShopTile extends StatelessWidget {
             AppIconTile(
               icon: Icons.storefront_outlined,
               color: shop.previousDebt > 0
-                  ? AppColors.danger
+                  ? AppColors.ofDanger(context)
                   : AppColors.primary,
               size: 40,
             ),
@@ -190,10 +190,10 @@ class _ShopTile extends StatelessWidget {
                     shop.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.ofTextPrimary(context),
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -205,9 +205,9 @@ class _ShopTile extends StatelessWidget {
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: AppColors.muted,
+                      color: AppColors.ofTextSecondary(context),
                     ),
                   ),
                 ],
@@ -216,7 +216,7 @@ class _ShopTile extends StatelessWidget {
             if (shop.previousDebt > 0)
               StatusChip(
                 label: 'دين ${Fmt.money(shop.previousDebt)}',
-                color: AppColors.danger,
+                color: AppColors.ofDanger(context),
                 compact: true,
               ),
             if (shop.hasLocation)
@@ -239,10 +239,10 @@ class _ShopTile extends StatelessWidget {
                 ),
               ),
             PopupMenuButton<String>(
-              icon: const Icon(
+              icon: Icon(
                 Icons.more_vert,
                 size: 20,
-                color: AppColors.muted,
+                color: AppColors.ofMuted(context),
               ),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -253,30 +253,34 @@ class _ShopTile extends StatelessWidget {
                   onDelete?.call();
                 }
               },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
+              itemBuilder: (context) => [
+                PopupMenuItem(
                   value: 'details',
                   child: Row(
                     children: [
-                      Icon(Icons.visibility_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Text('عرض التفاصيل'),
+                      Icon(
+                        Icons.visibility_outlined,
+                        size: 18,
+                        color: AppColors.ofTextPrimary(context),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('عرض التفاصيل'),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
                       Icon(
                         Icons.delete_outline_rounded,
                         size: 18,
-                        color: AppColors.danger,
+                        color: AppColors.ofDanger(context),
                       ),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(
                         'حذف المحل',
-                        style: TextStyle(color: AppColors.danger),
+                        style: TextStyle(color: AppColors.ofDanger(context)),
                       ),
                     ],
                   ),
@@ -370,12 +374,12 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
               decoration: BoxDecoration(
                 color: _latitude != null
                     ? AppColors.accent.withValues(alpha: 0.08)
-                    : AppColors.surfaceSubtle,
+                    : AppColors.ofSurfaceSubtle(context),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: _latitude != null
                       ? AppColors.accent.withValues(alpha: 0.3)
-                      : AppColors.border,
+                      : AppColors.ofBorder(context),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -387,7 +391,7 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                         : Icons.location_off_outlined,
                     color: _latitude != null
                         ? AppColors.accent
-                        : AppColors.muted,
+                        : AppColors.ofMuted(context),
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -399,8 +403,8 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                       style: TextStyle(
                         fontSize: 12,
                         color: _latitude != null
-                            ? AppColors.navy
-                            : AppColors.muted,
+                            ? AppColors.ofTextPrimary(context)
+                            : AppColors.ofMuted(context),
                         fontWeight: _latitude != null
                             ? FontWeight.w600
                             : FontWeight.normal,
@@ -452,7 +456,10 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('إلغاء', style: TextStyle(color: AppColors.muted)),
+          child: Text(
+            'إلغاء',
+            style: TextStyle(color: AppColors.ofMuted(context)),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
