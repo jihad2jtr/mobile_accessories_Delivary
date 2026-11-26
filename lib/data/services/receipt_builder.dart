@@ -388,7 +388,12 @@ class _ImageNode extends _Node {
       image.height.toDouble(),
     );
     final dst = Rect.fromLTWH(x, y + 2, _drawWidth, _drawHeight);
-    canvas.drawImageRect(image, src, dst, Paint());
+    final paint = Paint()
+      ..colorFilter = const ColorFilter.mode(
+        AppColors.printInk,
+        BlendMode.srcIn,
+      );
+    canvas.drawImageRect(image, src, dst, paint);
   }
 }
 
@@ -544,18 +549,21 @@ class _TableRowNode extends _Node {
 
 class _DividerNode extends _Node {
   _DividerNode({this.padY = 4, this.dashed = false});
+
+  static const double _strokeWidth = 2;
+
   final double padY;
   final bool dashed;
 
   @override
-  void measure(double contentWidth) => height = 1 + padY * 2;
+  void measure(double contentWidth) => height = _strokeWidth + padY * 2;
 
   @override
   void paint(Canvas canvas, double y, double padX, double contentWidth) {
     final paint = Paint()
       ..color = AppColors.printInk
-      ..strokeWidth = 1;
-    final cy = y + padY + 0.5;
+      ..strokeWidth = _strokeWidth;
+    final cy = y + padY + _strokeWidth / 2;
     if (!dashed) {
       canvas.drawLine(Offset(padX, cy), Offset(padX + contentWidth, cy), paint);
     } else {

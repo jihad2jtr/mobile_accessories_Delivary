@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,12 +10,15 @@ import 'package:masar/core/constants/enums.dart';
 import 'package:masar/core/theme/app_colors.dart';
 import 'package:masar/core/theme/app_theme.dart';
 import 'package:masar/core/utils/ui_helpers.dart';
+import 'package:masar/data/models/catalog_models.dart';
 import 'package:masar/data/models/fleet_models.dart';
 import 'package:masar/data/models/sales_models.dart';
 import 'package:masar/data/models/user_models.dart';
+import 'package:masar/data/services/receipt_builder.dart';
 import 'package:masar/features/admin/admin_dashboard_page.dart';
 import 'package:masar/features/admin/users_page.dart';
 import 'package:masar/features/distributor/distributor_home_page.dart';
+import 'package:masar/features/distributor/vehicle_stock_page.dart';
 import 'package:masar/features/auth/login_page.dart';
 import 'package:masar/features/shell/app_shell.dart';
 import 'package:masar/state/auth_controller.dart';
@@ -793,6 +798,199 @@ void main() {
       find.text('مندوب · 0912345678 · منذ -'),
     );
     expect(details.style?.color, AppColors.darkMuted);
+  });
+
+  testWidgets('vehicle stock return selector adapts to dark mode', (
+    tester,
+  ) async {
+    const distributor = Profile(
+      id: 'distributor-1',
+      fullName: 'أحمد المندوب',
+      role: UserRole.distributor,
+      isActive: true,
+    );
+    const vehicle = Vehicle(
+      id: 'vehicle-1',
+      name: 'مرسيدس',
+      plateNumber: 'أ ب ج 123',
+      isActive: true,
+    );
+    const rows = [
+      VehicleStockRow(
+        id: 'stock-1',
+        vehicleId: 'vehicle-1',
+        productId: 'product-1',
+        quantity: 8,
+        productName: 'زيت محرك',
+        minStock: 3,
+        defaultPrice: 25000,
+      ),
+    ];
+    final router = GoRouter(
+      initialLocation: '/stock',
+      routes: [
+        GoRoute(path: '/stock', builder: (_, _) => const VehicleStockPage()),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentProfileProvider.overrideWithValue(distributor),
+          myContextProvider.overrideWith(
+            (ref) async => const MyContext(vehicle: vehicle),
+          ),
+          vehicleStockProvider.overrideWith((ref, vehicleId) async => rows),
+          unreadNotificationsProvider.overrideWith((ref) async => 0),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.dark,
+          routerConfig: router,
+          builder: (context, child) =>
+              Directionality(textDirection: TextDirection.rtl, child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('إرجاع بضاعة للمخزن العام'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    expect(
+      tester.widget<BottomSheet>(sheet).backgroundColor,
+      AppColors.darkSurface,
+    );
+
+    final handle = tester.widget<Container>(
+      find.byKey(const Key('return-item-sheet-handle')),
+    );
+    expect((handle.decoration! as BoxDecoration).color, AppColors.darkBorder);
+
+    final title = tester.widget<Text>(
+      find.text('اختر صنفاً لإرجاعه إلى المخزن العام'),
+    );
+    expect(title.style?.color, AppColors.darkTextPrimary);
+
+    final sheetItem = find.descendant(
+      of: sheet,
+      matching: find.text('زيت محرك'),
+    );
+    final item = tester.widget<Text>(sheetItem);
+    expect(item.style?.color, AppColors.darkTextPrimary);
+    final subtitle = tester.widget<Text>(
+      find.descendant(of: sheet, matching: find.text('متوفر بالسيارة: 8 قطعة')),
+    );
+    expect(subtitle.style?.color, AppColors.darkTextSecondary);
+
+    final searchField = tester.widget<TextField>(
+      find.descendant(of: sheet, matching: find.byType(TextField)),
+    );
+    expect(searchField.decoration?.fillColor, AppColors.darkSurfaceSubtle);
+    final returnIcon = tester.widget<Icon>(
+      find.descendant(
+        of: sheet,
+        matching: find.byIcon(Icons.assignment_return_outlined),
+      ),
+    );
+    expect(returnIcon.color, AppColors.darkWarning);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(sheetItem);
+    await tester.pumpAndSettle();
+    expect(find.text('إرجاع إلى المخزن العام'), findsOneWidget);
+  });
+
+  testWidgets('invoice receipt uses a black logo and thick dividers', (
+    tester,
+  ) async {
+    const invoice = Invoice(
+      id: 'invoice-1',
+      invoiceNumber: 1001,
+      distributorId: 'distributor-1',
+      shopId: 'shop-1',
+      status: InvoiceStatus.approved,
+      subtotal: 25000,
+      discount: 0,
+      total: 25000,
+      paymentStatus: PaymentStatus.paid,
+      paidAmount: 25000,
+      remainingAmount: 0,
+      items: [
+        InvoiceItem(
+          id: 'item-1',
+          invoiceId: 'invoice-1',
+          productName: 'زيت محرك',
+          quantity: 1,
+          unitPrice: 25000,
+          lineTotal: 25000,
+        ),
+      ],
+    );
+
+    for (final width in [ReceiptBuilder.width58, ReceiptBuilder.width80]) {
+      ui.Image? receipt;
+      await tester.runAsync(() async {
+        receipt = await ReceiptBuilder.buildInvoice(
+          invoice: invoice,
+          companyName: 'الجملاني',
+          currency: 'د.ع',
+          widthPx: width,
+        );
+      });
+      final image = receipt!;
+      addTearDown(image.dispose);
+      final byteData = await tester.runAsync(
+        () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+      );
+      expect(byteData, isNotNull);
+      final pixels = byteData!.buffer.asUint8List();
+
+      var hasLogoInk = false;
+      var logoIsMonochrome = true;
+      final logoBottom = (12 + (width >= ReceiptBuilder.width80 ? 96 : 74))
+          .round();
+      for (var y = 0; y < logoBottom; y++) {
+        for (var x = 0; x < image.width; x++) {
+          final offset = (y * image.width + x) * 4;
+          final r = pixels[offset];
+          final g = pixels[offset + 1];
+          final b = pixels[offset + 2];
+          if (r < 250 || g < 250 || b < 250) {
+            hasLogoInk = true;
+            if (r != g || g != b) logoIsMonochrome = false;
+          }
+        }
+      }
+      expect(hasLogoInk, isTrue);
+      expect(logoIsMonochrome, isTrue);
+
+      var currentThickness = 0.0;
+      var thickestDivider = 0.0;
+      const padding = 12;
+      final dividerWidth = image.width - padding * 2;
+      for (var y = 0; y < image.height; y++) {
+        var darkness = 0.0;
+        for (var x = padding; x < image.width - padding; x++) {
+          final offset = (y * image.width + x) * 4;
+          darkness += (255 - pixels[offset]) / 255;
+        }
+        final rowCoverage = darkness / dividerWidth;
+        if (rowCoverage > 0.9) {
+          currentThickness += rowCoverage;
+          thickestDivider = thickestDivider > currentThickness
+              ? thickestDivider
+              : currentThickness;
+        } else {
+          currentThickness = 0;
+        }
+      }
+      expect(thickestDivider, greaterThanOrEqualTo(1.8));
+    }
   });
 
   testWidgets('login page uses shared themed card and primary button', (

@@ -77,7 +77,9 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
           final vehicleInfo =
               '${ctx.vehicle!.name} (${ctx.vehicle!.plateNumber})';
 
-          return ref.watch(vehicleStockProvider(vehicleId)).when(
+          return ref
+              .watch(vehicleStockProvider(vehicleId))
+              .when(
                 loading: () => const LoadingView(),
                 error: (e, _) => ErrorView(
                   message: describeError(e),
@@ -89,11 +91,15 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                   var filtered = term.isEmpty
                       ? rows
                       : rows
-                          .where((r) =>
-                              r.productName.toLowerCase().contains(term) ||
-                              (r.barcode ?? '').toLowerCase().contains(term) ||
-                              (r.sku ?? '').toLowerCase().contains(term))
-                          .toList();
+                            .where(
+                              (r) =>
+                                  r.productName.toLowerCase().contains(term) ||
+                                  (r.barcode ?? '').toLowerCase().contains(
+                                    term,
+                                  ) ||
+                                  (r.sku ?? '').toLowerCase().contains(term),
+                            )
+                            .toList();
 
                   final lowCount = rows.where((r) => r.isLow).length;
 
@@ -101,8 +107,10 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                     filtered = filtered.where((r) => r.isLow).toList();
                   }
 
-                  final totalQty =
-                      filtered.fold<int>(0, (s, r) => s + r.quantity);
+                  final totalQty = filtered.fold<int>(
+                    0,
+                    (s, r) => s + r.quantity,
+                  );
 
                   return Column(
                     children: [
@@ -139,7 +147,8 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                                     onTap: () {
                                       if (_filterSpecialOnly) {
                                         setState(
-                                            () => _filterSpecialOnly = false);
+                                          () => _filterSpecialOnly = false,
+                                        );
                                       }
                                     },
                                   ),
@@ -164,8 +173,10 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                                         : AppColors.success,
                                     isActive: _filterSpecialOnly,
                                     onTap: () {
-                                      setState(() => _filterSpecialOnly =
-                                          !_filterSpecialOnly);
+                                      setState(
+                                        () => _filterSpecialOnly =
+                                            !_filterSpecialOnly,
+                                      );
                                     },
                                   ),
                                 ),
@@ -179,8 +190,9 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                         child: RefreshIndicator(
                           onRefresh: () async {
                             ref.invalidate(vehicleStockProvider(vehicleId));
-                            await ref
-                                .read(vehicleStockProvider(vehicleId).future);
+                            await ref.read(
+                              vehicleStockProvider(vehicleId).future,
+                            );
                           },
                           child: filtered.isEmpty
                               ? Center(
@@ -191,8 +203,8 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                                       message: _filterSpecialOnly
                                           ? 'لا توجد أصناف خاصة أو منخفضة في السيارة'
                                           : _query.isNotEmpty
-                                              ? 'لا توجد أصناف مطابقة للبحث'
-                                              : 'لا توجد أصناف في السيارة',
+                                          ? 'لا توجد أصناف مطابقة للبحث'
+                                          : 'لا توجد أصناف في السيارة',
                                       icon: _filterSpecialOnly
                                           ? Icons.verified_rounded
                                           : Icons.inventory_2_outlined,
@@ -200,53 +212,60 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                                   ),
                                 )
                               : _isGrid
-                                  ? GridView.builder(
-                                      keyboardDismissBehavior:
-                                          ScrollViewKeyboardDismissBehavior
-                                              .onDrag,
-                                      padding: const EdgeInsets.fromLTRB(
-                                          16, 6, 16, 90),
-                                      gridDelegate:
-                                          const SliverGridDelegateWithFixedCrossAxisCount(
+                              ? GridView.builder(
+                                  keyboardDismissBehavior:
+                                      ScrollViewKeyboardDismissBehavior.onDrag,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    6,
+                                    16,
+                                    90,
+                                  ),
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: 2,
                                         crossAxisSpacing: 10,
                                         mainAxisSpacing: 10,
                                         childAspectRatio: 0.70,
                                       ),
-                                      itemCount: filtered.length,
-                                      itemBuilder: (context, index) {
-                                        final row = filtered[index];
-                                        return TeardropProductCard(
-                                          name: row.productName,
-                                          price: row.defaultPrice,
-                                          quantity: row.quantity,
-                                          sku: row.sku,
-                                          barcode: row.barcode,
-                                          category: row.category,
-                                          imageUrl: row.imageUrl,
-                                          isAlt: index % 2 == 1,
-                                          salt: index,
-                                          showAddButton: false,
-                                        );
-                                      },
-                                    )
-                                  : ListView.builder(
-                                      keyboardDismissBehavior:
-                                          ScrollViewKeyboardDismissBehavior
-                                              .onDrag,
-                                      padding: const EdgeInsets.fromLTRB(
-                                          16, 6, 16, 90),
-                                      itemCount: filtered.length,
-                                      itemBuilder: (context, index) {
-                                        final row = filtered[index];
-                                        return _StockRow(
-                                          row: row,
-                                          onReturn: () =>
-                                              _returnSpecificProduct(
-                                                  vehicleId, row),
-                                        );
-                                      },
-                                    ),
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, index) {
+                                    final row = filtered[index];
+                                    return TeardropProductCard(
+                                      name: row.productName,
+                                      price: row.defaultPrice,
+                                      quantity: row.quantity,
+                                      sku: row.sku,
+                                      barcode: row.barcode,
+                                      category: row.category,
+                                      imageUrl: row.imageUrl,
+                                      isAlt: index % 2 == 1,
+                                      salt: index,
+                                      showAddButton: false,
+                                    );
+                                  },
+                                )
+                              : ListView.builder(
+                                  keyboardDismissBehavior:
+                                      ScrollViewKeyboardDismissBehavior.onDrag,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    6,
+                                    16,
+                                    90,
+                                  ),
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, index) {
+                                    final row = filtered[index];
+                                    return _StockRow(
+                                      row: row,
+                                      onReturn: () => _returnSpecificProduct(
+                                        vehicleId,
+                                        row,
+                                      ),
+                                    );
+                                  },
+                                ),
                         ),
                       ),
                     ],
@@ -267,7 +286,11 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
       return;
     }
     await _promptAndReturn(
-        vehicleId, row.productId, row.productName, row.quantity);
+      vehicleId,
+      row.productId,
+      row.productName,
+      row.quantity,
+    );
   }
 
   Future<void> _promptAndReturn(
@@ -302,7 +325,9 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
 
     if (!mounted) return;
     try {
-      await ref.read(catalogRepositoryProvider).returnFromVehicle(
+      await ref
+          .read(catalogRepositoryProvider)
+          .returnFromVehicle(
             vehicleId: vehicleId,
             productId: productId,
             quantity: qty,
@@ -334,7 +359,8 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
     final selected = await showModalBottomSheet<VehicleStockRow>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
+      clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -342,8 +368,12 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
     );
 
     if (selected == null || !mounted) return;
-    await _promptAndReturn(vehicleId, selected.productId, selected.productName,
-        selected.quantity);
+    await _promptAndReturn(
+      vehicleId,
+      selected.productId,
+      selected.productName,
+      selected.quantity,
+    );
   }
 }
 
@@ -408,10 +438,7 @@ class _SearchBar extends StatelessWidget {
 }
 
 class _StockRow extends StatelessWidget {
-  const _StockRow({
-    required this.row,
-    this.onReturn,
-  });
+  const _StockRow({required this.row, this.onReturn});
 
   final VehicleStockRow row;
   final VoidCallback? onReturn;
@@ -421,8 +448,8 @@ class _StockRow extends StatelessWidget {
     final color = row.isOut
         ? AppColors.danger
         : row.isLow
-            ? AppColors.warning
-            : AppColors.success;
+        ? AppColors.warning
+        : AppColors.success;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
@@ -445,11 +472,7 @@ class _StockRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(7),
                 border: Border.all(color: color.withValues(alpha: 0.3)),
               ),
-              child: Icon(
-                Icons.inventory_2_outlined,
-                color: color,
-                size: 15,
-              ),
+              child: Icon(Icons.inventory_2_outlined, color: color, size: 15),
             ),
           const SizedBox(width: 9),
           Expanded(
@@ -564,64 +587,101 @@ class _SelectReturnItemSheetState extends State<_SelectReturnItemSheet> {
     final items = term.isEmpty
         ? widget.available
         : widget.available
-            .where((i) =>
-                i.productName.toLowerCase().contains(term) ||
-                (i.sku ?? '').toLowerCase().contains(term) ||
-                (i.barcode ?? '').toLowerCase().contains(term))
-            .toList();
+              .where(
+                (i) =>
+                    i.productName.toLowerCase().contains(term) ||
+                    (i.sku ?? '').toLowerCase().contains(term) ||
+                    (i.barcode ?? '').toLowerCase().contains(term),
+              )
+              .toList();
 
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.7,
       maxChildSize: 0.9,
-      builder: (_, controller) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 14),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(4),
+      builder: (_, controller) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Container(
+                key: const Key('return-item-sheet-handle'),
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.ofBorder(context),
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
-            ),
-            const Text(
-              'اختر صنفاً لإرجاعه إلى المخزن العام',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              onChanged: (v) => setState(() => _q = v),
-              decoration: const InputDecoration(
-                hintText: 'بحث بالاسم أو الباركود أو الرمز...',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
+              Text(
+                'اختر صنفاً لإرجاعه إلى المخزن العام',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ofTextPrimary(context),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: ListView.separated(
-                controller: controller,
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, i) {
-                  final row = items[i];
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(row.productName),
-                    subtitle: Text('متوفر بالسيارة: ${row.quantity} قطعة'),
-                    trailing: const Icon(
-                      Icons.assignment_return_outlined,
-                      color: AppColors.warning,
-                    ),
-                    onTap: () => Navigator.of(context).pop(row),
-                  );
-                },
+              const SizedBox(height: 10),
+              TextField(
+                onChanged: (v) => setState(() => _q = v),
+                style: TextStyle(color: AppColors.ofTextPrimary(context)),
+                decoration: InputDecoration(
+                  hintText: 'بحث بالاسم أو الباركود أو الرمز...',
+                  hintStyle: TextStyle(color: AppColors.ofMuted(context)),
+                  prefixIcon: Icon(
+                    Icons.search,
+                    color: AppColors.ofTextSecondary(context),
+                  ),
+                  fillColor: AppColors.ofSurfaceSubtle(context),
+                  isDense: true,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.ofBorder(context)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.primary),
+                  ),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              Expanded(
+                child: ListView.separated(
+                  controller: controller,
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: AppColors.ofDivider(context)),
+                  itemBuilder: (_, i) {
+                    final row = items[i];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        row.productName,
+                        style: TextStyle(
+                          color: AppColors.ofTextPrimary(context),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'متوفر بالسيارة: ${row.quantity} قطعة',
+                        style: TextStyle(
+                          color: AppColors.ofTextSecondary(context),
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.assignment_return_outlined,
+                        color: AppColors.ofWarning(context),
+                      ),
+                      onTap: () => Navigator.of(context).pop(row),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
