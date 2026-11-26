@@ -13,6 +13,7 @@ import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
+import 'map_location_picker.dart';
 
 /// قائمة المحلات — للمندوب والإدارة.
 class ShopsPage extends ConsumerStatefulWidget {
@@ -91,6 +92,7 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
                           for (final shop in shops)
                             _ShopTile(
                               shop: shop,
+                              onEditLocation: () => _editShopLocation(shop),
                               onDelete: () => _deleteShop(shop),
                             ),
                         ],
@@ -109,6 +111,28 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
         onPressed: _addShop,
       ),
     );
+  }
+
+  Future<void> _editShopLocation(Shop shop) async {
+    final picked = await pickLocationOnMap(
+      context,
+      initialLat: shop.latitude,
+      initialLng: shop.longitude,
+      title: 'موقع ${shop.name}',
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await ref.read(salesRepositoryProvider).updateShop(shop.id, {
+        'latitude': picked.latitude,
+        'longitude': picked.longitude,
+      });
+      ref.invalidate(shopsProvider);
+      if (mounted) {
+        AppFeedback.success(context, 'تم تحديث موقع "${shop.name}" على الخريطة');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    }
   }
 
   Future<void> _deleteShop(Shop shop) async {
@@ -157,9 +181,14 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
 }
 
 class _ShopTile extends StatelessWidget {
-  const _ShopTile({required this.shop, this.onDelete});
+  const _ShopTile({
+    required this.shop,
+    this.onEditLocation,
+    this.onDelete,
+  });
 
   final Shop shop;
+  final VoidCallback? onEditLocation;
   final VoidCallback? onDelete;
 
   @override
@@ -249,6 +278,8 @@ class _ShopTile extends StatelessWidget {
               onSelected: (val) {
                 if (val == 'details') {
                   context.push('/shop/${shop.id}');
+                } else if (val == 'edit_location') {
+                  onEditLocation?.call();
                 } else if (val == 'delete') {
                   onDelete?.call();
                 }
@@ -265,6 +296,20 @@ class _ShopTile extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       const Text('عرض التفاصيل'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'edit_location',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.edit_location_alt_outlined,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      SizedBox(width: 8),
+                      Text('تعديل الموقع على الخريطة'),
                     ],
                   ),
                 ),
@@ -417,11 +462,33 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  else
+                  else ...[
+                    IconButton(
+                      tooltip: 'تحديد يدوياً على الخريطة',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () async {
+                        final picked = await pickLocationOnMap(
+                          context,
+                          initialLat: _latitude,
+                          initialLng: _longitude,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() {
+                            _latitude = picked.latitude;
+                            _longitude = picked.longitude;
+                          });
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.map_outlined,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                       ),
                       onPressed: () async {
                         setState(() => _fetchingLocation = true);
@@ -445,8 +512,9 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                         }
                       },
                       icon: const Icon(Icons.my_location, size: 16),
-                      label: Text(_latitude != null ? 'تحديث' : 'تحديد الحالي'),
+                      label: Text(_latitude != null ? 'تحديث' : 'الحالي'),
                     ),
+                  ],
                 ],
               ),
             ),

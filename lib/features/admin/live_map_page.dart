@@ -13,6 +13,7 @@ import '../../data/models/fleet_models.dart';
 import '../../data/models/sales_models.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../shops/map_location_picker.dart';
 
 /// الخريطة الحية — مواقع سيارات التوزيع والمحلات المحددة جغرافياً.
 class LiveMapPage extends ConsumerStatefulWidget {
@@ -102,10 +103,13 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
       center = _fallback;
     }
 
+    final isDark = AppColors.isDark(context);
+
     return Stack(
       children: [
         FlutterMap(
           options: MapOptions(
+            backgroundColor: AppColors.ofBg(context),
             initialCenter: center,
             initialZoom: locations.isNotEmpty || locatedShops.isNotEmpty
                 ? 13
@@ -115,6 +119,12 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.masar.app',
+              tileBuilder: isDark
+                  ? (context, tileWidget, tile) => ColorFiltered(
+                        colorFilter: darkMapTileColorFilter,
+                        child: tileWidget,
+                      )
+                  : null,
             ),
             MarkerLayer(
               markers: [
@@ -161,17 +171,15 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.white,
+                              color: AppColors.ofSurface(context),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: AppColors.accent.withValues(alpha: 0.3),
+                                color: AppColors.ofBorder(context),
                                 width: 0.8,
                               ),
-                              boxShadow: [
+                              boxShadow: const [
                                 BoxShadow(
-                                  color: AppColors.shadow.withValues(
-                                    alpha: 0.1,
-                                  ),
+                                  color: Color(0x1A000000),
                                   blurRadius: 2,
                                 ),
                               ],
@@ -180,10 +188,10 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               shop.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                color: AppColors.ofTextPrimary(context),
                               ),
                             ),
                           ),
@@ -235,13 +243,15 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.white,
+                              color: AppColors.ofSurface(context),
                               borderRadius: BorderRadius.circular(6),
-                              boxShadow: [
+                              border: Border.all(
+                                color: AppColors.ofBorder(context),
+                                width: 0.8,
+                              ),
+                              boxShadow: const [
                                 BoxShadow(
-                                  color: AppColors.shadow.withValues(
-                                    alpha: 0.1,
-                                  ),
+                                  color: Color(0x1A000000),
                                   blurRadius: 2,
                                 ),
                               ],
@@ -250,10 +260,10 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               loc.vehicleName ?? 'سيارة',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                color: AppColors.ofTextPrimary(context),
                               ),
                             ),
                           ),
@@ -281,7 +291,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
   void _showShop(BuildContext context, Shop shop) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -306,18 +316,18 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                       children: [
                         Text(
                           shop.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
+                            color: AppColors.ofTextPrimary(context),
                           ),
                         ),
                         if (shop.area != null && shop.area!.isNotEmpty)
                           Text(
                             shop.area!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.muted,
+                              color: AppColors.ofMuted(context),
                             ),
                           ),
                       ],
@@ -381,7 +391,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
   void _showVehicle(BuildContext context, VehicleLiveLocation loc) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -393,10 +403,10 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
           children: [
             Text(
               '${loc.vehicleName ?? 'سيارة'} · ${loc.vehiclePlate ?? ''}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppColors.navy,
+                color: AppColors.ofTextPrimary(context),
               ),
             ),
             const SizedBox(height: 10),
@@ -441,14 +451,14 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
+        border: Border.all(color: AppColors.ofBorder(context)),
+        boxShadow: const [
           BoxShadow(
-            color: AppColors.shadow.withValues(alpha: 0.05),
+            color: Color(0x0D000000),
             blurRadius: 8,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -463,10 +473,10 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Text(
                   '${locations.length} سيارات · $shopsCount محل على الخريطة',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
+                    color: AppColors.ofTextPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -474,7 +484,10 @@ class _SummaryCard extends StatelessWidget {
                   locations.isEmpty
                       ? 'اضغط على أي محل لإنشاء فاتورة أو كشف حساب'
                       : 'آخر تحديث للسيارات: ${Fmt.since(locations.first.updatedAt)}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.ofMuted(context),
+                  ),
                 ),
               ],
             ),

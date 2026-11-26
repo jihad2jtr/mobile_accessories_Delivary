@@ -14,6 +14,7 @@ import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../invoices/invoice_preview_dialog.dart';
 import '../invoices/invoice_widgets.dart';
+import 'map_location_picker.dart';
 
 /// تفاصيل محل + حساب الديون + فواتيره.
 class ShopDetailPage extends ConsumerWidget {
@@ -248,6 +249,32 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
     }
   }
 
+  Future<void> _editLocationOnMap() async {
+    final picked = await pickLocationOnMap(
+      context,
+      initialLat: widget.shop.latitude,
+      initialLng: widget.shop.longitude,
+      title: 'موقع ${widget.shop.name}',
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() => _updatingLocation = true);
+    try {
+      await ref.read(salesRepositoryProvider).updateShop(widget.shop.id, {
+        'latitude': picked.latitude,
+        'longitude': picked.longitude,
+      });
+      ref.invalidate(shopsProvider);
+      if (mounted) {
+        AppFeedback.success(context, 'تم تعديل موقع المحل على الخريطة بنجاح');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _updatingLocation = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final shop = widget.shop;
@@ -311,57 +338,92 @@ class _ShopHeaderState extends ConsumerState<_ShopHeader> {
           const SizedBox(height: 12),
           Divider(height: 1, color: AppColors.ofDivider(context)),
           const SizedBox(height: 10),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                shop.hasLocation
-                    ? Icons.location_on
-                    : Icons.location_off_outlined,
-                size: 16,
-                color: shop.hasLocation
-                    ? AppColors.ofPrimaryText(context)
-                    : AppColors.ofMuted(context),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  shop.hasLocation
-                      ? 'محدد على الخريطة: ${shop.latitude!.toStringAsFixed(4)}, ${shop.longitude!.toStringAsFixed(4)}'
-                      : 'الموقع غير محدد على الخريطة',
-                  style: TextStyle(
-                    fontSize: 11.5,
+              Row(
+                children: [
+                  Icon(
+                    shop.hasLocation
+                        ? Icons.location_on
+                        : Icons.location_off_outlined,
+                    size: 16,
                     color: shop.hasLocation
-                        ? AppColors.ofTextPrimary(context)
+                        ? AppColors.ofPrimaryText(context)
                         : AppColors.ofMuted(context),
-                    fontWeight: shop.hasLocation
-                        ? FontWeight.w600
-                        : FontWeight.normal,
                   ),
-                ),
-              ),
-              if (_updatingLocation)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: _updateLocation,
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      shop.hasLocation
+                          ? 'محدد على الخريطة: ${shop.latitude!.toStringAsFixed(4)}, ${shop.longitude!.toStringAsFixed(4)}'
+                          : 'الموقع غير محدد على الخريطة',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: shop.hasLocation
+                            ? AppColors.ofTextPrimary(context)
+                            : AppColors.ofMuted(context),
+                        fontWeight: shop.hasLocation
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
                     ),
-                    minimumSize: const Size(0, 32),
                   ),
-                  icon: const Icon(Icons.my_location, size: 14),
-                  label: Text(
-                    shop.hasLocation ? 'تحديث الموقع' : 'تحديد الموقع GPS',
-                    style: const TextStyle(fontSize: 11.5),
+                  if (_updatingLocation)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+              if (!_updatingLocation) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _editLocationOnMap,
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(0, 32),
+                        ),
+                        icon: const Icon(
+                          Icons.edit_location_alt_outlined,
+                          size: 14,
+                        ),
+                        label: const Text(
+                          'من الخريطة',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _updateLocation,
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(0, 32),
+                        ),
+                        icon: const Icon(Icons.my_location, size: 14),
+                        label: Text(
+                          shop.hasLocation ? 'تحديث GPS' : 'تحديد GPS',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
