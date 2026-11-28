@@ -1,5 +1,8 @@
 import '../../core/constants/enums.dart';
 import '../../core/utils/formatters.dart';
+import 'catalog_models.dart';
+import 'fleet_models.dart';
+import 'user_models.dart';
 
 /// محل
 class Shop {
@@ -13,6 +16,8 @@ class Shop {
     this.area,
     this.latitude,
     this.longitude,
+    this.lineId,
+    this.lineName,
     this.debtNote,
     this.notes,
     this.createdBy,
@@ -28,6 +33,8 @@ class Shop {
   final String? area;
   final double? latitude;
   final double? longitude;
+  final String? lineId;
+  final String? lineName;
   final double previousDebt;
   final String? debtNote;
   final String? notes;
@@ -37,22 +44,29 @@ class Shop {
 
   bool get hasLocation => latitude != null && longitude != null;
 
-  factory Shop.fromJson(Map<String, dynamic> json) => Shop(
-        id: json['id'] as String,
-        name: (json['name'] as String?) ?? '-',
-        contactName: json['contact_name'] as String?,
-        phone: json['phone'] as String?,
-        address: json['address'] as String?,
-        area: json['area'] as String?,
-        latitude: Fmt.toDouble(json['latitude']),
-        longitude: Fmt.toDouble(json['longitude']),
-        previousDebt: Fmt.toDouble(json['previous_debt']) ?? 0,
-        debtNote: json['debt_note'] as String?,
-        notes: json['notes'] as String?,
-        createdBy: json['created_by'] as String?,
-        createdAt: Fmt.parse(json['created_at']),
-        updatedAt: Fmt.parse(json['updated_at']),
-      );
+  factory Shop.fromJson(Map<String, dynamic> json) {
+    final line = json['distribution_lines'];
+    final lineMap =
+        line is Map ? Map<String, dynamic>.from(line) : <String, dynamic>{};
+    return Shop(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? '-',
+      contactName: json['contact_name'] as String?,
+      phone: json['phone'] as String?,
+      address: json['address'] as String?,
+      area: json['area'] as String?,
+      latitude: Fmt.toDouble(json['latitude']),
+      longitude: Fmt.toDouble(json['longitude']),
+      lineId: json['line_id'] as String?,
+      lineName: lineMap['name'] as String?,
+      previousDebt: Fmt.toDouble(json['previous_debt']) ?? 0,
+      debtNote: json['debt_note'] as String?,
+      notes: json['notes'] as String?,
+      createdBy: json['created_by'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+      updatedAt: Fmt.parse(json['updated_at']),
+    );
+  }
 
   Map<String, dynamic> toInsert(String ownerId) => {
         'name': name,
@@ -63,6 +77,7 @@ class Shop {
         'area': (area?.trim().isEmpty ?? true) ? null : area!.trim(),
         'latitude': latitude,
         'longitude': longitude,
+        'line_id': lineId,
         'previous_debt': previousDebt,
         'debt_note': debtNote,
         'notes': notes,
@@ -313,4 +328,160 @@ class AppNotification {
         isRead: (json['is_read'] as bool?) ?? false,
         createdAt: Fmt.parse(json['created_at']),
       );
+}
+
+/// صنف في طلب فاتورة من العميل
+class InvoiceRequestItem {
+  const InvoiceRequestItem({
+    required this.id,
+    required this.requestId,
+    required this.productId,
+    required this.productName,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  final String id;
+  final String requestId;
+  final String productId;
+  final String productName;
+  final int quantity;
+  final double unitPrice;
+
+  double get lineTotal => quantity * unitPrice;
+
+  factory InvoiceRequestItem.fromJson(Map<String, dynamic> json) =>
+      InvoiceRequestItem(
+        id: json['id'] as String,
+        requestId: json['request_id'] as String,
+        productId: json['product_id'] as String,
+        productName: (json['product_name'] as String?) ?? '-',
+        quantity: Fmt.toInt(json['quantity']) ?? 1,
+        unitPrice: Fmt.toDouble(json['unit_price']) ?? 0,
+      );
+}
+
+/// طلب إنشاء فاتورة من العميل للموزع
+class InvoiceRequest {
+  const InvoiceRequest({
+    required this.id,
+    required this.shopId,
+    required this.customerId,
+    required this.status,
+    this.lineId,
+    this.vehicleId,
+    this.distributorId,
+    this.notes,
+    this.invoiceId,
+    this.createdAt,
+    this.shopName,
+    this.lineName,
+    this.customerName,
+    this.items = const [],
+  });
+
+  final String id;
+  final String shopId;
+  final String customerId;
+  final InvoiceRequestStatus status;
+  final String? lineId;
+  final String? vehicleId;
+  final String? distributorId;
+  final String? notes;
+  final String? invoiceId;
+  final DateTime? createdAt;
+  final String? shopName;
+  final String? lineName;
+  final String? customerName;
+  final List<InvoiceRequestItem> items;
+
+  double get estimatedTotal =>
+      items.fold<double>(0, (sum, item) => sum + item.lineTotal);
+
+  factory InvoiceRequest.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic>? map(Object? v) =>
+        v is Map ? Map<String, dynamic>.from(v) : null;
+
+    final shop = map(json['shops']);
+    final line = map(json['distribution_lines']);
+    final cust = map(json['profiles']);
+    final rawItems = json['invoice_request_items'];
+    final items = rawItems is List
+        ? rawItems
+            .whereType<Map>()
+            .map((e) =>
+                InvoiceRequestItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : <InvoiceRequestItem>[];
+
+    return InvoiceRequest(
+      id: json['id'] as String,
+      shopId: json['shop_id'] as String,
+      customerId: json['customer_id'] as String,
+      status: InvoiceRequestStatus.fromDb(json['status'] as String?),
+      lineId: json['line_id'] as String?,
+      vehicleId: json['vehicle_id'] as String?,
+      distributorId: json['distributor_id'] as String?,
+      notes: json['notes'] as String?,
+      invoiceId: json['invoice_id'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+      shopName: shop?['name'] as String?,
+      lineName: line?['name'] as String?,
+      customerName: cust?['full_name'] as String?,
+      items: items,
+    );
+  }
+}
+
+/// سياق العميل الحالي: محله + الخط + السيارة + المندوب + مخزون السيارة
+class CustomerLineContext {
+  const CustomerLineContext({
+    this.profile,
+    this.shop,
+    this.line,
+    this.vehicle,
+    this.distributor,
+    this.stock = const [],
+  });
+
+  final Profile? profile;
+  final Shop? shop;
+  final DistributionLine? line;
+  final Vehicle? vehicle;
+  final Profile? distributor;
+  final List<VehicleStockRow> stock;
+
+  bool get hasShop => shop != null;
+  bool get hasLine => line != null;
+  bool get isLineActive => line?.isActive == true && vehicle != null;
+
+  factory CustomerLineContext.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic>? map(Object? v) =>
+        v is Map ? Map<String, dynamic>.from(v) : null;
+
+    final rawStock = json['stock'];
+    final stock = rawStock is List
+        ? rawStock
+            .whereType<Map>()
+            .map((e) => VehicleStockRow.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : <VehicleStockRow>[];
+
+    return CustomerLineContext(
+      profile: map(json['profile']) == null
+          ? null
+          : Profile.fromJson(map(json['profile'])!),
+      shop: map(json['shop']) == null ? null : Shop.fromJson(map(json['shop'])!),
+      line: map(json['line']) == null
+          ? null
+          : DistributionLine.fromJson(map(json['line'])!),
+      vehicle: map(json['vehicle']) == null
+          ? null
+          : Vehicle.fromJson(map(json['vehicle'])!),
+      distributor: map(json['distributor']) == null
+          ? null
+          : Profile.fromJson(map(json['distributor'])!),
+      stock: stock,
+    );
+  }
 }

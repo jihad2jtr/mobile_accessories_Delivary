@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/fleet_models.dart';
+import '../../data/models/sales_models.dart';
 import '../../data/models/user_models.dart';
 import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
@@ -26,7 +27,7 @@ class AdminFleetPage extends ConsumerStatefulWidget {
 
 class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 4, vsync: this);
 
   @override
   void dispose() {
@@ -40,6 +41,8 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
     ref.invalidate(assignmentsProvider);
     ref.invalidate(routesProvider);
     ref.invalidate(openRoutesProvider);
+    ref.invalidate(distributionLinesProvider);
+    ref.invalidate(shopsProvider);
     ref.invalidate(distributorsProvider);
     ref.invalidate(dashboardStatsProvider);
   }
@@ -94,6 +97,7 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
                   Tab(height: 36, text: 'السيارات'),
                   Tab(height: 36, text: 'الإسنادات'),
                   Tab(height: 36, text: 'الرحلات'),
+                  Tab(height: 36, text: 'الخطوط'),
                 ],
               ),
             ),
@@ -105,6 +109,7 @@ class _AdminFleetPageState extends ConsumerState<AdminFleetPage>
                 _VehiclesTab(onChanged: _refreshAll),
                 _AssignmentsTab(onChanged: _refreshAll),
                 _RoutesTab(onChanged: _refreshAll),
+                _LinesTab(onChanged: _refreshAll),
               ],
             ),
           ),
@@ -906,6 +911,502 @@ class _VehicleFormDialogState extends State<_VehicleFormDialog> {
           child: const Text('إضافة'),
         ),
       ],
+    );
+  }
+}
+
+// ==========================================================
+//  خطوط التوزيع (مثل: الخط الشرقي)
+// ==========================================================
+
+class _LinesTab extends ConsumerWidget {
+  const _LinesTab({required this.onChanged});
+
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(distributionLinesProvider);
+    final allShops = ref.watch(shopsProvider).valueOrNull ?? const <Shop>[];
+
+    return Scaffold(
+      backgroundColor: AppColors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _addLine(context, ref),
+        icon: const Icon(Icons.add_road_rounded),
+        label: const Text('إضافة خط'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(distributionLinesProvider);
+          ref.invalidate(shopsProvider);
+          await ref.read(distributionLinesProvider.future);
+        },
+        child: async.when(
+          loading: () => const LoadingView(),
+          error: (e, _) => ErrorView(
+            message: describeError(e),
+            onRetry: () => ref.invalidate(distributionLinesProvider),
+          ),
+          data: (lines) {
+            if (lines.isEmpty) {
+              return ListView(
+                padding: const EdgeInsets.all(24),
+                children: const [
+                  EmptyState(
+                    message: 'لا توجد خطوط توزيع — أضف خطاً مثل "الخط الشرقي"',
+                    icon: Icons.route_outlined,
+                  ),
+                ],
+              );
+            }
+
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: lines.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (_, i) {
+                final line = lines[i];
+                final lineShopsCount =
+                    allShops.where((s) => s.lineId == line.id).length;
+                return _LineCard(
+                  line: line,
+                  shopsCount: lineShopsCount,
+                  onToggleActive: () => _toggleActive(context, ref, line),
+                  onAssignVehicle: () => _assignVehicle(context, ref, line),
+                  onManageShops: () => _manageShops(context, ref, line),
+                  onDelete: () => _deleteLine(context, ref, line),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addLine(BuildContext context, WidgetRef ref) async {
+    final ownerId = ref.read(currentProfileProvider)?.id;
+    if (ownerId == null) return;
+
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة خط توزيع جديد'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'اسم الخط *',
+                hintText: 'مثال: الخط الشرقي',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: descCtrl,
+              decoration: const InputDecoration(labelText: 'وصف الخط (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('إضافة'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final name = nameCtrl.text.trim();
+    if (name.isEmpty) {
+      AppFeedback.info(context, 'اسم الخط مطلوب');
+      return;
+    }
+    try {
+      await ref.read(fleetRepositoryProvider).createLine(
+            name: name,
+            description: descCtrl.text,
+            createdBy: ownerId,
+          );
+      onChanged();
+      if (context.mounted) AppFeedback.success(context, 'تمت إضافة $name');
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _toggleActive(
+    BuildContext context,
+    WidgetRef ref,
+    DistributionLine line,
+  ) async {
+    final next = !line.isActive;
+    final ok = await AppFeedback.confirm(
+      context,
+      title: next ? 'تفعيل ${line.name}' : 'إيقاف ${line.name}',
+      message: next
+          ? 'سيتم إرسال إشعار فوري لجميع عملاء ${line.name} وسيتمكنون من رؤية مخزون السيارة المسندة.'
+          : 'سيتم إيقاف ${line.name} مؤقتاً.',
+      confirmLabel: next ? 'تفعيل وإرسال إشعار' : 'إيقاف',
+      destructive: !next,
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      await ref.read(fleetRepositoryProvider).activateLine(line.id, next);
+      onChanged();
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          next
+              ? 'تم تفعيل ${line.name} وإرسال الإشعار للعملاء'
+              : 'تم إيقاف ${line.name}',
+        );
+      }
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _assignVehicle(
+    BuildContext context,
+    WidgetRef ref,
+    DistributionLine line,
+  ) async {
+    final vehicles = await ref.read(activeVehiclesProvider.future);
+    if (!context.mounted) return;
+    String? selectedVehicleId = line.vehicleId;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('إسناد سيارة إلى ${line.name}'),
+          content: DropdownButtonFormField<String?>(
+            initialValue: selectedVehicleId,
+            decoration: const InputDecoration(labelText: 'اختر السيارة'),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('بدون سيارة'),
+              ),
+              for (final v in vehicles)
+                DropdownMenuItem<String?>(
+                  value: v.id,
+                  child: Text('${v.name} · ${v.plateNumber}'),
+                ),
+            ],
+            onChanged: (v) => setLocal(() => selectedVehicleId = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('حفظ الإسناد'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await ref
+          .read(fleetRepositoryProvider)
+          .assignVehicleToLine(line.id, selectedVehicleId);
+      onChanged();
+      if (context.mounted) AppFeedback.success(context, 'تم تحديث سيارة الخط');
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _manageShops(
+    BuildContext context,
+    WidgetRef ref,
+    DistributionLine line,
+  ) async {
+    final shops = await ref.read(shopsProvider.future);
+    if (!context.mounted) return;
+    if (shops.isEmpty) {
+      AppFeedback.info(context, 'لا توجد محلات مسجلة بعد');
+      return;
+    }
+
+    final selectedIds =
+        shops.where((s) => s.lineId == line.id).map((s) => s.id).toSet();
+    String query = '';
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final q = query.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? shops
+              : shops
+                    .where(
+                      (s) =>
+                          s.name.toLowerCase().contains(q) ||
+                          (s.area ?? '').toLowerCase().contains(q),
+                    )
+                    .toList();
+
+          return AlertDialog(
+            title: Text('محلات ${line.name} (${selectedIds.length})'),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 380,
+              child: Column(
+                children: [
+                  TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'ابحث عن محل...',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setLocal(() => query = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final shop = filtered[i];
+                        final checked = selectedIds.contains(shop.id);
+                        final otherLine =
+                            shop.lineId != null && shop.lineId != line.id
+                                ? shop.lineName
+                                : null;
+                        return CheckboxListTile(
+                          value: checked,
+                          dense: true,
+                          title: Text(shop.name),
+                          subtitle: otherLine != null
+                              ? Text('مرتبط حالياً بـ: $otherLine')
+                              : (shop.area != null ? Text(shop.area!) : null),
+                          onChanged: (v) {
+                            setLocal(() {
+                              if (v == true) {
+                                selectedIds.add(shop.id);
+                              } else {
+                                selectedIds.remove(shop.id);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('حفظ المحلات'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (saved != true || !context.mounted) return;
+    try {
+      await ref
+          .read(fleetRepositoryProvider)
+          .setLineShops(line.id, selectedIds.toList());
+      onChanged();
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'تم حفظ ${selectedIds.length} محل في ${line.name}',
+        );
+      }
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _deleteLine(
+    BuildContext context,
+    WidgetRef ref,
+    DistributionLine line,
+  ) async {
+    final ok = await AppFeedback.confirm(
+      context,
+      title: 'حذف ${line.name}',
+      message: 'هل أنت متأكد من حذف هذا الخط؟',
+      confirmLabel: 'حذف',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      await ref.read(fleetRepositoryProvider).deleteLine(line.id);
+      onChanged();
+      if (context.mounted) AppFeedback.success(context, 'تم حذف الخط');
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+}
+
+class _LineCard extends StatelessWidget {
+  const _LineCard({
+    required this.line,
+    required this.shopsCount,
+    required this.onToggleActive,
+    required this.onAssignVehicle,
+    required this.onManageShops,
+    required this.onDelete,
+  });
+
+  final DistributionLine line;
+  final int shopsCount;
+  final VoidCallback onToggleActive;
+  final VoidCallback onAssignVehicle;
+  final VoidCallback onManageShops;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = line.isActive
+        ? AppColors.ofSuccess(context)
+        : AppColors.ofMuted(context);
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIconTile(
+                icon: Icons.route_rounded,
+                color: line.isActive
+                    ? AppColors.ofSuccess(context)
+                    : AppColors.primary,
+                size: 40,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.name,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ofTextPrimary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      line.hasVehicle
+                          ? 'السيارة: ${line.vehicleName ?? '-'} (${line.vehiclePlate ?? '-'})'
+                          : 'لم تُسند سيارة للخط بعد',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.ofTextSecondary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'المحلات المرتبطة: $shopsCount',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              StatusChip(
+                label: line.isActive ? 'مفعل' : 'غير مفعل',
+                color: statusColor,
+                compact: true,
+              ),
+            ],
+          ),
+          if (line.description != null && line.description!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              line.description!,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.ofTextSecondary(context),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onToggleActive,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: line.isActive
+                        ? AppColors.ofWarning(context)
+                        : AppColors.ofSuccess(context),
+                  ),
+                  icon: Icon(
+                    line.isActive
+                        ? Icons.pause_circle_outline_rounded
+                        : Icons.notifications_active_outlined,
+                    size: 18,
+                  ),
+                  label: Text(line.isActive ? 'إيقاف الخط' : 'تفعيل الخط'),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'حذف',
+                onPressed: onDelete,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  color: AppColors.ofDanger(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onAssignVehicle,
+                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                  label: const Text('إسناد سيارة'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onManageShops,
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: Text('محلات الخط ($shopsCount)'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

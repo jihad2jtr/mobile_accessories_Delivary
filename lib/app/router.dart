@@ -14,8 +14,10 @@ import '../features/admin/products_page.dart';
 import '../features/admin/stock_movements_page.dart';
 import '../features/admin/users_page.dart';
 import '../features/auth/login_page.dart';
-import '../features/auth/register_page.dart';
+import '../features/customer/customer_home_page.dart';
+import '../features/customer/customer_requests_page.dart';
 import '../features/distributor/distributor_home_page.dart';
+import '../features/distributor/invoice_requests_page.dart';
 import '../features/distributor/my_invoices_page.dart';
 import '../features/distributor/vehicle_stock_page.dart';
 import '../features/expenses/expenses_page.dart';
@@ -48,10 +50,23 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashPage()),
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
+
+      // تبويبات العميل
+      GoRoute(
+        path: '/customer-home',
+        builder: (_, _) => const CustomerHomePage(),
+      ),
+      GoRoute(
+        path: '/customer-requests',
+        builder: (_, _) => const CustomerRequestsPage(),
+      ),
 
       // تبويبات المندوب
       GoRoute(path: '/home', builder: (_, _) => const DistributorHomePage()),
+      GoRoute(
+        path: '/invoice-requests',
+        builder: (_, _) => const DistributorInvoiceRequestsPage(),
+      ),
       GoRoute(path: '/invoices', builder: (_, _) => const MyInvoicesPage()),
       GoRoute(path: '/stock', builder: (_, _) => const VehicleStockPage()),
       GoRoute(
@@ -121,7 +136,7 @@ String? resolveAuthRedirect({
   required bool isLoading,
   required String location,
 }) {
-  final onAuthRoute = location == '/login' || location == '/register';
+  final onAuthRoute = location == '/login';
 
   // لم تُقرأ الجلسة بعد، أو عملية دخول/تسجيل جارية: أبقِ المستخدم حيث هو.
   if (profile == null && isLoading) {
@@ -136,12 +151,22 @@ String? resolveAuthRedirect({
 
   // مسجّل الدخول: امنعه من العودة لصفحات الدخول أو شاشة البداية.
   if (onAuthRoute || location == '/') {
-    return profile.isAdmin ? '/dashboard' : '/home';
+    if (profile.isAdmin) return '/dashboard';
+    if (profile.isCustomer) return '/customer-home';
+    return '/home';
   }
 
   // صفحات المندوب الخاصة غير متاحة للإدارة.
   if (profile.isAdmin && (location == '/invoices' || location == '/stock')) {
     return '/dashboard';
+  }
+
+  // العميل يُحصر في صفحاته + الإشعارات فقط (بدون الملف الشخصي أو الطابعة).
+  if (profile.isCustomer &&
+      location != '/customer-home' &&
+      location != '/customer-requests' &&
+      location != '/notifications') {
+    return '/customer-home';
   }
 
   return null;

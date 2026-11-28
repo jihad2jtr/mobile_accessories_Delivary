@@ -228,6 +228,7 @@ class _ShopTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     [
+                      if (shop.lineName != null) 'خط: ${shop.lineName!}',
                       if (shop.area != null) shop.area!,
                       if (shop.phone != null) shop.phone!,
                       if (shop.contactName != null) shop.contactName!,
@@ -339,14 +340,14 @@ class _ShopTile extends StatelessWidget {
   }
 }
 
-class _ShopFormDialog extends StatefulWidget {
+class _ShopFormDialog extends ConsumerStatefulWidget {
   const _ShopFormDialog();
 
   @override
-  State<_ShopFormDialog> createState() => _ShopFormDialogState();
+  ConsumerState<_ShopFormDialog> createState() => _ShopFormDialogState();
 }
 
-class _ShopFormDialogState extends State<_ShopFormDialog> {
+class _ShopFormDialogState extends ConsumerState<_ShopFormDialog> {
   final _name = TextEditingController();
   final _contact = TextEditingController();
   final _phone = TextEditingController();
@@ -354,6 +355,7 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
   final _address = TextEditingController();
   final _debt = TextEditingController(text: '0');
 
+  String? _lineId;
   double? _latitude;
   double? _longitude;
   bool _fetchingLocation = false;
@@ -414,6 +416,30 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
               ),
               decoration: const InputDecoration(labelText: 'دين سابق'),
             ),
+            const SizedBox(height: 10),
+            ref.watch(distributionLinesProvider).when(
+                  data: (lines) => DropdownButtonFormField<String?>(
+                    initialValue: _lineId,
+                    decoration: const InputDecoration(
+                      labelText: 'خط التوزيع',
+                      prefixIcon: Icon(Icons.route_outlined),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('بدون خط توزيع'),
+                      ),
+                      for (final line in lines)
+                        DropdownMenuItem<String?>(
+                          value: line.id,
+                          child: Text(line.name),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _lineId = v),
+                  ),
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, _) => const SizedBox.shrink(),
+                ),
             const SizedBox(height: 12),
             Container(
               decoration: BoxDecoration(
@@ -549,6 +575,7 @@ class _ShopFormDialogState extends State<_ShopFormDialog> {
                 area: _area.text,
                 address: _address.text,
                 previousDebt: double.tryParse(_debt.text.trim()) ?? 0,
+                lineId: _lineId,
                 latitude: _latitude,
                 longitude: _longitude,
               ),

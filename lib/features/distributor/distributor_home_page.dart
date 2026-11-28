@@ -516,6 +516,12 @@ class _QuickActions extends StatelessWidget {
         canInvoice ? () => context.push('/invoice/new') : null,
       ),
       _Action(
+        Icons.inbox_outlined,
+        'طلبات العملاء',
+        AppColors.accent,
+        () => context.push('/invoice-requests'),
+      ),
+      _Action(
         Icons.list_alt_outlined,
         'فواتيري',
         AppColors.sky,

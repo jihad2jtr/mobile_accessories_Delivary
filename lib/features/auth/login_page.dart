@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
 import '../../widgets/app_widgets.dart';
 
 /// حسابات التطوير للدخول السريع — تُستخدم في وضع التصحيح (kDebugMode) فقط.
@@ -24,11 +26,54 @@ class LoginPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
+  static const _kRememberKey = 'remember_account';
+  static const _kEmailKey = 'remembered_email';
+  static const _kPasswordKey = 'remembered_password';
+
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
+  bool _rememberAccount = false;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRememberedAccount();
+  }
+
+  Future<void> _loadRememberedAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final remember = prefs.getBool(_kRememberKey) ?? false;
+      if (!remember || !mounted) return;
+      final savedEmail = prefs.getString(_kEmailKey) ?? '';
+      final savedPassword = prefs.getString(_kPasswordKey) ?? '';
+      setState(() {
+        _rememberAccount = true;
+        if (savedEmail.isNotEmpty) _email.text = savedEmail;
+        if (savedPassword.isNotEmpty) _password.text = savedPassword;
+      });
+    } catch (_) {
+      // تجاهل أخطاء التخزين المحلي في الاختبارات
+    }
+  }
+
+  Future<void> _persistRememberedAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_rememberAccount) {
+        await prefs.setBool(_kRememberKey, true);
+        await prefs.setString(_kEmailKey, _email.text.trim());
+        await prefs.setString(_kPasswordKey, _password.text);
+      } else {
+        await prefs.remove(_kRememberKey);
+        await prefs.remove(_kEmailKey);
+        await prefs.remove(_kPasswordKey);
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -49,6 +94,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       final state = ref.read(authControllerProvider);
       if (state.hasError && mounted) {
         AppFeedback.fromError(context, state.error!);
+      } else {
+        await _persistRememberedAccount();
       }
     } catch (e) {
       if (mounted) AppFeedback.fromError(context, e);
@@ -71,6 +118,30 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       }
     } catch (e) {
       if (mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _requestAccountWhatsapp() async {
+    HapticFeedback.selectionClick();
+    final raw =
+        await ref.read(authRepositoryProvider).getWhatsappSignupPhone();
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('00')) {
+      digits = digits.substring(2);
+    }
+    if (digits.isEmpty) {
+      if (mounted) {
+        AppFeedback.info(context, 'لم يتم تحديد رقم واتساب الإدارة بعد');
+      }
+      return;
+    }
+
+    final uri = Uri.parse(
+      'https://wa.me/$digits?text=${Uri.encodeComponent('مرحباً، أرغب بطلب إنشاء حساب في تطبيق مسار.')}',
+    );
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      AppFeedback.error(context, 'تعذر فتح تطبيق واتساب');
     }
   }
 
@@ -287,20 +358,58 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ? 'أدخل كلمة المرور'
                             : null,
                       ),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
-                          onPressed: _busy ? null : _forgotPassword,
-                          child: Text(
-                            'نسيت كلمة المرور؟',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.ofTextSecondary(context),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: _busy
+                                ? null
+                                : () => setState(
+                                    () => _rememberAccount = !_rememberAccount,
+                                  ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Checkbox(
+                                    value: _rememberAccount,
+                                    onChanged: _busy
+                                        ? null
+                                        : (v) => setState(
+                                            () => _rememberAccount = v ?? false,
+                                          ),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'تذكر الحساب',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.ofTextSecondary(context),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: _busy ? null : _forgotPassword,
+                            child: Text(
+                              'نسيت كلمة المرور؟',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.ofTextSecondary(context),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 10),
                       AppButton(
@@ -310,31 +419,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         isFullWidth: true,
                         onPressed: _submit,
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'ليس لديك حساب؟',
-                            style: TextStyle(
-                              color: AppColors.ofTextSecondary(context),
-                              fontSize: 12.5,
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _requestAccountWhatsapp,
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: BorderSide(
+                              color: AppColors.success.withValues(alpha: 0.6),
                             ),
+                            foregroundColor: AppColors.success,
                           ),
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => context.push('/register'),
-                            child: const Text(
-                              'إنشاء حساب جديد',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
+                          icon: const Icon(Icons.chat_outlined, size: 19),
+                          label: const Text(
+                            'طلب إنشاء حساب (واتساب)',
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),

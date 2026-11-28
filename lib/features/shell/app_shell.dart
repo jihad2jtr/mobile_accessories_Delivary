@@ -101,11 +101,14 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final profile = ref.watch(currentProfileProvider);
     final isAdmin = profile?.isAdmin ?? false;
+    final isCustomer = profile?.isCustomer ?? false;
     final location = GoRouterState.of(context).matchedLocation;
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final homeLocation = isAdmin ? '/dashboard' : '/home';
+    final homeLocation = isAdmin
+        ? '/dashboard'
+        : (isCustomer ? '/customer-home' : '/home');
     final isHome = location == homeLocation;
 
     return PopScope(
@@ -223,6 +226,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         bottomNavigationBar: AppFloatingDock(
           child: isAdmin
               ? _AdminBottomBar(location: location, unread: unread)
+              : isCustomer
+              ? _CustomerBottomBar(location: location)
               : _DistributorBottomBar(location: location),
         ),
       ),
@@ -289,6 +294,52 @@ class ExecutiveNotificationButton extends StatelessWidget {
 }
 
 /// شريط عائم للمندوب مع زر إنشاء فاتورة بارز في المنتصف.
+class _CustomerBottomBar extends StatelessWidget {
+  const _CustomerBottomBar({required this.location});
+
+  final String location;
+
+  @override
+  Widget build(BuildContext context) {
+    final isHome = location == '/customer-home';
+    final isRequests = location == '/customer-requests';
+
+    return SizedBox(
+      height: 62,
+      child: Row(
+        children: [
+          Expanded(
+            child: _DistributorBarItem(
+              icon: isHome
+                  ? Icons.inventory_2_rounded
+                  : Icons.inventory_2_outlined,
+              label: 'المنتجات',
+              isSelected: isHome,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                if (!isHome) context.go('/customer-home');
+              },
+            ),
+          ),
+          Expanded(
+            child: _DistributorBarItem(
+              icon: isRequests
+                  ? Icons.receipt_long_rounded
+                  : Icons.receipt_long_outlined,
+              label: 'طلباتي',
+              isSelected: isRequests,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                if (!isRequests) context.go('/customer-requests');
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DistributorBottomBar extends StatelessWidget {
   const _DistributorBottomBar({required this.location});
 
@@ -691,6 +742,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final location = widget.currentLocation ?? '';
     final isAdmin = profile?.isAdmin ?? false;
+    final isCustomer = profile?.isCustomer ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final homeRoutes = isAdmin ? _adminHomeRoutes : _distributorHomeRoutes;
@@ -733,9 +785,15 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                 children: [
                   _CompactDrawerTile(
                     icon: Icons.dashboard_rounded,
-                    title: 'الرئيسية',
-                    isSelected: location == '/home' || location == '/dashboard',
-                    onTap: () => _navigate(isAdmin ? '/dashboard' : '/home'),
+                    title: isCustomer ? 'المنتجات' : 'الرئيسية',
+                    isSelected: location == '/home' ||
+                        location == '/dashboard' ||
+                        location == '/customer-home',
+                    onTap: () => _navigate(
+                      isAdmin
+                          ? '/dashboard'
+                          : (isCustomer ? '/customer-home' : '/home'),
+                    ),
                   ),
                   if (!homeRoutes.contains('/notifications'))
                     _CompactDrawerTile(
@@ -747,7 +805,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       isSelected: location == '/notifications',
                       onTap: () => _navigate('/notifications', push: true),
                     ),
-                  if (!homeRoutes.contains('/printer'))
+                  if (!isCustomer && !homeRoutes.contains('/printer'))
                     _CompactDrawerTile(
                       icon: Icons.print_rounded,
                       title: 'إعدادات الطابعة',
@@ -757,12 +815,13 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       isSelected: location == '/printer',
                       onTap: () => _navigate('/printer', push: true),
                     ),
-                  _CompactDrawerTile(
-                    icon: Icons.person_rounded,
-                    title: 'الملف الشخصي',
-                    isSelected: location == '/profile',
-                    onTap: () => _navigate('/profile', push: true),
-                  ),
+                  if (!isCustomer)
+                    _CompactDrawerTile(
+                      icon: Icons.person_rounded,
+                      title: 'الملف الشخصي',
+                      isSelected: location == '/profile',
+                      onTap: () => _navigate('/profile', push: true),
+                    ),
                   _CompactDrawerTile(
                     icon: isDark
                         ? Icons.light_mode_rounded

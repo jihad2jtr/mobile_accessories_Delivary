@@ -19,7 +19,7 @@ class SalesRepository {
   //  المحلات
   // ==========================================================
   Future<List<Shop>> listShops({String? search}) async {
-    var query = _client.from('shops').select();
+    var query = _client.from('shops').select('*, distribution_lines(name)');
     if (search != null && search.trim().isNotEmpty) {
       final term = '%${search.trim()}%';
       query = query.or('name.ilike.$term,area.ilike.$term,phone.ilike.$term');
@@ -267,5 +267,74 @@ class SalesRepository {
     final res = await _client.rpc('get_my_context');
     if (res is Map) return MyContext.fromJson(Map<String, dynamic>.from(res));
     return const MyContext();
+  }
+
+  // ==========================================================
+  //  سياق العميل وطلبات الفواتير
+  // ==========================================================
+  Future<CustomerLineContext> customerLineContext() async {
+    final res = await _client.rpc('customer_get_my_line_context');
+    if (res is Map) {
+      return CustomerLineContext.fromJson(Map<String, dynamic>.from(res));
+    }
+    return const CustomerLineContext();
+  }
+
+  Future<String> requestInvoice({
+    required List<Map<String, dynamic>> items,
+    String? notes,
+  }) async {
+    final res = await _client.rpc('customer_request_invoice', params: {
+      'p_items': items,
+      'p_notes': notes,
+    });
+    return res.toString();
+  }
+
+  Future<List<InvoiceRequest>> listInvoiceRequests({
+    String? status,
+    int limit = 100,
+  }) async {
+    var query = _client.from('invoice_requests').select(
+          '*, shops(name), distribution_lines(name), '
+          'profiles!invoice_requests_customer_id_fkey(full_name), '
+          'invoice_request_items(*)',
+        );
+    if (status != null) {
+      query = query.eq('status', status);
+    }
+    final rows =
+        await query.order('created_at', ascending: false).limit(limit);
+    return rows.map((e) => InvoiceRequest.fromJson(e)).toList();
+  }
+
+  Future<void> respondInvoiceRequest({
+    required String requestId,
+    required InvoiceRequestStatus status,
+    String? invoiceId,
+  }) async {
+    await _client.rpc('distributor_respond_invoice_request', params: {
+      'p_request_id': requestId,
+      'p_status': status.db,
+      'p_invoice_id': invoiceId,
+    });
+  }
+
+  Future<void> cancelInvoiceRequest(String requestId) async {
+    await _client.rpc('customer_cancel_invoice_request', params: {
+      'p_request_id': requestId,
+    });
+  }
+
+  Future<void> updateInvoiceRequest({
+    required String requestId,
+    required List<Map<String, dynamic>> items,
+    String? notes,
+  }) async {
+    await _client.rpc('customer_update_invoice_request', params: {
+      'p_request_id': requestId,
+      'p_items': items,
+      'p_notes': notes,
+    });
   }
 }

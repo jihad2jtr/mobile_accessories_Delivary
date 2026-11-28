@@ -193,3 +193,26 @@ final expensesProvider =
       ),
 );
 
+// ==========================================================
+//  خطوط التوزيع + سياق العميل + طلبات الفواتير
+// ==========================================================
+
+final distributionLinesProvider =
+    FutureProvider.autoDispose<List<DistributionLine>>(
+  (ref) => ref.watch(fleetRepositoryProvider).listLines(),
+);
+
+final customerLineContextProvider =
+    FutureProvider.autoDispose<CustomerLineContext>(
+  (ref) => ref.watch(salesRepositoryProvider).customerLineContext(),
+);
+
+final invoiceRequestsProvider =
+    FutureProvider.autoDispose<List<InvoiceRequest>>(
+  (ref) => ref.watch(salesRepositoryProvider).listInvoiceRequests(),
+);
+
+final whatsappSignupPhoneProvider = FutureProvider.autoDispose<String>(
+  (ref) => ref.watch(authRepositoryProvider).getWhatsappSignupPhone(),
+);
+

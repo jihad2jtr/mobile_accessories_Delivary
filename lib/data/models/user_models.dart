@@ -10,6 +10,7 @@ class Profile {
     required this.role,
     required this.isActive,
     this.phone,
+    this.shopId,
     this.createdAt,
     this.updatedAt,
   });
@@ -19,11 +20,13 @@ class Profile {
   final String? phone;
   final UserRole role;
   final bool isActive;
+  final String? shopId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
   bool get isAdmin => role.isAdmin;
   bool get isDistributor => role == UserRole.distributor;
+  bool get isCustomer => role == UserRole.customer;
 
   String get displayName => fullName.trim().isEmpty ? 'مستخدم' : fullName;
 
@@ -33,6 +36,7 @@ class Profile {
         phone: json['phone'] as String?,
         role: UserRole.fromDb(json['role'] as String?),
         isActive: (json['is_active'] as bool?) ?? true,
+        shopId: json['shop_id'] as String?,
         createdAt: Fmt.parse(json['created_at']),
         updatedAt: Fmt.parse(json['updated_at']),
       );

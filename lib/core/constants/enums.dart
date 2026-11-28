@@ -3,17 +3,37 @@ library;
 
 enum UserRole {
   admin('admin', 'إدارة'),
-  distributor('distributor', 'مندوب');
+  distributor('distributor', 'مندوب'),
+  customer('customer', 'عميل');
 
   const UserRole(this.db, this.label);
   final String db;
   final String label;
 
   bool get isAdmin => this == UserRole.admin;
+  bool get isDistributor => this == UserRole.distributor;
+  bool get isCustomer => this == UserRole.customer;
 
   static UserRole fromDb(String? value) => UserRole.values.firstWhere(
         (e) => e.db == value,
         orElse: () => UserRole.distributor,
+      );
+}
+
+enum InvoiceRequestStatus {
+  pending('pending', 'قيد الانتظار'),
+  accepted('accepted', 'مقبول'),
+  rejected('rejected', 'مرفوض'),
+  converted('converted', 'تم إنشاء الفاتورة');
+
+  const InvoiceRequestStatus(this.db, this.label);
+  final String db;
+  final String label;
+
+  static InvoiceRequestStatus fromDb(String? value) =>
+      InvoiceRequestStatus.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => InvoiceRequestStatus.pending,
       );
 }
 

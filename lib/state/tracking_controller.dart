@@ -72,6 +72,11 @@ class TrackingController extends Notifier<TrackingStatus> {
             speed: position.speed,
             heading: position.heading,
           );
+          await fleet.checkNearbyShops(
+            routeId: routeId,
+            latitude: position.latitude,
+            longitude: position.longitude,
+          );
           state = state.copyWith(
             active: true,
             lastSent: DateTime.now(),

@@ -93,6 +93,58 @@ class AuthRepository {
     });
   }
 
+  Future<void> assignUserShop(String userId, String? shopId) async {
+    await _client.rpc('admin_assign_user_shop', params: {
+      'p_user_id': userId,
+      'p_shop_id': shopId,
+    });
+  }
+
+  /// إنشاء حساب جديد (الإدارة فقط) مع تحديد الدور وربط المحل عند الحاجة.
+  Future<Profile> adminCreateUser({
+    required String email,
+    required String password,
+    required String fullName,
+    String? phone,
+    required UserRole role,
+    String? shopId,
+  }) async {
+    final data = await _client.rpc('admin_create_user', params: {
+      'p_email': email.trim(),
+      'p_password': password,
+      'p_full_name': fullName.trim(),
+      'p_phone': (phone?.trim().isEmpty ?? true) ? null : phone!.trim(),
+      'p_role': role.db,
+      'p_shop_id': role == UserRole.customer ? shopId : null,
+    });
+    return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<String?> adminGetUserEmail(String userId) async {
+    final res = await _client.rpc('admin_get_user_email', params: {
+      'p_user_id': userId,
+    });
+    return res as String?;
+  }
+
+  /// تعديل البريد وكلمة المرور وبيانات المستخدم (الإدارة فقط).
+  Future<Profile> adminUpdateUserCredentials({
+    required String userId,
+    String? email,
+    String? password,
+    String? fullName,
+    String? phone,
+  }) async {
+    final data = await _client.rpc('admin_update_user_credentials', params: {
+      'p_user_id': userId,
+      'p_email': (email?.trim().isEmpty ?? true) ? null : email!.trim(),
+      'p_password': (password?.isEmpty ?? true) ? null : password,
+      'p_full_name': (fullName?.trim().isEmpty ?? true) ? null : fullName!.trim(),
+      'p_phone': phone,
+    });
+    return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
   Future<void> setUserActive(String userId, bool isActive) async {
     await _client.rpc('admin_set_user_active', params: {
       'p_user_id': userId,
@@ -116,5 +168,27 @@ class AuthRepository {
     } catch (_) {
       // إذا لم يكن الحقل مضافاً في جدول profiles نتجاوز بصمت
     }
+  }
+
+  /// جلب رقم واتساب الإدارة لطلب إنشاء حساب (متاح قبل تسجيل الدخول).
+  Future<String> getWhatsappSignupPhone() async {
+    try {
+      final row = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'whatsapp_signup_phone')
+          .maybeSingle();
+      return (row?['value'] as String?)?.trim() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// تعديل رقم واتساب الإدارة لطلب إنشاء حساب (الإدارة فقط).
+  Future<void> adminSetWhatsappSignupPhone(String phone) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'whatsapp_signup_phone',
+      'p_value': phone.trim(),
+    });
   }
 }

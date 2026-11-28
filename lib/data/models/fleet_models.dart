@@ -269,3 +269,50 @@ class RouteLocationPoint {
         recordedAt: Fmt.parse(json['recorded_at']),
       );
 }
+
+/// خط التوزيع (مثل: الخط الشرقي)
+class DistributionLine {
+  const DistributionLine({
+    required this.id,
+    required this.name,
+    required this.isActive,
+    this.description,
+    this.vehicleId,
+    this.activatedAt,
+    this.vehicleName,
+    this.vehiclePlate,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final String? description;
+  final String? vehicleId;
+  final bool isActive;
+  final DateTime? activatedAt;
+  final String? vehicleName;
+  final String? vehiclePlate;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  bool get hasVehicle => vehicleId != null;
+
+  factory DistributionLine.fromJson(Map<String, dynamic> json) {
+    final v = json['vehicles'];
+    final vehicleMap =
+        v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    return DistributionLine(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? '-',
+      description: json['description'] as String?,
+      vehicleId: json['vehicle_id'] as String?,
+      isActive: (json['is_active'] as bool?) ?? false,
+      activatedAt: Fmt.parse(json['activated_at']),
+      vehicleName: vehicleMap['name'] as String?,
+      vehiclePlate: vehicleMap['plate_number'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+      updatedAt: Fmt.parse(json['updated_at']),
+    );
+  }
+}

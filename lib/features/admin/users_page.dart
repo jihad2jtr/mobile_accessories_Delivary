@@ -45,11 +45,21 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         title: const Text('إدارة المستخدمين'),
         actions: [
           IconButton(
+            tooltip: 'إنشاء حساب جديد',
+            onPressed: () => _createUser(context, ref),
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+          ),
+          IconButton(
             tooltip: 'تحديث',
             onPressed: () => ref.invalidate(usersProvider),
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _createUser(context, ref),
+        icon: const Icon(Icons.person_add_alt_1_rounded),
+        label: const Text('إنشاء حساب'),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -221,6 +231,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                               isSelf: isSelf,
                               onRoleChanged: (role) =>
                                   _setRole(context, ref, u, role),
+                              onAssignShop: () =>
+                                  _assignShop(context, ref, u),
+                              onEditCredentials: () =>
+                                  _editCredentials(context, ref, u),
                               onActiveChanged: (active) =>
                                   _setActive(context, ref, u, active),
                               onDelete: isSelf
@@ -257,6 +271,93 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       ref.invalidate(usersProvider);
       ref.invalidate(distributorsProvider);
       if (context.mounted) AppFeedback.success(context, 'تم تغيير الدور');
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
+  }
+
+  Future<void> _createUser(BuildContext context, WidgetRef ref) async {
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _CreateUserDialog(),
+    );
+    if (created == true && context.mounted) {
+      ref.invalidate(usersProvider);
+      ref.invalidate(distributorsProvider);
+      AppFeedback.success(context, 'تم إنشاء الحساب بنجاح');
+    }
+  }
+
+  Future<void> _editCredentials(
+    BuildContext context,
+    WidgetRef ref,
+    Profile profile,
+  ) async {
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (_) => _EditUserCredentialsDialog(profile: profile),
+    );
+    if (updated == true && context.mounted) {
+      ref.invalidate(usersProvider);
+      ref.invalidate(distributorsProvider);
+      AppFeedback.success(context, 'تم تحديث بيانات الحساب بنجاح');
+    }
+  }
+
+  Future<void> _assignShop(
+    BuildContext context,
+    WidgetRef ref,
+    Profile profile,
+  ) async {
+    final shops = await ref.read(shopsProvider.future);
+    if (!context.mounted) return;
+    if (shops.isEmpty) {
+      AppFeedback.info(context, 'لا توجد محلات مسجلة بعد');
+      return;
+    }
+
+    String? selectedShopId = profile.shopId;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('ربط ${profile.displayName} بمحل'),
+          content: DropdownButtonFormField<String?>(
+            initialValue: selectedShopId,
+            decoration: const InputDecoration(labelText: 'اختر المحل'),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('بدون محل'),
+              ),
+              for (final s in shops)
+                DropdownMenuItem<String?>(
+                  value: s.id,
+                  child: Text(s.name),
+                ),
+            ],
+            onChanged: (v) => setLocal(() => selectedShopId = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .assignUserShop(profile.id, selectedShopId);
+      ref.invalidate(usersProvider);
+      if (context.mounted) AppFeedback.success(context, 'تم ربط المحل بنجاح');
     } catch (e) {
       if (context.mounted) AppFeedback.fromError(context, e);
     }
@@ -325,6 +426,8 @@ class _UserCard extends StatelessWidget {
     required this.isSelf,
     required this.onRoleChanged,
     required this.onActiveChanged,
+    this.onAssignShop,
+    this.onEditCredentials,
     this.onDelete,
   });
 
@@ -332,6 +435,8 @@ class _UserCard extends StatelessWidget {
   final bool isSelf;
   final ValueChanged<UserRole> onRoleChanged;
   final ValueChanged<bool> onActiveChanged;
+  final VoidCallback? onAssignShop;
+  final VoidCallback? onEditCredentials;
   final VoidCallback? onDelete;
 
   @override
@@ -473,6 +578,12 @@ class _UserCard extends StatelessWidget {
                     onRoleChanged(UserRole.admin);
                   } else if (value == 'role_distributor') {
                     onRoleChanged(UserRole.distributor);
+                  } else if (value == 'role_customer') {
+                    onRoleChanged(UserRole.customer);
+                  } else if (value == 'assign_shop') {
+                    onAssignShop?.call();
+                  } else if (value == 'edit_credentials') {
+                    onEditCredentials?.call();
                   } else if (value == 'toggle_active') {
                     onActiveChanged(!profile.isActive);
                   } else if (value == 'delete') {
@@ -512,6 +623,52 @@ class _UserCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  PopupMenuItem(
+                    value: 'role_customer',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.storefront_outlined,
+                          size: 18,
+                          color: AppColors.success,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${UserRole.customer.label}${profile.isCustomer ? ' (الحالي)' : ''}',
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onEditCredentials != null)
+                    const PopupMenuItem(
+                      value: 'edit_credentials',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.manage_accounts_outlined,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 8),
+                          Text('تعديل البريد وكلمة السر'),
+                        ],
+                      ),
+                    ),
+                  if (onAssignShop != null)
+                    const PopupMenuItem(
+                      value: 'assign_shop',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.link_rounded,
+                            size: 18,
+                            color: AppColors.accent,
+                          ),
+                          SizedBox(width: 8),
+                          Text('ربط بمحل (عميل)'),
+                        ],
+                      ),
+                    ),
                   if (!isSelf) ...[
                     const PopupMenuDivider(),
                     PopupMenuItem(
@@ -603,6 +760,353 @@ class _UserCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CreateUserDialog extends ConsumerStatefulWidget {
+  const _CreateUserDialog();
+
+  @override
+  ConsumerState<_CreateUserDialog> createState() => _CreateUserDialogState();
+}
+
+class _CreateUserDialogState extends ConsumerState<_CreateUserDialog> {
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _phone = TextEditingController();
+  UserRole _role = UserRole.distributor;
+  String? _shopId;
+  bool _busy = false;
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _name.text.trim();
+    final email = _email.text.trim();
+    final password = _password.text;
+
+    if (name.isEmpty) {
+      AppFeedback.info(context, 'الاسم الكامل مطلوب');
+      return;
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      AppFeedback.info(context, 'أدخل بريداً إلكترونياً صحيحاً');
+      return;
+    }
+    if (password.length < 6) {
+      AppFeedback.info(context, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+      return;
+    }
+    if (_role == UserRole.customer && _shopId == null) {
+      AppFeedback.info(context, 'اختر المحل المراد ربط الحساب به');
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(authRepositoryProvider).adminCreateUser(
+            email: email,
+            password: password,
+            fullName: name,
+            phone: _phone.text,
+            role: _role,
+            shopId: _shopId,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shopsAsync = ref.watch(shopsProvider);
+
+    return AlertDialog(
+      title: const Text(
+        'إنشاء حساب جديد',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'الاسم الكامل *'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'البريد الإلكتروني *',
+                hintText: 'user@masar.app',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _password,
+              obscureText: _obscure,
+              decoration: InputDecoration(
+                labelText: 'كلمة المرور *',
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_off_rounded
+                        : Icons.visibility_rounded,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'رقم الهاتف (اختياري)'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<UserRole>(
+              initialValue: _role,
+              decoration: const InputDecoration(labelText: 'نوع الحساب *'),
+              items: [
+                for (final r in UserRole.values)
+                  DropdownMenuItem(value: r, child: Text(r.label)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v != null) {
+                        setState(() {
+                          _role = v;
+                          if (_role != UserRole.customer) _shopId = null;
+                        });
+                      }
+                    },
+            ),
+            if (_role == UserRole.customer) ...[
+              const SizedBox(height: 10),
+              shopsAsync.when(
+                data: (shops) => DropdownButtonFormField<String?>(
+                  initialValue: _shopId,
+                  decoration: const InputDecoration(
+                    labelText: 'اختيار المحل للربط *',
+                    prefixIcon: Icon(Icons.storefront_outlined),
+                  ),
+                  items: [
+                    for (final s in shops)
+                      DropdownMenuItem<String?>(
+                        value: s.id,
+                        child: Text(s.name),
+                      ),
+                  ],
+                  onChanged: _busy ? null : (v) => setState(() => _shopId = v),
+                ),
+                loading: () => const LinearProgressIndicator(),
+                error: (_, _) => const Text('تعذر تحميل قائمة المحلات'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: _busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('إنشاء الحساب'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditUserCredentialsDialog extends ConsumerStatefulWidget {
+  const _EditUserCredentialsDialog({required this.profile});
+
+  final Profile profile;
+
+  @override
+  ConsumerState<_EditUserCredentialsDialog> createState() =>
+      _EditUserCredentialsDialogState();
+}
+
+class _EditUserCredentialsDialogState
+    extends ConsumerState<_EditUserCredentialsDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _loadingEmail = true;
+  bool _busy = false;
+  bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.profile.fullName);
+    _phone = TextEditingController(text: widget.profile.phone ?? '');
+    _loadEmail();
+  }
+
+  Future<void> _loadEmail() async {
+    try {
+      final email = await ref
+          .read(authRepositoryProvider)
+          .adminGetUserEmail(widget.profile.id);
+      if (mounted && email != null) {
+        _email.text = email;
+      }
+    } catch (_) {
+      // في حال لم تُنفذ الدالة بعد يبقى الحقل قابلاً للإدخال اليدوي
+    } finally {
+      if (mounted) setState(() => _loadingEmail = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isNotEmpty && !email.contains('@')) {
+      AppFeedback.info(context, 'أدخل بريداً إلكترونياً صحيحاً');
+      return;
+    }
+    if (password.isNotEmpty && password.length < 6) {
+      AppFeedback.info(context, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(authRepositoryProvider).adminUpdateUserCredentials(
+            userId: widget.profile.id,
+            email: email.isEmpty ? null : email,
+            password: password.isEmpty ? null : password,
+            fullName: _name.text.trim(),
+            phone: _phone.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'تعديل بيانات ${widget.profile.displayName}',
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'الاسم الكامل'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: 'البريد الإلكتروني',
+                suffixIcon: _loadingEmail
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _password,
+              obscureText: _obscure,
+              decoration: InputDecoration(
+                labelText: 'كلمة المرور الجديدة (اختياري)',
+                hintText: 'اتركها فارغة للإبقاء على الحالية',
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_off_rounded
+                        : Icons.visibility_rounded,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: _busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('حفظ التعديلات'),
+        ),
+      ],
     );
   }
 }

@@ -231,4 +231,98 @@ class FleetRepository {
       'p_heading': heading,
     });
   }
+
+  /// فحص اقتراب الموزع من المحلات ضمن 5 كم وإرسال إشعار للعملاء القريبين.
+  Future<int> checkNearbyShops({
+    required String routeId,
+    required double latitude,
+    required double longitude,
+  }) async {
+    try {
+      final res = await _client.rpc('distributor_check_nearby_shops', params: {
+        'p_route_id': routeId,
+        'p_lat': latitude,
+        'p_lng': longitude,
+      });
+      return (res as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  // ==========================================================
+  //  خطوط التوزيع (مثل: الخط الشرقي)
+  // ==========================================================
+  static const String _lineSelect = '*, vehicles(name, plate_number)';
+
+  Future<List<DistributionLine>> listLines() async {
+    final rows = await _client
+        .from('distribution_lines')
+        .select(_lineSelect)
+        .order('name');
+    return rows.map((e) => DistributionLine.fromJson(e)).toList();
+  }
+
+  Future<DistributionLine> createLine({
+    required String name,
+    String? description,
+    String? vehicleId,
+    required String createdBy,
+  }) async {
+    final row = await _client
+        .from('distribution_lines')
+        .insert({
+          'name': name.trim(),
+          'description':
+              (description?.trim().isEmpty ?? true) ? null : description!.trim(),
+          'vehicle_id': vehicleId,
+          'created_by': createdBy,
+        })
+        .select(_lineSelect)
+        .single();
+    return DistributionLine.fromJson(row);
+  }
+
+  Future<DistributionLine> updateLine(
+    String id,
+    Map<String, dynamic> updates,
+  ) async {
+    final row = await _client
+        .from('distribution_lines')
+        .update(updates)
+        .eq('id', id)
+        .select(_lineSelect)
+        .single();
+    return DistributionLine.fromJson(row);
+  }
+
+  Future<void> deleteLine(String id) async {
+    await _client.from('distribution_lines').delete().eq('id', id);
+  }
+
+  Future<DistributionLine> activateLine(String lineId, bool isActive) async {
+    final row = await _client.rpc('admin_activate_line', params: {
+      'p_line_id': lineId,
+      'p_is_active': isActive,
+    });
+    return DistributionLine.fromJson(Map<String, dynamic>.from(row as Map));
+  }
+
+  Future<DistributionLine> assignVehicleToLine(
+    String lineId,
+    String? vehicleId,
+  ) async {
+    final row = await _client.rpc('admin_assign_vehicle_to_line', params: {
+      'p_line_id': lineId,
+      'p_vehicle_id': vehicleId,
+    });
+    return DistributionLine.fromJson(Map<String, dynamic>.from(row as Map));
+  }
+
+  Future<void> setLineShops(String lineId, List<String> shopIds) async {
+    await _client.rpc('admin_set_line_shops', params: {
+      'p_line_id': lineId,
+      'p_shop_ids': shopIds,
+    });
+  }
 }
