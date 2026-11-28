@@ -62,16 +62,19 @@ class ExpenseRepository {
         '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
     try {
-      final res = await _client.rpc('create_expense', params: {
-        'p_title': title.trim(),
-        'p_amount': amount,
-        'p_category': category.db,
-        'p_notes': notes?.trim().isEmpty == true ? null : notes?.trim(),
-        'p_vehicle_id': vehicleId,
-        'p_route_id': routeId,
-        'p_expense_date': dateStr,
-        'p_distributor_id': ?distributorId,
-      });
+      final res = await _client.rpc(
+        'create_expense',
+        params: {
+          'p_title': title.trim(),
+          'p_amount': amount,
+          'p_category': category.db,
+          'p_notes': notes?.trim().isEmpty == true ? null : notes?.trim(),
+          'p_vehicle_id': vehicleId,
+          'p_route_id': routeId,
+          'p_expense_date': dateStr,
+          if (distributorId != null) 'p_distributor_id': distributorId,
+        },
+      );
       if (res is Map<String, dynamic>) {
         return Expense.fromJson(res);
       }
@@ -106,10 +109,10 @@ class ExpenseRepository {
 
   /// توثيق مصروف من قبل الإدارة
   Future<void> verifyExpense(String expenseId, {String? note}) async {
-    await _client.rpc('admin_verify_expense', params: {
-      'p_expense_id': expenseId,
-      'p_note': note,
-    });
+    await _client.rpc(
+      'admin_verify_expense',
+      params: {'p_expense_id': expenseId, 'p_note': note},
+    );
   }
 
   /// حذف قيد مصروف

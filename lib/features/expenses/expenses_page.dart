@@ -291,7 +291,7 @@ class _ExpenseSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.ofSurface(context),
         borderRadius: AppRadius.borderMd,
@@ -303,24 +303,27 @@ class _ExpenseSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.account_balance_wallet_outlined,
                 color: AppColors.primary,
-                size: 20,
+                size: 17,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   isAdmin
                       ? 'إجمالي المصروفات ($dateRangeLabel)'
                       : 'مصروفاتي ($dateRangeLabel)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.ofTextSecondary(context),
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
+              const SizedBox(width: 6),
               StatusChip(
                 label: '${summary.count} حركة',
                 color: AppColors.primary,
@@ -328,36 +331,42 @@ class _ExpenseSummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            Fmt.moneyWithCurrency(summary.totalAmount),
-            style: TextStyle(
-              color: AppColors.ofTextPrimary(context),
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                Fmt.moneyWithCurrency(summary.totalAmount),
+                style: TextStyle(
+                  color: AppColors.ofTextPrimary(context),
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 7),
           Divider(color: AppColors.ofBorder(context), height: 1),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
                 child: _MetricItem(
-                  label: 'مصاريف اليوم',
+                  label: 'اليوم:',
                   value: Fmt.moneyWithCurrency(summary.todayAmount),
                   color: AppColors.ofSuccess(context),
                 ),
               ),
               Container(
                 width: 1,
-                height: 24,
+                height: 16,
                 color: AppColors.ofBorder(context),
               ),
               Expanded(
                 child: _MetricItem(
-                  label: 'مصاريف الشهر',
+                  label: 'الشهر:',
                   value: Fmt.moneyWithCurrency(summary.monthAmount),
                   color: AppColors.ofInfo(context),
                 ),
@@ -384,9 +393,9 @@ class _MetricItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             label,
@@ -396,14 +405,18 @@ class _MetricItem extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
