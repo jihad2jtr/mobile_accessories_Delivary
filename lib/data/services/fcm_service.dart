@@ -181,6 +181,9 @@ class FcmService {
               } else if (targetRole == 'distributor' &&
                   (profile?.isDistributor ?? false)) {
                 shouldNotify = true;
+              } else if (targetRole == 'customer' &&
+                  (profile?.isCustomer ?? false)) {
+                shouldNotify = true;
               }
 
               if (shouldNotify) {
@@ -265,9 +268,15 @@ class FcmService {
         if (role == 'admin') {
           await _fcm.subscribeToTopic('admins');
           await _fcm.unsubscribeFromTopic('distributors');
+          await _fcm.unsubscribeFromTopic('customers');
+        } else if (role == 'customer') {
+          await _fcm.subscribeToTopic('customers');
+          await _fcm.unsubscribeFromTopic('admins');
+          await _fcm.unsubscribeFromTopic('distributors');
         } else {
           await _fcm.subscribeToTopic('distributors');
           await _fcm.unsubscribeFromTopic('admins');
+          await _fcm.unsubscribeFromTopic('customers');
         }
       }
       return token;

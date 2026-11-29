@@ -161,12 +161,11 @@ class AuthRepository {
 
   /// حفظ رمز جهاز المستخدم للإشعارات (FCM Token)
   Future<void> saveFcmToken(String token) async {
-    final uid = currentUserId;
-    if (uid == null) return;
+    if (currentUserId == null) return;
     try {
-      await _client.from('profiles').update({'fcm_token': token}).eq('id', uid);
+      await _client.rpc('update_my_fcm_token', params: {'p_token': token});
     } catch (_) {
-      // إذا لم يكن الحقل مضافاً في جدول profiles نتجاوز بصمت
+      // إذا لم تكن الدالة منفذة بعد نتجاوز بصمت
     }
   }
 
