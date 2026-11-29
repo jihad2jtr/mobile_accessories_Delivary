@@ -852,8 +852,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                   _CompactDrawerTile(
                     icon: Icons.dashboard_rounded,
                     title: isCustomer ? 'المنتجات' : 'الرئيسية',
-                    isSelected:
-                        location == '/home' ||
+                    isSelected: location == '/home' ||
                         location == '/dashboard' ||
                         location == '/customer-home',
                     onTap: () => _navigate(

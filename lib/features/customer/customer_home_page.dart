@@ -70,16 +70,14 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
       final items = _cart.entries
           .map((e) => {'product_id': e.key, 'quantity': e.value})
           .toList();
-      await ref
-          .read(salesRepositoryProvider)
-          .requestInvoice(items: items, notes: notes);
+      await ref.read(salesRepositoryProvider).requestInvoice(
+            items: items,
+            notes: notes,
+          );
       if (!mounted) return;
       setState(() => _cart.clear());
       ref.invalidate(invoiceRequestsProvider);
-      AppFeedback.success(
-        context,
-        'تم إرسال طلب إنشاء الفاتورة إلى الموزع بنجاح',
-      );
+      AppFeedback.success(context, 'تم إرسال طلب إنشاء الفاتورة إلى الموزع بنجاح');
     } catch (e) {
       if (mounted) AppFeedback.fromError(context, e);
     } finally {
@@ -165,16 +163,17 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         onRefresh: _refresh,
         child: ctxAsync.when(
           loading: () => const LoadingView(message: 'جاري تحميل المنتجات'),
-          error: (e, _) =>
-              ErrorView(message: describeError(e), onRetry: _refresh),
+          error: (e, _) => ErrorView(
+            message: describeError(e),
+            onRetry: _refresh,
+          ),
           data: (ctx) {
             if (!ctx.hasShop) {
               return ListView(
                 padding: const EdgeInsets.all(24),
                 children: const [
                   EmptyState(
-                    message:
-                        'حسابك غير مرتبط بمحل بعد — تواصل مع الإدارة لربط محلك',
+                    message: 'حسابك غير مرتبط بمحل بعد — تواصل مع الإدارة لربط محلك',
                     icon: Icons.storefront_outlined,
                   ),
                 ],
@@ -184,17 +183,18 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
             if (!ctx.hasLine || !ctx.isLineActive) {
               return ListView(
                 padding: const EdgeInsets.all(20),
-                children: const [_TripStatusBanner(hasTrip: false)],
+                children: const [
+                  _TripStatusBanner(hasTrip: false),
+                ],
               );
             }
 
-            final categories =
-                ctx.stock
-                    .map((e) => e.category?.trim() ?? '')
-                    .where((c) => c.isNotEmpty)
-                    .toSet()
-                    .toList()
-                  ..sort();
+            final categories = ctx.stock
+                .map((e) => e.category?.trim() ?? '')
+                .where((c) => c.isNotEmpty)
+                .toSet()
+                .toList()
+              ..sort();
 
             final q = _query.trim().toLowerCase();
             final items = ctx.stock.where((row) {
