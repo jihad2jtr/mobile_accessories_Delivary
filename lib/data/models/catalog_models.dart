@@ -12,6 +12,7 @@ class Product {
     this.sku,
     this.barcode,
     this.imageUrl,
+    this.model3dUrl,
     this.category,
     this.notes,
     this.createdAt,
@@ -23,6 +24,7 @@ class Product {
   final String? sku;
   final String? barcode;
   final String? imageUrl;
+  final String? model3dUrl;
   final String? category;
   final double defaultPrice;
   final int minStock;
@@ -42,6 +44,7 @@ class Product {
       sku: json['sku'] as String?,
       barcode: barcodeVal,
       imageUrl: imageVal,
+      model3dUrl: json['model_3d_url'] as String?,
       category: json['category'] as String?,
       defaultPrice: Fmt.toDouble(json['default_price']) ?? 0,
       minStock: Fmt.toInt(json['min_stock']) ?? 0,
@@ -57,6 +60,8 @@ class Product {
         'sku': (sku?.trim().isEmpty ?? true) ? null : sku!.trim(),
         'barcode': (barcode?.trim().isEmpty ?? true) ? null : barcode!.trim(),
         'image_url': (imageUrl?.trim().isEmpty ?? true) ? null : imageUrl!.trim(),
+        'model_3d_url':
+            (model3dUrl?.trim().isEmpty ?? true) ? null : model3dUrl!.trim(),
         'category': (category?.trim().isEmpty ?? true) ? null : category!.trim(),
         'default_price': defaultPrice,
         'min_stock': minStock,
@@ -151,6 +156,7 @@ class VehicleStockRow {
     this.sku,
     this.barcode,
     this.imageUrl,
+    this.model3dUrl,
     this.category,
     this.description,
     this.updatedAt,
@@ -164,6 +170,7 @@ class VehicleStockRow {
   final String? sku;
   final String? barcode;
   final String? imageUrl;
+  final String? model3dUrl;
   final String? category;
   final String? description;
   final int minStock;
@@ -192,6 +199,7 @@ class VehicleStockRow {
       sku: productMap['sku'] as String?,
       barcode: barcodeVal,
       imageUrl: imageVal,
+      model3dUrl: productMap['model_3d_url'] as String?,
       category: productMap['category'] as String?,
       description: Product._cleanNotes(rawNotes),
       minStock: Fmt.toInt(productMap['min_stock']) ?? 0,

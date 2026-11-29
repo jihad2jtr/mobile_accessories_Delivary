@@ -1,0 +1,546 @@
+[
+  {
+    "no": 1,
+    "code": "JB009",
+    "description": "1 JB009 single port intelligent PD25W charger (EU) (展充)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\01_JB009_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\01_JB009_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\01_JB009.glb"
+  },
+  {
+    "no": 2,
+    "code": "JB010",
+    "description": "2 JB010 single port intelligent PD25W charger set (Type-C to Type-C) (EU) (成韵-TC-TC) #NAME?",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\02_JB010_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\02_JB010_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\02_JB010.glb"
+  },
+  {
+    "no": 3,
+    "code": "JB135",
+    "description": "3 JB135 PD 45W + 22.5W fully compatible private model charger set (EU) Type-C to Type-C (中科-TC-TC)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\03_JB135_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\03_JB135_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\03_JB135.glb"
+  },
+  {
+    "no": 4,
+    "code": "JB160",
+    "description": "4 JB160 PD65W digital display three-port charger set (EU) (极能-TC-TC)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\04_JB160_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\04_JB160_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\04_JB160.glb"
+  },
+  {
+    "no": 5,
+    "code": "JB151",
+    "description": "5 JB151 PD 45W + 22.5W Fully Compatible private model Charger (EU) Type-C to Type-C (万充-TC-TC)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\05_JB151_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\05_JB151_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\05_JB151.glb"
+  },
+  {
+    "no": 6,
+    "code": "JB127",
+    "description": "6 JB127 PD45W Private Model Charger Kit Type-C to Type-C (EU) (铭畅-TC-TC)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\06_JB127_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\06_JB127_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\06_JB127.glb"
+  },
+  {
+    "no": 7,
+    "code": "JB150",
+    "description": "7 JB150 PD 45W + 22.5W Fully Compatible private model Charger (EU) (雅电)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\07_JB150_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\07_JB150_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\07_JB150.glb"
+  },
+  {
+    "no": 8,
+    "code": "JB128",
+    "description": "8 JB128 22.5W Fully Compatible Private Model Charger (EU) (威朗)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\08_JB128_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\08_JB128_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\08_JB128.glb"
+  },
+  {
+    "no": 9,
+    "code": "JB129",
+    "description": "9 JB129 22.5W Fully Compatible Private Model USB to Lightning Charger Set (EU) (超辰-I5)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\09_JB129_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\09_JB129_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\09_JB129.glb"
+  },
+  {
+    "no": 10,
+    "code": "JB129",
+    "description": "10 JB129 22.5W Fully Compatible Private Model USB to Micro Charger Set (EU) (超辰-V8)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\10_JB129_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\10_JB129_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\10_JB129.glb"
+  },
+  {
+    "no": 11,
+    "code": "JB129",
+    "description": "11 JB129 22.5W Fully Compatible Private Model USB to Type-C Charger Set (EU) (超辰-TC)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\11_JB129_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\11_JB129_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\11_JB129.glb"
+  },
+  {
+    "no": 12,
+    "code": "JA064",
+    "description": "12 JA064 120W 4-in-1 Fast Charging Cable (1.2 meters) （天时）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\12_JA064_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\12_JA064_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\12_JA064.glb"
+  },
+  {
+    "no": 13,
+    "code": "JA024",
+    "description": "JA024 3-in-1 Fast Charging Cable (1.2 meters) （长福）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\13_JA024_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\13_JA024_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\13_JA024.glb"
+  },
+  {
+    "no": 14,
+    "code": "JA028",
+    "description": "14 JA028 smart charging data cable (Micro) （优科 V8） (40 pcs per box)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\14_JA028_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\14_JA028_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\14_JA028.glb"
+  },
+  {
+    "no": 15,
+    "code": "JA028",
+    "description": "15 JA028 smart charging data cable (Type-C) （优科 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\15_JA028_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\15_JA028_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\15_JA028.glb"
+  },
+  {
+    "no": 16,
+    "code": "JA035",
+    "description": "16 JA035 PD100W silicone charging data Cable ( Type-C to Type-C) （金科 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\16_JA035_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\16_JA035_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\16_JA035.glb"
+  },
+  {
+    "no": 17,
+    "code": "JA035",
+    "description": "17 JA035 PD30W silicone charging data Cable ( Type-C to Lightning) （金科 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\17_JA035_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\17_JA035_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\17_JA035.glb"
+  },
+  {
+    "no": 18,
+    "code": "JA029",
+    "description": "18 JA029 Silicone charging data Cable (Type-C) （灵隐 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\18_JA029_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\18_JA029_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\18_JA029.glb"
+  },
+  {
+    "no": 19,
+    "code": "JA032",
+    "description": "19 JA032 PD27W Intelligent transparent digital display fast charging data cable (1 meter) (Type-C to Lightning) （易显 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\19_JA032_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\19_JA032_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\19_JA032.glb"
+  },
+  {
+    "no": 20,
+    "code": "JA032",
+    "description": "20 JA032 PD100W Intelligent transparent digital display fast charging data cable (1 meter) (Type-C to Type-C) （易显 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\20_JA032_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\20_JA032_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\20_JA032.glb"
+  },
+  {
+    "no": 21,
+    "code": "JA063",
+    "description": "21 JA063 fast charging silicone cable (Type-C to Type-C) （德天 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\21_JA063_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\21_JA063_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\21_JA063.glb"
+  },
+  {
+    "no": 22,
+    "code": "JA063",
+    "description": "22 JA063 fast charging silicone cable (Type-C to Lightning) （德天 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\22_JA063_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\22_JA063_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\22_JA063.glb"
+  },
+  {
+    "no": 23,
+    "code": "JA062",
+    "description": "23 JA062 25W fast charging data cable (Type-C) （竞光 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\23_JA062_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\23_JA062_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\23_JA062.glb"
+  },
+  {
+    "no": 24,
+    "code": "JA062",
+    "description": "24 JA062 100W fast charging data cable (Type-C to Type-C) （竞光 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\24_JA062_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\24_JA062_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\24_JA062.glb"
+  },
+  {
+    "no": 25,
+    "code": "JA062",
+    "description": "25 JA062 30W fast charging data cable (Type-C to Lightning) （竞光 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\25_JA062_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\25_JA062_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\25_JA062.glb"
+  },
+  {
+    "no": 26,
+    "code": "JA054",
+    "description": "26 JA054 fast charging silicone cable (Lightning) （动圈 IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\26_JA054_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\26_JA054_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\26_JA054.glb"
+  },
+  {
+    "no": 27,
+    "code": "JA054",
+    "description": "27 JA054 fast charging silicone cable (Micro) （动圈 V8）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\27_JA054_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\27_JA054_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\27_JA054.glb"
+  },
+  {
+    "no": 28,
+    "code": "JA054",
+    "description": "28 JA054 fast charging silicone cable (Type-C) （动圈 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\28_JA054_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\28_JA054_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\28_JA054.glb"
+  },
+  {
+    "no": 29,
+    "code": "JA054",
+    "description": "29 JA054 100W fast charging silicone cable (Type-C to Type-C) （动圈 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\29_JA054_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\29_JA054_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\29_JA054.glb"
+  },
+  {
+    "no": 30,
+    "code": "JA054",
+    "description": "30 JA054 30W fast charging silicone cable (Type-C to Lightning) （动圈 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\30_JA054_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\30_JA054_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\30_JA054.glb"
+  },
+  {
+    "no": 31,
+    "code": "JA059",
+    "description": "31 JA059 100W fast charging data cable (Type-C to Type-C) （素格 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\31_JA059_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\31_JA059_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\31_JA059.glb"
+  },
+  {
+    "no": 32,
+    "code": "ITEM_32",
+    "description": "",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\32_ITEM_32_product.png",
+    "packaging_image": null,
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\32_ITEM_32.glb"
+  },
+  {
+    "no": 32,
+    "code": "JA059",
+    "description": "32 JA059 30W fast charging data cable (Type-C to Lightning) （素格 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\32_JA059_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\32_JA059_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\32_JA059.glb"
+  },
+  {
+    "no": 33,
+    "code": "JA109",
+    "description": "33 JA109 silicone AUX cable (3.5mm to Type-C) （和泰 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\33_JA109_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\33_JA109_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\33_JA109.glb"
+  },
+  {
+    "no": 34,
+    "code": "JO055",
+    "description": "34 JO055 AUX cable (1 meter) （创明）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\34_JO055_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\34_JO055_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\34_JO055.glb"
+  },
+  {
+    "no": 35,
+    "code": "JA040",
+    "description": "35 JA040 HDTV 2.0 Male to Male 4K HD Data Cable(L=3M) （迅捷 3m）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\35_JA040_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\35_JA040_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\35_JA040.glb"
+  },
+  {
+    "no": 36,
+    "code": "JH015",
+    "description": "36 JH015 Car BT FM Transmitter PD40W （凤尾）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\36_JH015_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\36_JH015_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\36_JH015.glb"
+  },
+  {
+    "no": 37,
+    "code": "JH051",
+    "description": "37 JH051 Car BT FM Transmitter （汉克）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\37_JH051_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\37_JH051_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\37_JH051.glb"
+  },
+  {
+    "no": 38,
+    "code": "JH058",
+    "description": "38 JH058 Car BT FM Transmitter PD45W (3 in 1 cable) （宝可）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\38_JH058_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\38_JH058_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\38_JH058.glb"
+  },
+  {
+    "no": 39,
+    "code": "JH071",
+    "description": "39 JH071 65W Car Charger Set (Type-C to Type-C) （凯优 TC-TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\39_JH071_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\39_JH071_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\39_JH071.glb"
+  },
+  {
+    "no": 40,
+    "code": "JH053",
+    "description": "40 JH053 100W dual ports (PD65W+QC35W) car charger set (Type-C to Lightning) （德威 TC-I5）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\40_JH053_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\40_JH053_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\40_JH053.glb"
+  },
+  {
+    "no": 41,
+    "code": "JH020",
+    "description": "41 JH020 Air outlet spiral hook wireless charging Car Holder （荣光）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\41_JH020_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\41_JH020_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\41_JH020.glb"
+  },
+  {
+    "no": 42,
+    "code": "JE060",
+    "description": "42 JE060 Vehicle push-on bracket (center console) (润普)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\42_JE060_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\42_JE060_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\42_JE060.glb"
+  },
+  {
+    "no": 43,
+    "code": "JE058",
+    "description": "43 JE058 Car Press Bracket (Windshield) (万钧)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\43_JE058_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\43_JE058_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\43_JE058.glb"
+  },
+  {
+    "no": 44,
+    "code": "JE065",
+    "description": "44 JE065 Vehicle Gravity Bracket (Center Console) (优益)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\44_JE065_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\44_JE065_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\44_JE065.glb"
+  },
+  {
+    "no": 45,
+    "code": "JF032",
+    "description": "45 JF032 car number display （龙江）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\45_JF032_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\45_JF032_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\45_JF032.glb"
+  },
+  {
+    "no": 46,
+    "code": "JE013",
+    "description": "46 JE013 Universal phone holder (南迦)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\46_JE013_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\46_JE013_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\46_JE013.glb"
+  },
+  {
+    "no": 47,
+    "code": "JE072",
+    "description": "47 JE072 Mini Live Streaming Bracket (握游)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\47_JE072_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\47_JE072_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\47_JE072.glb"
+  },
+  {
+    "no": 48,
+    "code": "JF002",
+    "description": "48 JF002 USB wired keyboard （绝顶）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\48_JF002_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\48_JF002_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\48_JF002.glb"
+  },
+  {
+    "no": 49,
+    "code": "JF007",
+    "description": "49 JF007 luminous gaming keyboard （泰凌）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\49_JF007_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\49_JF007_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\49_JF007.glb"
+  },
+  {
+    "no": 50,
+    "code": "JG040",
+    "description": "50 JG040 22.5W+PD20W Fully Compatible Dual-Cable Power Bank (10000mAh) (简能)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\50_JG040_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\50_JG040_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\50_JG040.glb"
+  },
+  {
+    "no": 51,
+    "code": "JG041",
+    "description": "51 JG041 22.5W+PD20W Fully Compatible Dual-Cable Power Bank (20000mAh) (辰电)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\51_JG041_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\51_JG041_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\51_JG041.glb"
+  },
+  {
+    "no": 52,
+    "code": "JB137",
+    "description": "52 JB137 PD45W Private Model Charger Set (EU) Type-C to Type-C (高诚-TC-TC)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\52_JB137_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\52_JB137_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\52_JB137.glb"
+  },
+  {
+    "no": 53,
+    "code": "JA052",
+    "description": "53 JA052 fast charging silicone cable (Micro) （冻灵 V8）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\53_JA052_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\53_JA052_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\53_JA052.glb"
+  },
+  {
+    "no": 55,
+    "code": "ITEM_55",
+    "description": "",
+    "product_image": null,
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\55_ITEM_55_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\55_ITEM_55.glb"
+  },
+  {
+    "no": 54,
+    "code": "JA052",
+    "description": "54 JA052 fast charging silicone cable (Type-C) （冻灵 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\54_JA052_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\54_JA052_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\54_JA052.glb"
+  },
+  {
+    "no": 55,
+    "code": "JA051",
+    "description": "55 JA051 fast charging silicone cable (Type-C) （战歌 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\55_JA051_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\55_JA051_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\55_JA051.glb"
+  },
+  {
+    "no": 56,
+    "code": "JA051",
+    "description": "56 JA051 fast charging silicone cable (Type-C to Lightning) （战歌 TC-IP）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\56_JA051_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\56_JA051_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\56_JA051.glb"
+  },
+  {
+    "no": 57,
+    "code": "JA043",
+    "description": "57 JA043 smart charging data cable (Micro) (Separated packing) MOQ 1000PCS/Carton Per Color （天剑 V8）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\57_JA043_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\57_JA043_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\57_JA043.glb"
+  },
+  {
+    "no": 60,
+    "code": "ITEM_60",
+    "description": "",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\60_ITEM_60_product.png",
+    "packaging_image": null,
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\60_ITEM_60.glb"
+  },
+  {
+    "no": 58,
+    "code": "JA043",
+    "description": "58 JA043 smart charging data cable (Type-C) (Separated packing) MOQ 1000PCS/Carton Per Color （天剑 TC）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\58_JA043_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\58_JA043_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\58_JA043.glb"
+  },
+  {
+    "no": 59,
+    "code": "JA107",
+    "description": "59 JA107 AUX cable (3.5mm) （睿达）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\59_JA107_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\59_JA107_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\59_JA107.glb"
+  },
+  {
+    "no": 60,
+    "code": "JE050",
+    "description": "60 JE050 Metal Folding Rotating Desktop Stand (华柱)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\60_JE050_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\60_JE050_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\60_JE050.glb"
+  },
+  {
+    "no": 61,
+    "code": "JC019",
+    "description": "61 JC019 Type-C Male to USB Female OTG Adapter (惠科)",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\61_JC019_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\61_JC019_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\61_JC019.glb"
+  },
+  {
+    "no": 62,
+    "code": "JI026",
+    "description": "62 JI026 true wireless BT earphones （塞尔）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\62_JI026_product.png",
+    "packaging_image": "d:\\project\\aljumlani\\extracted_3d\\images\\62_JI026_packaging.png",
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\62_JI026.glb"
+  },
+  {
+    "no": 63,
+    "code": "JOKADE_Small_Plastic",
+    "description": "63 JOKADE Small Plastic Bag （手提袋）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\63_JOKADE_Small_Plastic_product.png",
+    "packaging_image": null,
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\63_JOKADE_Small_Plastic.glb"
+  },
+  {
+    "no": 64,
+    "code": "JOKADE_Plastic_Bag",
+    "description": "64 JOKADE Plastic Bag （手提袋） W",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\64_JOKADE_Plastic_Bag_product.png",
+    "packaging_image": null,
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\64_JOKADE_Plastic_Bag.glb"
+  },
+  {
+    "no": 65,
+    "code": "JZ002",
+    "description": "65 JZ002 1.2m single display stand （尤展）",
+    "product_image": "d:\\project\\aljumlani\\extracted_3d\\images\\65_JZ002_product.png",
+    "packaging_image": null,
+    "glb_model": "d:\\project\\aljumlani\\extracted_3d\\models\\65_JZ002.glb"
+  }
+]

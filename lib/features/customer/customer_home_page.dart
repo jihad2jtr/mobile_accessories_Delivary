@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
@@ -718,6 +719,11 @@ class _FullScreenProductPage extends StatefulWidget {
 
 class _FullScreenProductPageState extends State<_FullScreenProductPage> {
   late int _qty = widget.initialQty;
+  late bool _useReal3d = _hasModel3d;
+  double _rotX = 0;
+  double _rotY = 0;
+
+  bool get _hasModel3d => (widget.row.model3dUrl?.trim().isNotEmpty ?? false);
 
   void _change(int delta) {
     final next = _qty + delta;
@@ -728,7 +734,7 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
 
   @override
   Widget build(BuildContext context) {
-    final imageSize = MediaQuery.of(context).size.width - 32;
+    final imageSize = MediaQuery.of(context).size.width - 48;
     final desc = widget.row.description ?? widget.row.category;
 
     return Scaffold(
@@ -748,32 +754,117 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
             children: [
               SafeArea(
                 bottom: false,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: AppColors.ofTextPrimary(context),
-                      size: 28,
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: AppColors.ofTextPrimary(context),
+                          size: 28,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (_hasModel3d)
+                        SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: true,
+                              icon: Icon(Icons.view_in_ar_rounded, size: 16),
+                              label: Text('3D مجسم', style: TextStyle(fontSize: 11)),
+                            ),
+                            ButtonSegment(
+                              value: false,
+                              icon: Icon(Icons.photo_library_outlined, size: 16),
+                              label: Text('صور 3D', style: TextStyle(fontSize: 11)),
+                            ),
+                          ],
+                          selected: {_useReal3d},
+                          onSelectionChanged: (v) =>
+                              setState(() => _useReal3d = v.first),
+                        ),
+                    ],
                   ),
                 ),
               ),
               Expanded(
-                child: Center(
-                  child: InteractiveViewer(
-                    minScale: 0.8,
-                    maxScale: 4.0,
-                    child: AppProductThumbnail(
-                      imageUrl: widget.row.imageUrl,
-                      size: imageSize,
-                      borderRadius: 16,
-                      fit: BoxFit.contain,
-                      transparent: true,
-                    ),
-                  ),
-                ),
+                child: _useReal3d && _hasModel3d
+                    ? ModelViewer(
+                        src: widget.row.model3dUrl!.trim(),
+                        alt: widget.row.productName,
+                        ar: true,
+                        autoRotate: true,
+                        cameraControls: true,
+                        backgroundColor: Colors.transparent,
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: GestureDetector(
+                                onPanUpdate: (details) {
+                                  setState(() {
+                                    _rotY = (_rotY + details.delta.dx * 0.01)
+                                        .clamp(-0.55, 0.55);
+                                    _rotX = (_rotX - details.delta.dy * 0.01)
+                                        .clamp(-0.45, 0.45);
+                                  });
+                                },
+                                onPanEnd: (_) {
+                                  setState(() {
+                                    _rotX = 0;
+                                    _rotY = 0;
+                                  });
+                                },
+                                child: Transform(
+                                  alignment: Alignment.center,
+                                  transform: Matrix4.identity()
+                                    ..setEntry(3, 2, 0.0012)
+                                    ..rotateX(_rotX)
+                                    ..rotateY(_rotY),
+                                  child: InteractiveViewer(
+                                    minScale: 0.8,
+                                    maxScale: 4.0,
+                                    child: AppProductThumbnail(
+                                      imageUrl: widget.row.imageUrl,
+                                      size: imageSize,
+                                      borderRadius: 16,
+                                      fit: BoxFit.contain,
+                                      transparent: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.ofSurface(context)
+                                    .withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                'اسحب للعرض ثلاثي الأبعاد',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.ofTextSecondary(context),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),

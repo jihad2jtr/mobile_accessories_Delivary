@@ -329,6 +329,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     text: widget.product == null ? '5' : '${widget.product!.minStock}',
   );
   late final _urlCtrl = TextEditingController();
+  late final _model3dCtrl = TextEditingController(
+    text: widget.product?.model3dUrl ?? '',
+  );
 
   String? _imageUrl;
   bool _isUploading = false;
@@ -665,6 +668,129 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     }
   }
 
+  Future<void> _uploadModel3d() async {
+    setState(() {
+      _isUploading = true;
+      _uploadStatusText = 'جاري رفع ملف المجسم ثلاثي الأبعاد...';
+    });
+    try {
+      final url =
+          await ref.read(productImageServiceProvider).pickAndUploadModel3d();
+      if (!mounted) return;
+      if (url != null) {
+        setState(() {
+          _model3dCtrl.text = url;
+        });
+        AppFeedback.success(context, 'تم رفع المجسم ثلاثي الأبعاد بنجاح');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+          _uploadStatusText = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _pickCloudModel3d() async {
+    setState(() {
+      _isUploading = true;
+      _uploadStatusText = 'جاري جلب ملفات 3D من السحابة...';
+    });
+    List<({String name, String url})> models = [];
+    try {
+      models = await ref.read(productImageServiceProvider).listCloudModels();
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+          _uploadStatusText = null;
+        });
+      }
+    }
+    if (!mounted) return;
+    if (models.isEmpty) {
+      AppFeedback.info(
+        context,
+        'لم يُعثر على ملفات .glb في التخزين السحابي — يمكنك رفع ملف مباشرة من الجهاز.',
+      );
+      return;
+    }
+
+    String query = '';
+    final picked = await showDialog<({String name, String url})>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final q = query.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? models
+              : models.where((m) => m.name.toLowerCase().contains(q)).toList();
+
+          return AlertDialog(
+            title: Text('اختيار مجسم 3D (${models.length})'),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 360,
+              child: Column(
+                children: [
+                  TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'ابحث باسم الملف (مثلاً JB009)...',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setLocal(() => query = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final m = filtered[i];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.view_in_ar_rounded,
+                            color: AppColors.primary,
+                          ),
+                          title: Text(
+                            m.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.of(ctx).pop(m),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('إلغاء'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (picked != null && mounted) {
+      setState(() {
+        _model3dCtrl.text = picked.url;
+      });
+      AppFeedback.success(context, 'تم ربط ${picked.name} بالمنتج');
+    }
+  }
+
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) {
@@ -689,6 +815,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
         sku: _sku.text.trim().isEmpty ? null : _sku.text.trim(),
         barcode: _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
         imageUrl: _imageUrl?.trim().isEmpty ?? true ? null : _imageUrl!.trim(),
+        model3dUrl:
+            _model3dCtrl.text.trim().isEmpty ? null : _model3dCtrl.text.trim(),
         category: _category.text.trim().isEmpty ? null : _category.text.trim(),
         defaultPrice: Fmt.toDouble(_price.text.trim()) ?? 0,
         minStock: int.tryParse(_minStock.text.trim()) ?? 0,
@@ -1344,6 +1472,73 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               ),
             ),
           ],
+          SizedBox(height: 10),
+          Divider(height: 1),
+          SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(
+                Icons.view_in_ar_rounded,
+                size: 18,
+                color: _model3dCtrl.text.trim().isNotEmpty
+                    ? AppColors.ofSuccess(context)
+                    : AppColors.ofMuted(context),
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _model3dCtrl.text.trim().isNotEmpty
+                      ? 'مجسم 3D مرتبط: ${Uri.tryParse(_model3dCtrl.text.trim())?.pathSegments.lastOrNull ?? 'ملف 3D'}'
+                      : 'مجسم 3D (.glb) - اختياري',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _model3dCtrl.text.trim().isNotEmpty
+                        ? AppColors.ofSuccess(context)
+                        : AppColors.ofTextSecondary(context),
+                  ),
+                ),
+              ),
+              if (_model3dCtrl.text.trim().isNotEmpty)
+                IconButton(
+                  tooltip: 'إزالة المجسم',
+                  onPressed: () => setState(() => _model3dCtrl.clear()),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: AppColors.ofDanger(context),
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isUploading ? null : _pickCloudModel3d,
+                  icon: Icon(Icons.cloud_download_outlined, size: 17),
+                  label: Text(
+                    'جلب من السحابة',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                ),
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isUploading ? null : _uploadModel3d,
+                  icon: Icon(Icons.upload_file_rounded, size: 17),
+                  label: Text(
+                    'رفع من الجهاز',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

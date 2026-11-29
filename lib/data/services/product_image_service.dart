@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -124,5 +125,92 @@ class ProductImageService {
     // 3) بديل ذكي: حفظ الصورة المضغوطة مباشرة كـ Data URI (Base64) داخل قاعدة البيانات
     final base64String = base64Encode(compressedBytes);
     return 'data:$contentType;base64,$base64String';
+  }
+
+  /// اختيار ملف مجسم 3D (.glb / .gltf) من الجهاز ورفعه إلى Supabase Storage.
+  Future<String?> pickAndUploadModel3d() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.any,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return null;
+
+    final file = result.files.first;
+    final name = file.name;
+    final lower = name.toLowerCase();
+    if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) {
+      throw Exception('يرجى اختيار ملف بصيغة .glb أو .gltf');
+    }
+
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      throw Exception('تعذر قراءة بيانات الملف');
+    }
+
+    final cleanName = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final fileName =
+        '${DateTime.now().millisecondsSinceEpoch}_${const Uuid().v4().substring(0, 6)}_$cleanName';
+    final contentType =
+        lower.endsWith('.gltf') ? 'model/gltf+json' : 'model/gltf-binary';
+
+    // محاولة الرفع إلى product-models أولاً، ثم product-images/models كبديل
+    final targets = [
+      (bucket: 'product-models', path: fileName),
+      (bucket: 'product-images', path: 'models/$fileName'),
+    ];
+
+    Object? lastError;
+    for (final t in targets) {
+      try {
+        final storage = _client.storage.from(t.bucket);
+        await storage.uploadBinary(
+          t.path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        );
+        final publicUrl = storage.getPublicUrl(t.path);
+        if (publicUrl.isNotEmpty) return publicUrl;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw Exception('تعذر رفع المجسم: $lastError');
+  }
+
+  /// جلب قائمة ملفات الـ 3D (.glb / .gltf) الموجودة في Supabase Storage.
+  Future<List<({String name, String url})>> listCloudModels() async {
+    final results = <({String name, String url})>[];
+    final seenUrls = <String>{};
+
+    final locations = [
+      (bucket: 'product-models', prefix: ''),
+      (bucket: 'models', prefix: ''),
+      (bucket: 'product-images', prefix: 'models'),
+      (bucket: 'product-images', prefix: ''),
+    ];
+
+    for (final loc in locations) {
+      try {
+        final storage = _client.storage.from(loc.bucket);
+        final items = await storage.list(
+          path: loc.prefix.isEmpty ? null : loc.prefix,
+        );
+        for (final item in items) {
+          final lower = item.name.toLowerCase();
+          if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) continue;
+          final fullPath =
+              loc.prefix.isEmpty ? item.name : '${loc.prefix}/${item.name}';
+          final url = storage.getPublicUrl(fullPath);
+          if (seenUrls.add(url)) {
+            results.add((name: item.name, url: url));
+          }
+        }
+      } catch (_) {
+        // تجاهل الـ Bucket غير الموجود
+      }
+    }
+
+    results.sort((a, b) => a.name.compareTo(b.name));
+    return results;
   }
 }
