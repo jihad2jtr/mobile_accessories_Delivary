@@ -223,13 +223,13 @@ class _AppShellState extends ConsumerState<AppShell> {
             : null,
         body: widget.body,
         floatingActionButton: widget.floatingActionButton,
-        bottomNavigationBar: AppFloatingDock(
-          child: isAdmin
-              ? _AdminBottomBar(location: location, unread: unread)
-              : isCustomer
-              ? _CustomerBottomBar(location: location)
-              : _DistributorBottomBar(location: location),
-        ),
+        bottomNavigationBar: isCustomer
+            ? _CustomerBottomBar(location: location)
+            : AppFloatingDock(
+                child: isAdmin
+                    ? _AdminBottomBar(location: location, unread: unread)
+                    : _DistributorBottomBar(location: location),
+              ),
       ),
     );
   }
@@ -293,7 +293,7 @@ class ExecutiveNotificationButton extends StatelessWidget {
   }
 }
 
-/// شريط عائم للمندوب مع زر إنشاء فاتورة بارز في المنتصف.
+/// شريط تنقّل سفلي مدمج وأنيق للعميل على غرار تطبيقات المتاجر الشهيرة.
 class _CustomerBottomBar extends StatelessWidget {
   const _CustomerBottomBar({required this.location});
 
@@ -304,37 +304,103 @@ class _CustomerBottomBar extends StatelessWidget {
     final isHome = location == '/customer-home';
     final isRequests = location == '/customer-requests';
 
-    return SizedBox(
-      height: 62,
-      child: Row(
-        children: [
-          Expanded(
-            child: _DistributorBarItem(
-              icon: isHome
-                  ? Icons.inventory_2_rounded
-                  : Icons.inventory_2_outlined,
-              label: 'المنتجات',
-              isSelected: isHome,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                if (!isHome) context.go('/customer-home');
-              },
-            ),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.ofBorder(context).withValues(alpha: 0.7),
+            width: 0.8,
           ),
-          Expanded(
-            child: _DistributorBarItem(
-              icon: isRequests
-                  ? Icons.receipt_long_rounded
-                  : Icons.receipt_long_outlined,
-              label: 'طلباتي',
-              isSelected: isRequests,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                if (!isRequests) context.go('/customer-requests');
-              },
-            ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.shadow.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
           ),
         ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 54,
+          child: Row(
+            children: [
+              _CustomerNavItem(
+                icon: isHome
+                    ? Icons.storefront_rounded
+                    : Icons.storefront_outlined,
+                label: 'المنتجات',
+                isSelected: isHome,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  if (!isHome) context.go('/customer-home');
+                },
+              ),
+              _CustomerNavItem(
+                icon: isRequests
+                    ? Icons.shopping_bag_rounded
+                    : Icons.shopping_bag_outlined,
+                label: 'طلباتي',
+                isSelected: isRequests,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  if (!isRequests) context.go('/customer-requests');
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerNavItem extends StatelessWidget {
+  const _CustomerNavItem({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isSelected ? AppColors.primary : AppColors.ofMuted(context);
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: isSelected ? 24 : 0,
+              height: 2.5,
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Icon(icon, size: 21, color: color),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -786,7 +852,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                   _CompactDrawerTile(
                     icon: Icons.dashboard_rounded,
                     title: isCustomer ? 'المنتجات' : 'الرئيسية',
-                    isSelected: location == '/home' ||
+                    isSelected:
+                        location == '/home' ||
                         location == '/dashboard' ||
                         location == '/customer-home',
                     onTap: () => _navigate(

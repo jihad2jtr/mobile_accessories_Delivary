@@ -152,6 +152,7 @@ class VehicleStockRow {
     this.barcode,
     this.imageUrl,
     this.category,
+    this.description,
     this.updatedAt,
   });
 
@@ -164,6 +165,7 @@ class VehicleStockRow {
   final String? barcode;
   final String? imageUrl;
   final String? category;
+  final String? description;
   final int minStock;
   final double defaultPrice;
   final DateTime? updatedAt;
@@ -191,6 +193,7 @@ class VehicleStockRow {
       barcode: barcodeVal,
       imageUrl: imageVal,
       category: productMap['category'] as String?,
+      description: Product._cleanNotes(rawNotes),
       minStock: Fmt.toInt(productMap['min_stock']) ?? 0,
       defaultPrice: Fmt.toDouble(productMap['default_price']) ?? 0,
       updatedAt: Fmt.parse(json['updated_at']),
