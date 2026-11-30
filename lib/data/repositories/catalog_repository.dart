@@ -422,4 +422,83 @@ class CatalogRepository {
     final rows = await query.order('created_at', ascending: false).limit(limit);
     return rows.map((e) => StockMovement.fromJson(e)).toList();
   }
+
+  // ==========================================================
+  //  العروض والتخفيضات (offers)
+  // ==========================================================
+  Future<List<AppOffer>> listOffers({bool onlyActive = false}) async {
+    try {
+      var query = _client.from('offers').select('*, products(name)');
+      if (onlyActive) {
+        query = query.eq('is_active', true);
+      }
+      final rows = await query.order('created_at', ascending: false);
+      return rows.map((e) => AppOffer.fromJson(Map<String, dynamic>.from(e))).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<AppOffer> createOffer({
+    required String title,
+    required String imageUrl,
+    String? description,
+    String? productId,
+  }) async {
+    final row = await _client
+        .from('offers')
+        .insert({
+          'title': title.trim(),
+          'description': (description?.trim().isEmpty ?? true)
+              ? null
+              : description!.trim(),
+          'image_url': imageUrl.trim(),
+          'product_id': (productId?.isEmpty ?? true) ? null : productId,
+          'is_active': true,
+        })
+        .select('*, products(name)')
+        .single();
+    return AppOffer.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> setOfferActive(String id, bool isActive) async {
+    await _client.from('offers').update({'is_active': isActive}).eq('id', id);
+  }
+
+  Future<void> deleteOffer(String id) async {
+    await _client.from('offers').delete().eq('id', id);
+  }
+
+  /// إرسال إشعار للعملاء بتوفر عرض جديد (في جدول التنبيهات + Push)
+  Future<void> sendOfferNotification({
+    required String title,
+    required String body,
+    String? offerId,
+  }) async {
+    await _client.from('notifications').insert({
+      'target_role': 'customer',
+      'type': 'offer',
+      'title': title,
+      'body': body,
+      'data': {
+        if (offerId != null) 'offer_id': offerId,
+      },
+    });
+    try {
+      await _client.functions.invoke(
+        'send-push-notification',
+        body: {
+          'record': {
+            'target_role': 'customer',
+            'type': 'offer',
+            'title': title,
+            'body': body,
+            if (offerId != null) 'data': {'offer_id': offerId},
+          },
+        },
+      );
+    } catch (_) {
+      // لا نُفشل العملية إذا لم تكن دالة Edge منشورة بعد
+    }
+  }
 }

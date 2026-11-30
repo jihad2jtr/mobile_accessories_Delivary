@@ -199,6 +199,19 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
 
   void _prefill(Invoice inv) {
     _prefilled = true;
+    if (inv.shopId.isNotEmpty) {
+      final shops = ref.read(shopsProvider).valueOrNull;
+      final matched = shops?.where((s) => s.id == inv.shopId).firstOrNull;
+      _shop = matched ??
+          Shop(
+            id: inv.shopId,
+            name: (inv.shopName?.trim().isNotEmpty ?? false)
+                ? inv.shopName!
+                : 'المحل',
+            previousDebt: 0,
+          );
+      _isAutoSelected = false;
+    }
     _lines.clear();
     for (final item in inv.items) {
       if (item.productId == null) continue;

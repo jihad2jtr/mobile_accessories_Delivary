@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -28,11 +29,126 @@ class CustomerHomePage extends ConsumerStatefulWidget {
 }
 
 class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
+  static final Set<String> _shownOfferIds = {};
   String _query = '';
   String? _selectedCategory;
   bool _isGrid = true;
   final Map<String, int> _cart = {};
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkActiveOffer());
+  }
+
+  Future<void> _checkActiveOffer() async {
+    try {
+      final offer = await ref.read(activeOfferProvider.future);
+      if (!mounted || offer == null || _shownOfferIds.contains(offer.id)) {
+        return;
+      }
+      _shownOfferIds.add(offer.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 4 / 3,
+                    child: AppProductThumbnail(
+                      imageUrl: offer.imageUrl,
+                      size: 260,
+                      borderRadius: 0,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  PositionedDirectional(
+                    top: 8,
+                    end: 8,
+                    child: Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.local_offer_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            offer.title,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ofTextPrimary(ctx),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (offer.productName != null) ...[
+                      const SizedBox(height: 6),
+                      StatusChip(
+                        label: offer.productName!,
+                        color: AppColors.primary,
+                        compact: true,
+                      ),
+                    ],
+                    if (offer.description != null &&
+                        offer.description!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        offer.description!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.ofTextSecondary(ctx),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('تصفح المنتجات'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (_) {
+      // تجاهل بصمت إذا لم يكن جدول العروض منشأً بعد
+    }
+  }
 
   Future<void> _refresh() async {
     ref.invalidate(customerLineContextProvider);
@@ -57,12 +173,14 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
   Future<void> _submitOrder(CustomerLineContext ctx) async {
     if (_cart.isEmpty || _submitting) return;
+    final toDistributor = ctx.isLineActive;
+    final targetLabel = toDistributor ? 'الموزع' : 'الإدارة';
 
     final notes = await promptText(
       context,
       title: 'تأكيد طلب إنشاء فاتورة',
-      hint: 'ملاحظات للموزع (اختياري)',
-      confirmLabel: 'إرسال الطلب للموزع',
+      hint: 'ملاحظات لـ$targetLabel (اختياري)',
+      confirmLabel: 'إرسال الطلب لـ$targetLabel',
     );
     if (notes == null || !mounted) return;
 
@@ -71,14 +189,16 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
       final items = _cart.entries
           .map((e) => {'product_id': e.key, 'quantity': e.value})
           .toList();
-      await ref.read(salesRepositoryProvider).requestInvoice(
-            items: items,
-            notes: notes,
-          );
+      await ref
+          .read(salesRepositoryProvider)
+          .requestInvoice(items: items, notes: notes);
       if (!mounted) return;
       setState(() => _cart.clear());
       ref.invalidate(invoiceRequestsProvider);
-      AppFeedback.success(context, 'تم إرسال طلب إنشاء الفاتورة إلى الموزع بنجاح');
+      AppFeedback.success(
+        context,
+        'تم إرسال طلب إنشاء الفاتورة إلى $targetLabel بنجاح',
+      );
     } catch (e) {
       if (mounted) AppFeedback.fromError(context, e);
     } finally {
@@ -127,14 +247,14 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
       ],
       floatingActionButton: ctxAsync.maybeWhen(
         data: (ctx) {
-          if (_cart.isEmpty || !ctx.isLineActive) return null;
+          if (_cart.isEmpty || !ctx.hasShop) return null;
           double total = 0;
           int count = 0;
           for (final row in ctx.stock) {
             final q = _cart[row.productId] ?? 0;
             if (q > 0) {
               count += q;
-              total += q * row.defaultPrice;
+              total += q * row.effectivePrice;
             }
           }
           return FloatingActionButton.extended(
@@ -164,38 +284,29 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         onRefresh: _refresh,
         child: ctxAsync.when(
           loading: () => const LoadingView(message: 'جاري تحميل المنتجات'),
-          error: (e, _) => ErrorView(
-            message: describeError(e),
-            onRetry: _refresh,
-          ),
+          error: (e, _) =>
+              ErrorView(message: describeError(e), onRetry: _refresh),
           data: (ctx) {
             if (!ctx.hasShop) {
               return ListView(
                 padding: const EdgeInsets.all(24),
                 children: const [
                   EmptyState(
-                    message: 'حسابك غير مرتبط بمحل بعد — تواصل مع الإدارة لربط محلك',
+                    message:
+                        'حسابك غير مرتبط بمحل بعد — تواصل مع الإدارة لربط محلك',
                     icon: Icons.storefront_outlined,
                   ),
                 ],
               );
             }
 
-            if (!ctx.hasLine || !ctx.isLineActive) {
-              return ListView(
-                padding: const EdgeInsets.all(20),
-                children: const [
-                  _TripStatusBanner(hasTrip: false),
-                ],
-              );
-            }
-
-            final categories = ctx.stock
-                .map((e) => e.category?.trim() ?? '')
-                .where((c) => c.isNotEmpty)
-                .toSet()
-                .toList()
-              ..sort();
+            final categories =
+                ctx.stock
+                    .map((e) => e.category?.trim() ?? '')
+                    .where((c) => c.isNotEmpty)
+                    .toSet()
+                    .toList()
+                  ..sort();
 
             final q = _query.trim().toLowerCase();
             final items = ctx.stock.where((row) {
@@ -214,7 +325,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
               children: [
-                const _TripStatusBanner(hasTrip: true),
+                _TripStatusBanner(hasTrip: ctx.isLineActive),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -347,7 +458,7 @@ class _TripStatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = hasTrip
         ? AppColors.ofSuccess(context)
-        : AppColors.ofMuted(context);
+        : AppColors.ofInfo(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -359,14 +470,16 @@ class _TripStatusBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            hasTrip ? Icons.local_shipping_rounded : Icons.event_busy_rounded,
+            hasTrip ? Icons.local_shipping_rounded : Icons.inventory_2_outlined,
             color: color,
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              hasTrip ? 'توجد رحلة اليوم' : 'لا توجد رحلة',
+              hasTrip
+                  ? 'توجد رحلة اليوم (مخزون السيارة)'
+                  : 'لا توجد رحلة — يُعرض المخزون العام',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
@@ -375,7 +488,7 @@ class _TripStatusBanner extends StatelessWidget {
             ),
           ),
           StatusChip(
-            label: hasTrip ? 'متاح' : 'غير متاح',
+            label: hasTrip ? 'للموزع' : 'للإدارة',
             color: color,
             compact: true,
           ),
@@ -428,17 +541,27 @@ class _StoreProductGridCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: GestureDetector(
-              onTap: onOpenFullScreen,
-              child: Center(
-                child: AppProductThumbnail(
-                  imageUrl: row.imageUrl,
-                  size: 135,
-                  borderRadius: 10,
-                  fit: BoxFit.contain,
-                  transparent: true,
+            child: Stack(
+              children: [
+                GestureDetector(
+                  onTap: onOpenFullScreen,
+                  child: Center(
+                    child: AppProductThumbnail(
+                      imageUrl: row.imageUrl,
+                      size: 135,
+                      borderRadius: 10,
+                      fit: BoxFit.contain,
+                      transparent: true,
+                    ),
+                  ),
                 ),
-              ),
+                if (row.hasDiscount)
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    child: _DiscountCornerBadge(percent: row.discountPercent),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -469,16 +592,54 @@ class _StoreProductGridCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                Fmt.money(row.defaultPrice),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    Fmt.money(row.effectivePrice),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  if (row.hasDiscount)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          Fmt.money(row.defaultPrice),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            decoration: TextDecoration.lineThrough,
+                            color: AppColors.ofMuted(context),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.coralSoft,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '-${row.discountPercent}%',
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.coralDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
               Text(
                 'متوفر: ${row.quantity}',
@@ -545,15 +706,25 @@ class _StoreProductListCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            onTap: onOpenFullScreen,
-            child: AppProductThumbnail(
-              imageUrl: row.imageUrl,
-              size: 88,
-              borderRadius: 10,
-              fit: BoxFit.contain,
-              transparent: true,
-            ),
+          Stack(
+            children: [
+              GestureDetector(
+                onTap: onOpenFullScreen,
+                child: AppProductThumbnail(
+                  imageUrl: row.imageUrl,
+                  size: 88,
+                  borderRadius: 10,
+                  fit: BoxFit.contain,
+                  transparent: true,
+                ),
+              ),
+              if (row.hasDiscount)
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  child: _DiscountCornerBadge(percent: row.discountPercent),
+                ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -585,13 +756,28 @@ class _StoreProductListCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
-                      Fmt.money(row.defaultPrice),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.primary,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          Fmt.money(row.effectivePrice),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        if (row.hasDiscount)
+                          Text(
+                            Fmt.money(row.defaultPrice),
+                            style: TextStyle(
+                              fontSize: 11,
+                              decoration: TextDecoration.lineThrough,
+                              color: AppColors.ofMuted(context),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -618,6 +804,69 @@ class _StoreProductListCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DiscountCornerBadge extends StatelessWidget {
+  const _DiscountCornerBadge({required this.percent});
+
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'تخفيض -$percent%',
+      child: SizedBox(
+        width: 34,
+        height: 34,
+        child: CustomPaint(
+          painter: _StarburstPainter(color: const Color(0xFFF25400)),
+          child: const Center(
+            child: Icon(Icons.percent_rounded, size: 16, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StarburstPainter extends CustomPainter {
+  const _StarburstPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final outerR = size.width / 2;
+    final innerR = outerR * 0.76;
+    const points = 14;
+    final path = Path();
+
+    for (var i = 0; i < points * 2; i++) {
+      final r = i.isEven ? outerR : innerR;
+      final angle = (i * math.pi) / points - math.pi / 2;
+      final x = center.dx + r * math.cos(angle);
+      final y = center.dy + r * math.sin(angle);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+
+    canvas.drawShadow(path, Colors.black38, 2.5, true);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StarburstPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _AddToOrderControl extends StatelessWidget {
@@ -774,12 +1023,21 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
                             ButtonSegment(
                               value: true,
                               icon: Icon(Icons.view_in_ar_rounded, size: 16),
-                              label: Text('3D مجسم', style: TextStyle(fontSize: 11)),
+                              label: Text(
+                                '3D مجسم',
+                                style: TextStyle(fontSize: 11),
+                              ),
                             ),
                             ButtonSegment(
                               value: false,
-                              icon: Icon(Icons.photo_library_outlined, size: 16),
-                              label: Text('صور 3D', style: TextStyle(fontSize: 11)),
+                              icon: Icon(
+                                Icons.photo_library_outlined,
+                                size: 16,
+                              ),
+                              label: Text(
+                                'صور 3D',
+                                style: TextStyle(fontSize: 11),
+                              ),
                             ),
                           ],
                           selected: {_useReal3d},
@@ -849,8 +1107,9 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.ofSurface(context)
-                                    .withValues(alpha: 0.85),
+                                color: AppColors.ofSurface(
+                                  context,
+                                ).withValues(alpha: 0.85),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
@@ -904,13 +1163,36 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
                               ),
                             ],
                             const SizedBox(height: 4),
-                            Text(
-                              'السعر: ${Fmt.money(widget.row.defaultPrice)} · المتوفر: ${widget.row.quantity}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'السعر: ${Fmt.money(widget.row.effectivePrice)}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                if (widget.row.hasDiscount)
+                                  Text(
+                                    Fmt.money(widget.row.defaultPrice),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      decoration: TextDecoration.lineThrough,
+                                      color: Colors.white60,
+                                    ),
+                                  ),
+                                Text(
+                                  '· المتوفر: ${widget.row.quantity}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

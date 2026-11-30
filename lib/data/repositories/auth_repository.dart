@@ -169,6 +169,16 @@ class AuthRepository {
     }
   }
 
+  /// تحديث آخر ظهور للمستخدم الحالي
+  Future<void> updateLastSeen() async {
+    if (currentUserId == null) return;
+    try {
+      await _client.rpc('update_my_last_seen');
+    } catch (_) {
+      // تجاهل بصمت إذا لم يُنفذ السكربت بعد
+    }
+  }
+
   /// جلب رقم واتساب الإدارة لطلب إنشاء حساب (متاح قبل تسجيل الدخول).
   Future<String> getWhatsappSignupPhone() async {
     try {

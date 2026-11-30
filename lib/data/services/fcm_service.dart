@@ -12,10 +12,12 @@ import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 
-/// معالج إشعارات الخلفية التلقائي
+/// معالج إشعارات الخلفية التلقائي (عند إغلاق التطبيق أو وجوده في الخلفية)
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp();
+  }
   dev.log('FCM Background message: ${message.messageId}');
 }
 
@@ -51,8 +53,9 @@ class FcmService {
 
   Future<void> _initialize() async {
     try {
-      await Firebase.initializeApp();
-      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
 
       // طلب الصلاحيات
       final settings = await _fcm.requestPermission(
@@ -95,6 +98,12 @@ class FcmService {
       await _fcm.register();
       await syncToken();
 
+      // التعامل مع فتح التطبيق من إشعار وهو مغلق تماماً
+      final initialMessage = await _fcm.getInitialMessage();
+      if (initialMessage != null) {
+        _onNotificationTapped(initialMessage.data.toString());
+      }
+
       // ربط التنبيهات الحية من Supabase ليظهر كل تنبيه كإشعار فوري
       listenToDatabaseAlerts();
       _initialized = true;
@@ -134,7 +143,7 @@ class FcmService {
       _onNotificationTapped(message.data.toString());
     });
 
-    // الاستماع لرمز الجهاز وتحديثه.
+    // الاستماع لتحديث رمز الجهاز وحفظه.
     _fcm.onRegistered.listen((newToken) {
       dev.log('FCM onRegistered Token: $newToken');
       _ref.read(authRepositoryProvider).saveFcmToken(newToken);
@@ -283,6 +292,35 @@ class FcmService {
     } catch (e) {
       dev.log('Error syncing FCM token: $e');
       return null;
+    }
+  }
+
+  /// استدعاء دالة Supabase Edge لإرسال إشعار Push فعلي (يعمل والتطبيق مغلق)
+  Future<void> sendPushNotification({
+    required String title,
+    required String body,
+    String targetRole = 'all',
+    String? recipientId,
+    String type = 'info',
+    Map<String, dynamic>? data,
+  }) async {
+    try {
+      final client = _ref.read(supabaseClientProvider);
+      await client.functions.invoke(
+        'send-push-notification',
+        body: {
+          'record': {
+            'title': title,
+            'body': body,
+            'target_role': targetRole,
+            if (recipientId != null) 'recipient_id': recipientId,
+            'type': type,
+            if (data != null) 'data': data,
+          },
+        },
+      );
+    } catch (e) {
+      dev.log('sendPushNotification error: $e');
     }
   }
 }

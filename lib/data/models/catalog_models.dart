@@ -9,6 +9,7 @@ class Product {
     required this.defaultPrice,
     required this.minStock,
     required this.isActive,
+    this.discountPrice,
     this.sku,
     this.barcode,
     this.imageUrl,
@@ -27,11 +28,23 @@ class Product {
   final String? model3dUrl;
   final String? category;
   final double defaultPrice;
+  final double? discountPrice;
   final int minStock;
   final bool isActive;
   final String? notes;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  bool get hasDiscount =>
+      discountPrice != null &&
+      discountPrice! > 0 &&
+      discountPrice! < defaultPrice;
+
+  double get effectivePrice => hasDiscount ? discountPrice! : defaultPrice;
+
+  int get discountPercent => hasDiscount && defaultPrice > 0
+      ? (((defaultPrice - discountPrice!) / defaultPrice) * 100).round()
+      : 0;
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final rawNotes = json['notes'] as String?;
@@ -47,6 +60,7 @@ class Product {
       model3dUrl: json['model_3d_url'] as String?,
       category: json['category'] as String?,
       defaultPrice: Fmt.toDouble(json['default_price']) ?? 0,
+      discountPrice: Fmt.toDouble(json['discount_price']),
       minStock: Fmt.toInt(json['min_stock']) ?? 0,
       isActive: (json['is_active'] as bool?) ?? true,
       notes: _cleanNotes(rawNotes),
@@ -64,6 +78,8 @@ class Product {
             (model3dUrl?.trim().isEmpty ?? true) ? null : model3dUrl!.trim(),
         'category': (category?.trim().isEmpty ?? true) ? null : category!.trim(),
         'default_price': defaultPrice,
+        'discount_price':
+            (discountPrice != null && discountPrice! > 0) ? discountPrice : null,
         'min_stock': minStock,
         'is_active': isActive,
         'notes': notes,
@@ -153,6 +169,7 @@ class VehicleStockRow {
     required this.productName,
     required this.minStock,
     required this.defaultPrice,
+    this.discountPrice,
     this.sku,
     this.barcode,
     this.imageUrl,
@@ -175,10 +192,19 @@ class VehicleStockRow {
   final String? description;
   final int minStock;
   final double defaultPrice;
+  final double? discountPrice;
   final DateTime? updatedAt;
 
   bool get isLow => quantity > 0 && quantity <= minStock;
   bool get isOut => quantity <= 0;
+  bool get hasDiscount =>
+      discountPrice != null &&
+      discountPrice! > 0 &&
+      discountPrice! < defaultPrice;
+  double get effectivePrice => hasDiscount ? discountPrice! : defaultPrice;
+  int get discountPercent => hasDiscount && defaultPrice > 0
+      ? (((defaultPrice - discountPrice!) / defaultPrice) * 100).round()
+      : 0;
 
   factory VehicleStockRow.fromJson(Map<String, dynamic> json) {
     final p = json['products'];
@@ -204,6 +230,7 @@ class VehicleStockRow {
       description: Product._cleanNotes(rawNotes),
       minStock: Fmt.toInt(productMap['min_stock']) ?? 0,
       defaultPrice: Fmt.toDouble(productMap['default_price']) ?? 0,
+      discountPrice: Fmt.toDouble(productMap['discount_price']),
       updatedAt: Fmt.parse(json['updated_at']),
     );
   }
@@ -258,4 +285,43 @@ class StockMovement {
         createdBy: json['created_by'] as String?,
         createdAt: Fmt.parse(json['created_at']),
       );
+}
+
+/// عرض وتخفيض (يُدار من الإدارة ويظهر للعميل عند فتح التطبيق)
+class AppOffer {
+  const AppOffer({
+    required this.id,
+    required this.title,
+    required this.imageUrl,
+    required this.isActive,
+    this.description,
+    this.productId,
+    this.productName,
+    this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final String? description;
+  final String imageUrl;
+  final String? productId;
+  final String? productName;
+  final bool isActive;
+  final DateTime? createdAt;
+
+  factory AppOffer.fromJson(Map<String, dynamic> json) {
+    final prod = json['products'];
+    final prodName =
+        prod is Map ? prod['name'] as String? : json['product_name'] as String?;
+    return AppOffer(
+      id: json['id'] as String,
+      title: (json['title'] as String?) ?? '',
+      description: json['description'] as String?,
+      imageUrl: (json['image_url'] as String?) ?? '',
+      productId: json['product_id'] as String?,
+      productName: prodName,
+      isActive: (json['is_active'] as bool?) ?? true,
+      createdAt: Fmt.parse(json['created_at']),
+    );
+  }
 }

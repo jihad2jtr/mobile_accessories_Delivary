@@ -216,3 +216,20 @@ final whatsappSignupPhoneProvider = FutureProvider.autoDispose<String>(
   (ref) => ref.watch(authRepositoryProvider).getWhatsappSignupPhone(),
 );
 
+// ==========================================================
+//  العروض والتخفيضات
+// ==========================================================
+
+final offersProvider = FutureProvider.autoDispose<List<AppOffer>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listOffers(),
+);
+
+final activeOfferProvider = FutureProvider.autoDispose<AppOffer?>(
+  (ref) async {
+    final list = await ref
+        .watch(catalogRepositoryProvider)
+        .listOffers(onlyActive: true);
+    return list.isEmpty ? null : list.first;
+  },
+);
+

@@ -10,7 +10,9 @@ import '../features/admin/admin_more_page.dart';
 import '../features/admin/admin_orders_page.dart';
 import '../features/admin/central_stock_page.dart';
 import '../features/admin/live_map_page.dart';
+import '../features/admin/offers_page.dart';
 import '../features/admin/products_page.dart';
+import '../features/admin/whatsapp_settings_page.dart';
 import '../features/admin/stock_movements_page.dart';
 import '../features/admin/users_page.dart';
 import '../features/auth/login_page.dart';
@@ -116,6 +118,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // أدوات مشتركة / إدارة
       GoRoute(path: '/products', builder: (_, _) => const ProductsPage()),
+      GoRoute(path: '/offers', builder: (_, _) => const OffersPage()),
+      GoRoute(
+        path: '/whatsapp-settings',
+        builder: (_, _) => const WhatsappSettingsPage(),
+      ),
       GoRoute(path: '/users', builder: (_, _) => const UsersPage()),
       GoRoute(path: '/printer', builder: (_, _) => const PrinterSettingsPage()),
       GoRoute(path: '/live-map', builder: (_, _) => const LiveMapPage()),

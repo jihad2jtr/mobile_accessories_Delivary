@@ -407,6 +407,21 @@ class _QuickGrid extends StatelessWidget {
         subtitle: '${stats.products} صنف',
         onTap: () => context.push('/products'),
       ),
+      // الصف الرابع: العروض والتخفيضات | واتساب الدخول
+      _QuickGridItemData(
+        icon: Icons.local_offer_outlined,
+        label: 'العروض',
+        color: AppColors.coral,
+        subtitle: 'صور وإشعارات',
+        onTap: () => context.push('/offers'),
+      ),
+      _QuickGridItemData(
+        icon: Icons.chat_outlined,
+        label: 'واتساب الدخول',
+        color: AppColors.success,
+        subtitle: 'رقم طلب الحساب',
+        onTap: () => context.push('/whatsapp-settings'),
+      ),
     ];
 
     return GridView.builder(

@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
+import '../../data/services/invoice_pdf_service.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
@@ -257,8 +258,108 @@ class _RequestCard extends StatelessWidget {
               ),
             ),
           ],
+          if (req.status == InvoiceRequestStatus.converted ||
+              req.invoiceId != null) ...[
+            const SizedBox(height: 10),
+            _CustomerPdfActions(req: req),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _CustomerPdfActions extends ConsumerStatefulWidget {
+  const _CustomerPdfActions({required this.req});
+
+  final InvoiceRequest req;
+
+  @override
+  ConsumerState<_CustomerPdfActions> createState() =>
+      _CustomerPdfActionsState();
+}
+
+class _CustomerPdfActionsState extends ConsumerState<_CustomerPdfActions> {
+  bool _busy = false;
+
+  Future<Invoice> _resolveInvoice() async {
+    if (widget.req.invoiceId != null) {
+      try {
+        final inv = await ref
+            .read(salesRepositoryProvider)
+            .getInvoice(widget.req.invoiceId!);
+        if (inv != null) return inv;
+      } catch (_) {
+        // نستخدم بيانات الطلب كبديل إذا تعذر جلب الفاتورة
+      }
+    }
+    return Invoice(
+      id: widget.req.invoiceId ?? widget.req.id,
+      distributorId: widget.req.distributorId ?? '',
+      shopId: widget.req.shopId,
+      status: InvoiceStatus.approved,
+      subtotal: widget.req.estimatedTotal,
+      discount: 0,
+      total: widget.req.estimatedTotal,
+      paymentStatus: PaymentStatus.unpaid,
+      paidAmount: 0,
+      remainingAmount: widget.req.estimatedTotal,
+      shopName: widget.req.shopName,
+      notes: widget.req.notes,
+      createdAt: widget.req.createdAt,
+      items: widget.req.items
+          .map(
+            (e) => InvoiceItem(
+              id: e.id,
+              invoiceId: widget.req.invoiceId ?? widget.req.id,
+              productId: e.productId,
+              productName: e.productName,
+              quantity: e.quantity,
+              unitPrice: e.unitPrice,
+              lineTotal: e.lineTotal,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Future<void> _export({required bool share}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final inv = await _resolveInvoice();
+      if (share) {
+        await InvoicePdfService.shareInvoicePdf(inv);
+      } else {
+        await InvoicePdfService.printInvoice(inv);
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : () => _export(share: true),
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+            label: const Text('سحب PDF'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: _busy ? null : () => _export(share: false),
+            icon: const Icon(Icons.print_outlined, size: 17),
+            label: const Text('طباعة الفاتورة'),
+          ),
+        ),
+      ],
     );
   }
 }

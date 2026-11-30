@@ -268,14 +268,32 @@ class _ProductRow extends StatelessWidget {
               ),
             ),
             SizedBox(width: 8),
-            Text(
-              Fmt.moneyWithCurrency(product.defaultPrice),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ofTextPrimary(context),
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  Fmt.moneyWithCurrency(product.effectivePrice),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: product.hasDiscount
+                        ? AppColors.primary
+                        : AppColors.ofTextPrimary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (product.hasDiscount)
+                  Text(
+                    Fmt.moneyWithCurrency(product.defaultPrice),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      decoration: TextDecoration.lineThrough,
+                      color: AppColors.ofMuted(context),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
             ),
             PopupMenuButton<String>(
               icon: Icon(
@@ -325,6 +343,12 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               ? Fmt.formatClean(widget.product!.defaultPrice)
               : ''),
   );
+  late final _discountPrice = TextEditingController(
+    text: widget.product?.discountPrice != null &&
+            widget.product!.discountPrice! > 0
+        ? Fmt.formatClean(widget.product!.discountPrice)
+        : '',
+  );
   late final _minStock = TextEditingController(
     text: widget.product == null ? '5' : '${widget.product!.minStock}',
   );
@@ -368,6 +392,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     _sku.dispose();
     _category.dispose();
     _price.dispose();
+    _discountPrice.dispose();
     _minStock.dispose();
     _urlCtrl.dispose();
     super.dispose();
@@ -819,6 +844,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             _model3dCtrl.text.trim().isEmpty ? null : _model3dCtrl.text.trim(),
         category: _category.text.trim().isEmpty ? null : _category.text.trim(),
         defaultPrice: Fmt.toDouble(_price.text.trim()) ?? 0,
+        discountPrice: Fmt.toDouble(_discountPrice.text.trim()),
         minStock: int.tryParse(_minStock.text.trim()) ?? 0,
         isActive: _isActive,
       ),
@@ -1865,46 +1891,70 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     return _buildCardWrapper(
       title: 'التسعير والمخزون',
       icon: Icons.payments_outlined,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
         children: [
-          Expanded(
-            child: TextField(
-              controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-              decoration: InputDecoration(
-                labelText: 'السعر الافتراضي *',
-                prefixIcon: Icon(Icons.monetization_on_outlined, size: 17),
-                suffixText: AppEnv.currency,
-                suffixStyle: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ofMuted(context),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _price,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    labelText: 'السعر الافتراضي *',
+                    prefixIcon: Icon(Icons.monetization_on_outlined, size: 17),
+                    suffixText: AppEnv.currency,
+                    suffixStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ofMuted(context),
+                    ),
+                    isDense: true,
+                  ),
                 ),
-                isDense: true,
               ),
-            ),
+              SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _minStock,
+                  keyboardType: TextInputType.number,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    labelText: 'حد تنبيه النقص',
+                    prefixIcon: Icon(Icons.warning_amber_rounded, size: 17),
+                    suffixText: 'قطعة',
+                    suffixStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ofMuted(context),
+                    ),
+                    isDense: true,
+                  ),
+                ),
+              ),
+            ],
           ),
-          SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _minStock,
-              keyboardType: TextInputType.number,
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-              decoration: InputDecoration(
-                labelText: 'حد تنبيه النقص',
-                prefixIcon: Icon(Icons.warning_amber_rounded, size: 17),
-                suffixText: 'قطعة',
-                suffixStyle: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ofMuted(context),
-                ),
-                isDense: true,
+          const SizedBox(height: 10),
+          TextField(
+            controller: _discountPrice,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+            decoration: InputDecoration(
+              labelText: 'سعر التخفيض للعميل (اختياري)',
+              hintText: 'اتركه فارغاً إذا لم يكن هناك خصم',
+              prefixIcon: Icon(Icons.local_offer_outlined, size: 17),
+              suffixText: AppEnv.currency,
+              suffixStyle: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ofMuted(context),
               ),
+              isDense: true,
             ),
           ),
         ],

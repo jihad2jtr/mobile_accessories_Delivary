@@ -881,6 +881,20 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       isSelected: location == '/printer',
                       onTap: () => _navigate('/printer', push: true),
                     ),
+                  if (isAdmin) ...[
+                    _CompactDrawerTile(
+                      icon: Icons.local_offer_outlined,
+                      title: 'العروض والتخفيضات',
+                      isSelected: location == '/offers',
+                      onTap: () => _navigate('/offers', push: true),
+                    ),
+                    _CompactDrawerTile(
+                      icon: Icons.chat_outlined,
+                      title: 'رقم واتساب الدخول',
+                      isSelected: location == '/whatsapp-settings',
+                      onTap: () => _navigate('/whatsapp-settings', push: true),
+                    ),
+                  ],
                   if (!isCustomer)
                     _CompactDrawerTile(
                       icon: Icons.person_rounded,
@@ -920,25 +934,35 @@ class AppDrawer extends StatelessWidget {
   }
 }
 
-class _DropdownMenuHeader extends StatelessWidget {
+class _DropdownMenuHeader extends ConsumerWidget {
   const _DropdownMenuHeader({required this.profile, required this.ctxAsync});
 
   final Profile? profile;
   final AsyncValue<MyContext> ctxAsync;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ctx = ctxAsync.valueOrNull;
     final vehicle = ctx?.vehicle;
     final name = profile?.displayName ?? 'المستخدم';
     final initial = name.trim().isNotEmpty ? name.trim().characters.first : 'م';
     final model = vehicle?.model?.trim();
-    final vehicleLabel = vehicle != null
-        ? [
-            vehicle.name,
-            if (model != null && model.isNotEmpty) model,
-          ].join(' · ')
-        : (profile?.isAdmin == true ? 'مدير النظام' : 'لم تُسند إليك سيارة');
+    final isCustomer = profile?.isCustomer == true;
+    final customerShopName = isCustomer
+        ? ref.watch(customerLineContextProvider).valueOrNull?.shop?.name
+        : null;
+    final vehicleLabel = isCustomer
+        ? ((customerShopName != null && customerShopName.trim().isNotEmpty)
+              ? customerShopName.trim()
+              : 'حساب عميل')
+        : (vehicle != null
+              ? [
+                  vehicle.name,
+                  if (model != null && model.isNotEmpty) model,
+                ].join(' · ')
+              : (profile?.isAdmin == true
+                    ? 'مدير النظام'
+                    : 'لم تُسند إليك سيارة'));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

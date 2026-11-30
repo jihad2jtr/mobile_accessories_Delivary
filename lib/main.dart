@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -11,6 +12,7 @@ import 'core/config/app_env.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'data/models/user_models.dart';
+import 'data/services/fcm_service.dart';
 import 'state/auth_controller.dart';
 import 'state/core_providers.dart';
 import 'state/data_providers.dart';
@@ -19,9 +21,10 @@ import 'state/theme_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // تهيئة Firebase
+  // تهيئة Firebase وتسجيل معالج الخلفية قبل runApp
   try {
     await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   } catch (e) {
     debugPrint('Firebase.initializeApp error: $e');
   }
@@ -55,15 +58,32 @@ class MasarApp extends ConsumerStatefulWidget {
   ConsumerState<MasarApp> createState() => _MasarAppState();
 }
 
-class _MasarAppState extends ConsumerState<MasarApp> {
+class _MasarAppState extends ConsumerState<MasarApp>
+    with WidgetsBindingObserver {
   Future<void> _startupQueue = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _queueStartupAutomation();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        AppEnv.isConfigured &&
+        ref.read(currentProfileProvider) != null) {
+      ref.read(authRepositoryProvider).updateLastSeen();
+    }
   }
 
   void _queueStartupAutomation() {
@@ -88,6 +108,7 @@ class _MasarAppState extends ConsumerState<MasarApp> {
     if (profile == null) return;
 
     await fcm.syncToken(profile.role.db);
+    await ref.read(authRepositoryProvider).updateLastSeen();
     if (!mounted) return;
     fcm.listenToDatabaseAlerts();
 

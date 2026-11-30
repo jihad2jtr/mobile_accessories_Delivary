@@ -549,6 +549,20 @@ class _UserCard extends StatelessWidget {
                           compact: true,
                         ),
                         StatusChip(
+                          label: profile.lastSeenAt == null
+                              ? 'لم يظهر بعد'
+                              : 'آخر ظهور: ${Fmt.since(profile.lastSeenAt)}',
+                          color: profile.lastSeenAt != null &&
+                                  DateTime.now()
+                                          .difference(profile.lastSeenAt!)
+                                          .inMinutes <
+                                      5
+                              ? AppColors.ofSuccess(context)
+                              : AppColors.ofMuted(context),
+                          icon: Icons.access_time_rounded,
+                          compact: true,
+                        ),
+                        StatusChip(
                           label: profile.isActive ? 'نشط' : 'معطّل',
                           color: profile.isActive
                               ? AppColors.success

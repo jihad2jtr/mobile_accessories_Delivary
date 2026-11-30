@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/ui_helpers.dart';
-import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../shell/app_shell.dart';
@@ -79,6 +76,14 @@ class AdminMorePage extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           NavCard(
+            icon: Icons.local_offer_outlined,
+            title: 'العروض والتخفيضات',
+            subtitle: 'إضافة صور العروض وإشعار العملاء',
+            color: AppColors.coral,
+            onTap: () => context.push('/offers'),
+          ),
+          const SizedBox(height: 10),
+          NavCard(
             icon: Icons.storefront_outlined,
             title: 'المحلات',
             subtitle: 'قائمة المحلات والديون',
@@ -104,7 +109,7 @@ class AdminMorePage extends ConsumerWidget {
                   error: (_, _) => 'اضغط للتعديل',
                 ),
             color: AppColors.success,
-            onTap: () => _editWhatsappPhone(context, ref),
+            onTap: () => context.push('/whatsapp-settings'),
           ),
           const SizedBox(height: 10),
           NavCard(
@@ -123,32 +128,5 @@ class AdminMorePage extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _editWhatsappPhone(BuildContext context, WidgetRef ref) async {
-    final current =
-        ref.read(whatsappSignupPhoneProvider).valueOrNull ?? '';
-    final result = await promptText(
-      context,
-      title: 'رقم واتساب لطلب الحساب',
-      hint: 'أدخل الرقم مع رمز الدولة (مثال: 9639xxxxxxxx)',
-      initialValue: current,
-      confirmLabel: 'حفظ',
-      keyboardType: TextInputType.phone,
-    );
-    if (result == null || !context.mounted) return;
-    try {
-      await ref
-          .read(authRepositoryProvider)
-          .adminSetWhatsappSignupPhone(result);
-      ref.invalidate(whatsappSignupPhoneProvider);
-      if (context.mounted) {
-        AppFeedback.success(context, 'تم تحديث رقم الواتساب بنجاح');
-      }
-    } catch (e) {
-      if (context.mounted) {
-        AppFeedback.error(context, describeError(e));
-      }
-    }
   }
 }

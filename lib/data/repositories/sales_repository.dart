@@ -320,6 +320,15 @@ class SalesRepository {
     });
   }
 
+  /// اعتماد طلب عميل من المخزون العام بواسطة الإدارة
+  Future<String> adminConvertInvoiceRequest(String requestId) async {
+    final res = await _client.rpc(
+      'admin_convert_invoice_request',
+      params: {'p_request_id': requestId},
+    );
+    return res.toString();
+  }
+
   Future<void> cancelInvoiceRequest(String requestId) async {
     await _client.rpc('customer_cancel_invoice_request', params: {
       'p_request_id': requestId,
