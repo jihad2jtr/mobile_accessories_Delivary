@@ -13,6 +13,7 @@ import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
+import 'user_balance_page.dart';
 
 enum _UserFilter { all, distributors, admins, active, inactive }
 
@@ -259,68 +260,12 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     WidgetRef ref,
     Profile user,
   ) async {
-    final ctrl = TextEditingController(
-      text: Fmt.formatClean(user.customerBalance),
-    );
-    final result = await showDialog<double>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('تعديل رصيد ${user.displayName}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'أدخل قيمة موجبة (+) لرصيد العميل في ذمتنا، أو قيمة سالبة (-) للدين، أو 0 لمسدد.',
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.ofTextSecondary(ctx),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-              textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(
-                labelText: 'الرصيد',
-                hintText: 'مثال: 50000 أو -25000',
-                prefixIcon: Icon(Icons.account_balance_wallet_outlined),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final val = Fmt.toDouble(ctrl.text.trim()) ?? 0;
-              Navigator.of(ctx).pop(val);
-            },
-            child: const Text('حفظ الرصيد'),
-          ),
-        ],
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UserBalancePage(user: user),
       ),
     );
-    ctrl.dispose();
-    if (result == null || !context.mounted) return;
-    try {
-      await ref
-          .read(authRepositoryProvider)
-          .adminSetUserBalance(user.id, result);
-      ref.invalidate(usersProvider);
-      if (context.mounted) {
-        AppFeedback.success(context, 'تم تحديث رصيد المستخدم بنجاح');
-      }
-    } catch (e) {
-      if (context.mounted) AppFeedback.fromError(context, e);
-    }
+    ref.invalidate(usersProvider);
   }
 
   Future<void> _setRole(

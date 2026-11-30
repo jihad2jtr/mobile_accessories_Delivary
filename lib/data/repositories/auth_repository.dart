@@ -202,11 +202,33 @@ class AuthRepository {
   }
 
   /// تعديل رصيد العميل/المستخدم من صفحة المستخدمين (الإدارة فقط).
-  Future<Profile> adminSetUserBalance(String userId, double balance) async {
+  Future<Profile> adminSetUserBalance(
+    String userId,
+    double balance, {
+    String? note,
+  }) async {
     final data = await _client.rpc('admin_set_user_balance', params: {
       'p_user_id': userId,
       'p_balance': balance,
+      if (note != null && note.trim().isNotEmpty) 'p_note': note.trim(),
     });
     return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// جلب سجل تغييرات رصيد مستخدم معين
+  Future<List<CustomerBalanceLog>> listUserBalanceLogs(String userId) async {
+    try {
+      final rows = await _client
+          .from('customer_balance_logs')
+          .select()
+          .eq('user_id', userId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return rows
+          .map((e) => CustomerBalanceLog.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 }

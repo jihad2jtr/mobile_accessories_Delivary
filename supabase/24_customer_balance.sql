@@ -1,13 +1,66 @@
 -- ============================================================
---  مسار (Masar) — الملف 24 : رصيد العميل (من صفحة المستخدمين + دين الفواتير)
+--  مسار (Masar) — الملف 24 : رصيد العميل المتراكم (من المستخدمين + دين الفواتير)
 --  يُنفَّذ في Supabase → SQL Editor
 -- ============================================================
 
--- 1) إضافة عمود الرصيد اليدوي في profiles (موجب = له في ذمتنا، سالب = عليه دين)
+-- 1) عمود الرصيد الفعلي الوحيد في profiles
+--    موجب (+) = للعميل في ذمتنا
+--    صفر  (0) = مسدد
+--    سالب (-) = على العميل دين
 alter table public.profiles
   add column if not exists customer_balance numeric(14, 2) not null default 0;
 
--- 2) دالة تعديل رصيد المستخدم من صفحة المستخدمين (للإدارة فقط)
+-- 2) عمود يتبع الدين المرحَّل من كل فاتورة لكي لا يُحتسب مرتين أبداً
+alter table public.invoices
+  add column if not exists balance_applied_debt numeric(14, 2) not null default 0;
+
+-- 3) دالة Trigger ترحّل دين الفاتورة إلى رصيد العميل مرة واحدة عند اعتمادها/تعديلها/إلغائها
+create or replace function public.sync_invoice_debt_to_customer_balance()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_prev_applied numeric(14, 2) := 0;
+  v_target_debt  numeric(14, 2) := 0;
+  v_delta        numeric(14, 2) := 0;
+begin
+  if tg_op = 'UPDATE' then
+    v_prev_applied := coalesce(old.balance_applied_debt, 0);
+  else
+    v_prev_applied := 0;
+  end if;
+
+  if new.status not in ('draft', 'cancelled') then
+    v_target_debt := greatest(coalesce(new.remaining_amount, 0), 0);
+  else
+    v_target_debt := 0;
+  end if;
+
+  v_delta := v_target_debt - v_prev_applied;
+
+  if v_delta <> 0 and new.shop_id is not null then
+    update public.profiles
+       set customer_balance = coalesce(customer_balance, 0) - v_delta,
+           updated_at = now()
+     where shop_id = new.shop_id
+       and role = 'customer';
+  end if;
+
+  new.balance_applied_debt := v_target_debt;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_sync_invoice_debt_to_customer_balance on public.invoices;
+create trigger trg_sync_invoice_debt_to_customer_balance
+before insert or update of status, remaining_amount, shop_id
+on public.invoices
+for each row
+execute function public.sync_invoice_debt_to_customer_balance();
+
+-- 4) دالة تعديل أو تصفير رصيد المستخدم من صفحة المستخدمين (للإدارة فقط)
 create or replace function public.admin_set_user_balance(
   p_user_id uuid,
   p_balance numeric
@@ -40,7 +93,7 @@ $$;
 
 grant execute on function public.admin_set_user_balance(uuid, numeric) to authenticated;
 
--- 3) تحديث customer_get_my_line_context لإرجاع ملخص الرصيد (الرصيد اليدوي - متبقي الفواتير)
+-- 5) تحديث customer_get_my_line_context لإرجاع الرصيد الفعلي الوحيد (customer_balance)
 create or replace function public.customer_get_my_line_context()
 returns jsonb
 language plpgsql
@@ -49,42 +102,30 @@ security definer
 set search_path = public
 as $$
 declare
-  v_profile        public.profiles;
-  v_shop           public.shops;
-  v_line           public.distribution_lines;
-  v_vehicle        public.vehicles;
-  v_dist           public.profiles;
-  v_stock          jsonb := '[]'::jsonb;
-  v_manual_balance numeric(14, 2) := 0;
-  v_invoices_debt  numeric(14, 2) := 0;
-  v_net_balance    numeric(14, 2) := 0;
+  v_profile     public.profiles;
+  v_shop        public.shops;
+  v_line        public.distribution_lines;
+  v_vehicle     public.vehicles;
+  v_dist        public.profiles;
+  v_stock       jsonb := '[]'::jsonb;
+  v_net_balance numeric(14, 2) := 0;
 begin
   select * into v_profile from public.profiles where id = auth.uid();
   if v_profile.id is null then
     return jsonb_build_object('stock', '[]'::jsonb);
   end if;
 
-  v_manual_balance := coalesce(v_profile.customer_balance, 0);
+  v_net_balance := coalesce(v_profile.customer_balance, 0);
 
   if v_profile.shop_id is null then
     return jsonb_build_object(
       'profile', to_jsonb(v_profile),
       'stock', '[]'::jsonb,
-      'manual_balance', v_manual_balance,
+      'manual_balance', v_net_balance,
       'invoices_debt', 0,
-      'net_balance', v_manual_balance
+      'net_balance', v_net_balance
     );
   end if;
-
-  -- حساب المتبقي من الفواتير غير المسددة للمحل (باستثناء الملغاة والمسودات)
-  select coalesce(sum(i.remaining_amount), 0)
-    into v_invoices_debt
-    from public.invoices i
-   where i.shop_id = v_profile.shop_id
-     and i.status not in ('cancelled', 'draft')
-     and i.remaining_amount > 0;
-
-  v_net_balance := v_manual_balance - v_invoices_debt;
 
   select * into v_shop from public.shops where id = v_profile.shop_id;
   if v_shop.line_id is not null then
@@ -140,8 +181,8 @@ begin
     'vehicle', to_jsonb(v_vehicle),
     'distributor', to_jsonb(v_dist),
     'stock', v_stock,
-    'manual_balance', v_manual_balance,
-    'invoices_debt', v_invoices_debt,
+    'manual_balance', v_net_balance,
+    'invoices_debt', 0,
     'net_balance', v_net_balance
   );
 end;

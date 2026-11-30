@@ -596,23 +596,7 @@ class CustomerBalanceChip extends StatelessWidget {
             children: [
               _balanceRow(
                 dCtx,
-                'رصيد الحساب (الإدارة)',
-                ctx.manualBalance > 0
-                    ? '+${Fmt.money(ctx.manualBalance)}'
-                    : (ctx.manualBalance < 0
-                          ? '-${Fmt.money(ctx.manualBalance.abs())}'
-                          : '0'),
-              ),
-              const SizedBox(height: 8),
-              _balanceRow(
-                dCtx,
-                'متبقي الفواتير غير المسددة',
-                ctx.invoicesDebt > 0 ? '-${Fmt.money(ctx.invoicesDebt)}' : '0',
-              ),
-              const Divider(height: 20),
-              _balanceRow(
-                dCtx,
-                'الصافي',
+                'الرصيد الحالي',
                 isDebt
                     ? '-${Fmt.money(net.abs())} (عليه دين)'
                     : (isCredit
@@ -620,6 +604,14 @@ class CustomerBalanceChip extends StatelessWidget {
                           : 'مسدد'),
                 valueColor: fg,
                 isBold: true,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'يُضاف المتبقي من أي فاتورة غير مسددة تلقائياً إلى الرصيد، ويمكن للإدارة تعديله أو تصفيره.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.ofTextSecondary(dCtx),
+                ),
               ),
             ],
           ),

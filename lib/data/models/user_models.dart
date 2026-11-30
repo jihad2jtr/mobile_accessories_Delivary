@@ -48,6 +48,41 @@ class Profile {
       );
 }
 
+/// سجل حركة رصيد المستخدم/العميل (customer_balance_logs)
+class CustomerBalanceLog {
+  const CustomerBalanceLog({
+    required this.id,
+    required this.userId,
+    required this.amountDelta,
+    required this.balanceAfter,
+    required this.source,
+    this.invoiceId,
+    this.note,
+    this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final double amountDelta;
+  final double balanceAfter;
+  final String source;
+  final String? invoiceId;
+  final String? note;
+  final DateTime? createdAt;
+
+  factory CustomerBalanceLog.fromJson(Map<String, dynamic> json) =>
+      CustomerBalanceLog(
+        id: json['id'] as String,
+        userId: json['user_id'] as String,
+        amountDelta: Fmt.toDouble(json['amount_delta']) ?? 0,
+        balanceAfter: Fmt.toDouble(json['balance_after']) ?? 0,
+        source: (json['source'] as String?) ?? 'manual',
+        invoiceId: json['invoice_id'] as String?,
+        note: json['note'] as String?,
+        createdAt: Fmt.parse(json['created_at']),
+      );
+}
+
 /// سياق المندوب الحالي (سيارة + إسناد + رحلة) — من get_my_context
 class MyContext {
   const MyContext({
