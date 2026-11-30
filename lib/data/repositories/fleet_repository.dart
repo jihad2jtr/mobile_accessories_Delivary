@@ -305,7 +305,41 @@ class FleetRepository {
       'p_line_id': lineId,
       'p_is_active': isActive,
     });
-    return DistributionLine.fromJson(Map<String, dynamic>.from(row as Map));
+    final line = DistributionLine.fromJson(Map<String, dynamic>.from(row as Map));
+
+    if (isActive) {
+      try {
+        final customers = await _client
+            .from('profiles')
+            .select('id, shops!inner(line_id)')
+            .eq('role', 'customer')
+            .eq('is_active', true)
+            .eq('shops.line_id', lineId);
+
+        for (final c in customers) {
+          final custId = c['id'] as String?;
+          if (custId == null || custId.isEmpty) continue;
+          try {
+            await _client.functions.invoke(
+              'send-push-notification',
+              body: {
+                'record': {
+                  'target_role': 'customer',
+                  'recipient_id': custId,
+                  'type': 'line_activated',
+                  'title': 'توجد رحلة باتجاهكم اليوم',
+                  'body':
+                      'الخط «${line.name}» نشط الآن، يمكنكم تصفح مخزون السيارة وطلب الفاتورة.',
+                  'data': {'line_id': lineId},
+                },
+              },
+            );
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    return line;
   }
 
   Future<DistributionLine> assignVehicleToLine(

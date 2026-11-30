@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -500,14 +501,20 @@ class _RouteActionButton extends StatelessWidget {
   }
 }
 
-class _QuickActions extends StatelessWidget {
+class _QuickActions extends ConsumerWidget {
   const _QuickActions({required this.ctx});
 
   final MyContext ctx;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final canInvoice = ctx.hasOpenRoute;
+    final pendingRequests = ref
+            .watch(invoiceRequestsProvider)
+            .valueOrNull
+            ?.where((r) => r.status == InvoiceRequestStatus.pending)
+            .length ??
+        0;
     final actions = [
       _Action(
         Icons.receipt_long_outlined,
@@ -520,6 +527,7 @@ class _QuickActions extends StatelessWidget {
         'طلبات العملاء',
         AppColors.accent,
         () => context.push('/invoice-requests'),
+        badge: pendingRequests > 0 ? pendingRequests : null,
       ),
       _Action(
         Icons.list_alt_outlined,
@@ -566,6 +574,7 @@ class _QuickActions extends StatelessWidget {
             icon: a.icon,
             label: a.label,
             color: a.color,
+            badge: a.badge,
             enabled: a.onTap != null,
             onTap: a.onTap,
           ),
@@ -575,11 +584,12 @@ class _QuickActions extends StatelessWidget {
 }
 
 class _Action {
-  const _Action(this.icon, this.label, this.color, this.onTap);
+  const _Action(this.icon, this.label, this.color, this.onTap, {this.badge});
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback? onTap;
+  final int? badge;
 }
 
 class _TodaySummary extends ConsumerWidget {

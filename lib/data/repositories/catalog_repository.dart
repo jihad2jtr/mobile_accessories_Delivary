@@ -501,4 +501,57 @@ class CatalogRepository {
       // لا نُفشل العملية إذا لم تكن دالة Edge منشورة بعد
     }
   }
+
+  // ==========================================================
+  //  قسم الضمان (product_warranties)
+  // ==========================================================
+  Future<List<ProductWarranty>> listWarranties() async {
+    try {
+      final rows = await _client
+          .from('product_warranties')
+          .select('*, products(name, barcode, sku, image_url)')
+          .order('created_at', ascending: false);
+      return rows
+          .map((e) => ProductWarranty.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<ProductWarranty> upsertWarranty({
+    required String productId,
+    required DateTime expiresAt,
+    String? note,
+    bool isActive = true,
+  }) async {
+    final dateStr =
+        '${expiresAt.year.toString().padLeft(4, '0')}-${expiresAt.month.toString().padLeft(2, '0')}-${expiresAt.day.toString().padLeft(2, '0')}';
+    final row = await _client
+        .from('product_warranties')
+        .upsert({
+          'product_id': productId,
+          'warranty_expires_at': dateStr,
+          'note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
+          'is_active': isActive,
+        }, onConflict: 'product_id')
+        .select('*, products(name, barcode, sku, image_url)')
+        .single();
+    return ProductWarranty.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> deleteWarranty(String id) async {
+    await _client.from('product_warranties').delete().eq('id', id);
+  }
+
+  Future<WarrantyCheckResult> checkWarrantyByCode(String code) async {
+    final res = await _client.rpc(
+      'check_product_warranty_by_code',
+      params: {'p_code': code.trim()},
+    );
+    if (res is Map) {
+      return WarrantyCheckResult.fromJson(Map<String, dynamic>.from(res));
+    }
+    return const WarrantyCheckResult(found: false);
+  }
 }

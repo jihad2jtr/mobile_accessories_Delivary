@@ -280,6 +280,33 @@ class SalesRepository {
     return const CustomerLineContext();
   }
 
+  Future<void> _sendPush({
+    required String targetRole,
+    String? recipientId,
+    required String type,
+    required String title,
+    required String body,
+    Map<String, dynamic>? data,
+  }) async {
+    try {
+      await _client.functions.invoke(
+        'send-push-notification',
+        body: {
+          'record': {
+            'target_role': targetRole,
+            'recipient_id': ?recipientId,
+            'type': type,
+            'title': title,
+            'body': body,
+            'data': ?data,
+          },
+        },
+      );
+    } catch (_) {
+      // لا نُفشل العملية الأساسية إذا تعذر الإرسال السحابي
+    }
+  }
+
   Future<String> requestInvoice({
     required List<Map<String, dynamic>> items,
     String? notes,
@@ -288,7 +315,33 @@ class SalesRepository {
       'p_items': items,
       'p_notes': notes,
     });
-    return res.toString();
+    final requestId = res.toString();
+
+    // إرسال إشعار Push مباشر للمندوب (أو للإدارة عند عدم وجود رحلة)
+    try {
+      final row = await _client
+          .from('invoice_requests')
+          .select('distributor_id, shops(name)')
+          .eq('id', requestId)
+          .maybeSingle();
+      final distId = row?['distributor_id'] as String?;
+      final shopMap = row?['shops'];
+      final shopName = shopMap is Map ? (shopMap['name'] as String?) : null;
+      final fromLabel = shopName != null && shopName.isNotEmpty
+          ? ' من $shopName'
+          : '';
+
+      await _sendPush(
+        targetRole: distId != null ? 'distributor' : 'admin',
+        recipientId: distId,
+        type: 'invoice_request',
+        title: 'طلب فاتورة جديد$fromLabel',
+        body: 'طلب العميل إنشاء فاتورة (${items.length} أصناف)',
+        data: {'request_id': requestId},
+      );
+    } catch (_) {}
+
+    return requestId;
   }
 
   Future<List<InvoiceRequest>> listInvoiceRequests({
@@ -318,6 +371,42 @@ class SalesRepository {
       'p_status': status.db,
       'p_invoice_id': invoiceId,
     });
+
+    try {
+      final row = await _client
+          .from('invoice_requests')
+          .select('customer_id')
+          .eq('id', requestId)
+          .maybeSingle();
+      final customerId = row?['customer_id'] as String?;
+      if (customerId != null && customerId.isNotEmpty) {
+        final (title, body) = switch (status) {
+          InvoiceRequestStatus.converted => (
+              'تم إنشاء فاتورتك',
+              'تم تجهيز الفاتورة ويمكنك الآن عرضها أو طباعتها بصيغة PDF.',
+            ),
+          InvoiceRequestStatus.accepted => (
+              'تم قبول طلب الفاتورة',
+              'تمت الموافقة على طلبك وجارٍ تجهيز الفاتورة.',
+            ),
+          _ => (
+              'تم رفض طلب الفاتورة',
+              'عذراً، تم رفض طلب الفاتورة من قبل الإدارة أو الموزع.',
+            ),
+        };
+        await _sendPush(
+          targetRole: 'customer',
+          recipientId: customerId,
+          type: 'invoice_request_update',
+          title: title,
+          body: body,
+          data: {
+            'request_id': requestId,
+            'invoice_id': ?invoiceId,
+          },
+        );
+      }
+    } catch (_) {}
   }
 
   /// اعتماد طلب عميل من المخزون العام بواسطة الإدارة
@@ -326,7 +415,28 @@ class SalesRepository {
       'admin_convert_invoice_request',
       params: {'p_request_id': requestId},
     );
-    return res.toString();
+    final invoiceId = res.toString();
+
+    try {
+      final row = await _client
+          .from('invoice_requests')
+          .select('customer_id')
+          .eq('id', requestId)
+          .maybeSingle();
+      final customerId = row?['customer_id'] as String?;
+      if (customerId != null && customerId.isNotEmpty) {
+        await _sendPush(
+          targetRole: 'customer',
+          recipientId: customerId,
+          type: 'invoice_request_converted',
+          title: 'تم اعتماد فاتورتك من الإدارة',
+          body: 'تم تجهيز الفاتورة من المخزون العام ويمكنك الآن سحبها أو طباعتها بصيغة PDF.',
+          data: {'request_id': requestId, 'invoice_id': invoiceId},
+        );
+      }
+    } catch (_) {}
+
+    return invoiceId;
   }
 
   Future<void> cancelInvoiceRequest(String requestId) async {

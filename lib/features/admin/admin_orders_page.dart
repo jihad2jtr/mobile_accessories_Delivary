@@ -19,14 +19,18 @@ enum _AdminOrderTab { pending, all, customerRequests }
 
 /// فواتير الإدارة: بانتظار المراجعة / الكل / طلبات العملاء.
 class AdminOrdersPage extends ConsumerStatefulWidget {
-  const AdminOrdersPage({super.key});
+  const AdminOrdersPage({super.key, this.initialTab});
+
+  final String? initialTab;
 
   @override
   ConsumerState<AdminOrdersPage> createState() => _AdminOrdersPageState();
 }
 
 class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
-  _AdminOrderTab _tab = _AdminOrderTab.pending;
+  late _AdminOrderTab _tab = widget.initialTab == 'requests'
+      ? _AdminOrderTab.customerRequests
+      : _AdminOrderTab.pending;
 
   @override
   Widget build(BuildContext context) {

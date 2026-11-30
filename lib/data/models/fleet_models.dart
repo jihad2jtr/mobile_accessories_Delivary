@@ -116,6 +116,11 @@ class DistributionRoute {
     this.endedAt,
     this.startOdometer,
     this.endOdometer,
+    this.distanceKm,
+    this.invoicesCount = 0,
+    this.totalSales = 0,
+    this.totalCollected = 0,
+    this.totalExpenses = 0,
     this.notes,
     this.createdAt,
     this.vehicleName,
@@ -133,7 +138,20 @@ class DistributionRoute {
   final RouteStatus status;
   final int? startOdometer;
   final int? endOdometer;
+  final int? distanceKm;
+  final int invoicesCount;
+  final double totalSales;
+  final double totalCollected;
+  final double totalExpenses;
   final String? notes;
+
+  int? get calculatedDistanceKm =>
+      distanceKm ??
+      ((endOdometer != null &&
+              startOdometer != null &&
+              endOdometer! >= startOdometer!)
+          ? (endOdometer! - startOdometer!)
+          : null);
   final DateTime? createdAt;
 
   final String? vehicleName;
@@ -168,6 +186,11 @@ class DistributionRoute {
       status: RouteStatus.fromDb(json['status'] as String?),
       startOdometer: Fmt.toInt(json['start_odometer']),
       endOdometer: Fmt.toInt(json['end_odometer']),
+      distanceKm: Fmt.toInt(json['distance_km']),
+      invoicesCount: Fmt.toInt(json['invoices_count']) ?? 0,
+      totalSales: Fmt.toDouble(json['total_sales']) ?? 0,
+      totalCollected: Fmt.toDouble(json['total_collected']) ?? 0,
+      totalExpenses: Fmt.toDouble(json['total_expenses']) ?? 0,
       notes: json['notes'] as String?,
       createdAt: Fmt.parse(json['created_at']),
       vehicleName: vehicleMap['name'] as String?,

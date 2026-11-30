@@ -325,3 +325,100 @@ class AppOffer {
     );
   }
 }
+
+/// إعدادات ضمان منتج (يُدار من الإدارة)
+class ProductWarranty {
+  const ProductWarranty({
+    required this.id,
+    required this.productId,
+    required this.warrantyExpiresAt,
+    required this.isActive,
+    this.note,
+    this.productName,
+    this.barcode,
+    this.sku,
+    this.imageUrl,
+    this.createdAt,
+  });
+
+  final String id;
+  final String productId;
+  final DateTime warrantyExpiresAt;
+  final bool isActive;
+  final String? note;
+  final String? productName;
+  final String? barcode;
+  final String? sku;
+  final String? imageUrl;
+  final DateTime? createdAt;
+
+  bool get isValid {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final exp = DateTime(
+      warrantyExpiresAt.year,
+      warrantyExpiresAt.month,
+      warrantyExpiresAt.day,
+    );
+    return isActive && !exp.isBefore(today);
+  }
+
+  factory ProductWarranty.fromJson(Map<String, dynamic> json) {
+    final prod = json['products'];
+    final prodMap = prod is Map ? Map<String, dynamic>.from(prod) : null;
+    return ProductWarranty(
+      id: json['id'] as String,
+      productId: json['product_id'] as String,
+      warrantyExpiresAt:
+          Fmt.parse(json['warranty_expires_at']) ?? DateTime.now(),
+      isActive: (json['is_active'] as bool?) ?? true,
+      note: json['note'] as String?,
+      productName: prodMap?['name'] as String?,
+      barcode: prodMap?['barcode'] as String?,
+      sku: prodMap?['sku'] as String?,
+      imageUrl: prodMap?['image_url'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+    );
+  }
+}
+
+/// نتيجة فحص حالة الضمان بالباركود
+class WarrantyCheckResult {
+  const WarrantyCheckResult({
+    required this.found,
+    this.hasWarranty = false,
+    this.isValid = false,
+    this.warrantyExpiresAt,
+    this.note,
+    this.productId,
+    this.productName,
+    this.barcode,
+    this.sku,
+    this.imageUrl,
+  });
+
+  final bool found;
+  final bool hasWarranty;
+  final bool isValid;
+  final DateTime? warrantyExpiresAt;
+  final String? note;
+  final String? productId;
+  final String? productName;
+  final String? barcode;
+  final String? sku;
+  final String? imageUrl;
+
+  factory WarrantyCheckResult.fromJson(Map<String, dynamic> json) =>
+      WarrantyCheckResult(
+        found: (json['found'] as bool?) ?? false,
+        hasWarranty: (json['has_warranty'] as bool?) ?? false,
+        isValid: (json['is_valid'] as bool?) ?? false,
+        warrantyExpiresAt: Fmt.parse(json['warranty_expires_at']),
+        note: json['note'] as String?,
+        productId: json['product_id'] as String?,
+        productName: json['product_name'] as String?,
+        barcode: json['barcode'] as String?,
+        sku: json['sku'] as String?,
+        imageUrl: json['image_url'] as String?,
+      );
+}

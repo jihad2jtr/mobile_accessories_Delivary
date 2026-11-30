@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:developer' as dev;
 
 import 'package:firebase_core/firebase_core.dart';
@@ -101,7 +102,7 @@ class FcmService {
       // التعامل مع فتح التطبيق من إشعار وهو مغلق تماماً
       final initialMessage = await _fcm.getInitialMessage();
       if (initialMessage != null) {
-        _onNotificationTapped(initialMessage.data.toString());
+        _onNotificationTapped(jsonEncode(initialMessage.data));
       }
 
       // ربط التنبيهات الحية من Supabase ليظهر كل تنبيه كإشعار فوري
@@ -128,7 +129,7 @@ class FcmService {
           id: notification.hashCode,
           title: notification.title ?? 'تنبيه جديد',
           body: notification.body ?? '',
-          payload: message.data.toString(),
+          payload: jsonEncode(message.data),
           icon: android?.smallIcon,
         );
 
@@ -140,7 +141,7 @@ class FcmService {
     // النقر على الإشعار من شريط التنبيهات.
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       dev.log('FCM Message clicked: ${message.data}');
-      _onNotificationTapped(message.data.toString());
+      _onNotificationTapped(jsonEncode(message.data));
     });
 
     // الاستماع لتحديث رمز الجهاز وحفظه.
@@ -252,11 +253,50 @@ class FcmService {
     }
   }
 
-  /// توجيه المستخدم لصفحة التنبيهات عند الضغط على الإشعار
+  /// توجيه المستخدم للصفحة المرتبطة بالإشعار عند الضغط عليه
   void _onNotificationTapped(String? payload) {
     dev.log('Notification tapped: $payload');
     try {
       final router = _ref.read(routerProvider);
+      final profile = _ref.read(currentProfileProvider);
+
+      Map<String, dynamic> data = const {};
+      String type = payload ?? '';
+      if (payload != null && payload.trim().startsWith('{')) {
+        final decoded = jsonDecode(payload);
+        if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+          type = (data['type'] as String?) ?? '';
+        }
+      }
+
+      if (type == 'invoice_request') {
+        if (profile?.isAdmin == true) {
+          router.go('/orders?tab=requests');
+          return;
+        }
+        if (profile?.isDistributor == true) {
+          router.push('/invoice-requests');
+          return;
+        }
+      } else if (type == 'invoice_request_update' ||
+          type == 'invoice_request_converted') {
+        if (profile?.isCustomer == true) {
+          router.go('/customer-requests');
+          return;
+        }
+      } else if (type == 'offer' ||
+          type == 'line_activated' ||
+          type == 'nearby_distributor') {
+        if (profile?.isCustomer == true) {
+          router.go('/customer-home');
+          return;
+        }
+      } else if (data['invoice_id'] != null) {
+        router.push('/invoice/${data['invoice_id']}');
+        return;
+      }
+
       router.push('/notifications');
     } catch (e) {
       dev.log('Navigation on notification tapped error: $e');

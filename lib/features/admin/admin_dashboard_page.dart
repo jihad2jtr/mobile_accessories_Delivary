@@ -429,6 +429,13 @@ class _QuickGrid extends StatelessWidget {
         subtitle: 'USD / SYP',
         onTap: () => context.push('/exchange-rate'),
       ),
+      _QuickGridItemData(
+        icon: Icons.verified_user_outlined,
+        label: 'الضمان',
+        color: AppColors.teal,
+        subtitle: 'ضمان المنتجات',
+        onTap: () => context.push('/warranties'),
+      ),
     ];
 
     return GridView.builder(

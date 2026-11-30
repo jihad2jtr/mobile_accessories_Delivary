@@ -691,6 +691,79 @@ class _RouteRow extends StatelessWidget {
                     color: AppColors.ofTextSecondary(context),
                   ),
                 ),
+                if (route.startOdometer != null ||
+                    route.endOdometer != null ||
+                    route.calculatedDistanceKm != null) ...[
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (route.startOdometer != null)
+                        StatusChip(
+                          label: 'بدء: ${route.startOdometer} كم',
+                          color: AppColors.ofMuted(context),
+                          compact: true,
+                        ),
+                      if (route.endOdometer != null)
+                        StatusChip(
+                          label: 'انتهاء: ${route.endOdometer} كم',
+                          color: AppColors.ofInfo(context),
+                          compact: true,
+                        ),
+                      if (route.calculatedDistanceKm != null)
+                        StatusChip(
+                          label: 'المسافة: ${route.calculatedDistanceKm} كم',
+                          color: AppColors.ofSuccess(context),
+                          icon: Icons.speed_rounded,
+                          compact: true,
+                        ),
+                      StatusChip(
+                        label: 'الفواتير: ${route.invoicesCount}',
+                        color: AppColors.primary,
+                        icon: Icons.receipt_long_outlined,
+                        compact: true,
+                      ),
+                      StatusChip(
+                        label: 'المبيعات: ${Fmt.money(route.totalSales)}',
+                        color: AppColors.teal,
+                        compact: true,
+                      ),
+                      StatusChip(
+                        label: 'المصاريف: ${Fmt.money(route.totalExpenses)}',
+                        color: AppColors.coral,
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                ],
+                if (route.startOdometer == null &&
+                    route.endOdometer == null &&
+                    route.calculatedDistanceKm == null) ...[
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      StatusChip(
+                        label: 'الفواتير: ${route.invoicesCount}',
+                        color: AppColors.primary,
+                        icon: Icons.receipt_long_outlined,
+                        compact: true,
+                      ),
+                      StatusChip(
+                        label: 'المبيعات: ${Fmt.money(route.totalSales)}',
+                        color: AppColors.teal,
+                        compact: true,
+                      ),
+                      StatusChip(
+                        label: 'المصاريف: ${Fmt.money(route.totalExpenses)}',
+                        color: AppColors.coral,
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

@@ -63,6 +63,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/customer-requests',
         builder: (_, _) => const CustomerRequestsPage(),
       ),
+      GoRoute(
+        path: '/warranty-check',
+        builder: (_, _) => const WarrantyCheckPage(),
+      ),
 
       // تبويبات المندوب
       GoRoute(path: '/home', builder: (_, _) => const DistributorHomePage()),
@@ -88,7 +92,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/central-stock',
         builder: (_, _) => const CentralStockPage(),
       ),
-      GoRoute(path: '/orders', builder: (_, _) => const AdminOrdersPage()),
+      GoRoute(
+        path: '/orders',
+        builder: (_, state) =>
+            AdminOrdersPage(initialTab: state.uri.queryParameters['tab']),
+      ),
       GoRoute(path: '/fleet', builder: (_, _) => const AdminFleetPage()),
       GoRoute(path: '/more', builder: (_, _) => const AdminMorePage()),
 
@@ -128,6 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/exchange-rate',
         builder: (_, _) => const ExchangeRatePage(),
       ),
+      GoRoute(path: '/warranties', builder: (_, _) => const WarrantiesPage()),
       GoRoute(path: '/users', builder: (_, _) => const UsersPage()),
       GoRoute(path: '/printer', builder: (_, _) => const PrinterSettingsPage()),
       GoRoute(path: '/live-map', builder: (_, _) => const LiveMapPage()),
@@ -177,6 +186,7 @@ String? resolveAuthRedirect({
   if (profile.isCustomer &&
       location != '/customer-home' &&
       location != '/customer-requests' &&
+      location != '/warranty-check' &&
       location != '/notifications') {
     return '/customer-home';
   }

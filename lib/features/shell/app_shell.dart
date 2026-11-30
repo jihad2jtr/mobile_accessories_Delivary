@@ -304,6 +304,7 @@ class _CustomerBottomBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isHome = location == '/customer-home';
     final isRequests = location == '/customer-requests';
+    final isWarranty = location == '/warranty-check';
     final pendingCount = ref.watch(invoiceRequestsProvider).valueOrNull
             ?.where((r) => r.status == InvoiceRequestStatus.pending)
             .length ??
@@ -353,6 +354,17 @@ class _CustomerBottomBar extends ConsumerWidget {
                 onTap: () {
                   HapticFeedback.selectionClick();
                   if (!isRequests) context.go('/customer-requests');
+                },
+              ),
+              _CustomerNavItem(
+                icon: isWarranty
+                    ? Icons.verified_user_rounded
+                    : Icons.verified_user_outlined,
+                label: 'الضمان',
+                isSelected: isWarranty,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  if (!isWarranty) context.go('/warranty-check');
                 },
               ),
             ],
@@ -936,7 +948,19 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       isSelected: location == '/exchange-rate',
                       onTap: () => _navigate('/exchange-rate', push: true),
                     ),
+                    _CompactDrawerTile(
+                      icon: Icons.verified_user_outlined,
+                      title: 'قسم الضمان',
+                      isSelected: location == '/warranties',
+                      onTap: () => _navigate('/warranties', push: true),
+                    ),
                   ],
+                  _CompactDrawerTile(
+                    icon: Icons.qr_code_scanner_rounded,
+                    title: 'فحص حالة الضمان',
+                    isSelected: location == '/warranty-check',
+                    onTap: () => _navigate('/warranty-check', push: true),
+                  ),
                   if (!isCustomer)
                     _CompactDrawerTile(
                       icon: Icons.person_rounded,

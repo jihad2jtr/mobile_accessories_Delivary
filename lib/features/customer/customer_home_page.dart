@@ -8,7 +8,6 @@ import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
@@ -420,7 +419,6 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                _TripStatusBanner(hasTrip: ctx.isLineActive),
                 // شريط التصنيفات
                 if (categories.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -496,6 +494,19 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                         fontWeight: FontWeight.w700,
                         color: AppColors.ofMuted(context),
                       ),
+                    ),
+                    const Spacer(),
+                    StatusChip(
+                      label: ctx.isLineActive
+                          ? 'مخزون السيارة'
+                          : 'المخزن الرئيسي',
+                      color: ctx.isLineActive
+                          ? AppColors.ofSuccess(context)
+                          : AppColors.ofInfo(context),
+                      icon: ctx.isLineActive
+                          ? Icons.local_shipping_outlined
+                          : Icons.warehouse_outlined,
+                      compact: true,
                     ),
                   ],
                 ),
@@ -689,55 +700,6 @@ class CustomerBalanceChip extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TripStatusBanner extends StatelessWidget {
-  const _TripStatusBanner({required this.hasTrip});
-
-  final bool hasTrip;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = hasTrip
-        ? AppColors.ofSuccess(context)
-        : AppColors.ofInfo(context);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: AppRadius.borderMd,
-        border: Border.all(color: color.withValues(alpha: 0.30)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            hasTrip ? Icons.local_shipping_rounded : Icons.inventory_2_outlined,
-            color: color,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              hasTrip
-                  ? 'توجد رحلة اليوم (مخزون السيارة)'
-                  : 'لا توجد رحلة — يُعرض المخزون العام',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ofTextPrimary(context),
-              ),
-            ),
-          ),
-          StatusChip(
-            label: hasTrip ? 'للموزع' : 'للإدارة',
-            color: color,
-            compact: true,
-          ),
-        ],
-      ),
     );
   }
 }

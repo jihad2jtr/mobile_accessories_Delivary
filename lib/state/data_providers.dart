@@ -237,3 +237,7 @@ final activeOfferProvider = FutureProvider.autoDispose<AppOffer?>(
   },
 );
 
+final warrantiesProvider = FutureProvider.autoDispose<List<ProductWarranty>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listWarranties(),
+);
+
