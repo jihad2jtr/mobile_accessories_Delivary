@@ -342,21 +342,7 @@ class _QuickGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <_QuickGridItemData>[
-      // الصف الأول: الفواتير | المخزن العام (شارة) | الأسطول
-      _QuickGridItemData(
-        icon: Icons.receipt_long_outlined,
-        label: 'الفواتير',
-        color: AppColors.primary,
-        badge: stats.newInvoices > 0 ? stats.newInvoices : null,
-        onTap: () => context.go('/orders'),
-      ),
-      _QuickGridItemData(
-        icon: Icons.warehouse_outlined,
-        label: 'المخزن العام',
-        color: AppColors.teal,
-        badge: stats.lowStockProducts > 0 ? stats.lowStockProducts : null,
-        onTap: () => context.go('/central-stock'),
-      ),
+      // الصف الأول: الأسطول | الخريطة الحية | المحلات
       _QuickGridItemData(
         icon: Icons.local_shipping_outlined,
         label: 'الأسطول',
@@ -364,33 +350,11 @@ class _QuickGrid extends StatelessWidget {
         badge: stats.openRoutes > 0 ? stats.openRoutes : null,
         onTap: () => context.go('/fleet'),
       ),
-      // الصف الثاني: المصروفات | حركات المخزون | الخريطة الحية
-      _QuickGridItemData(
-        icon: Icons.account_balance_wallet_outlined,
-        label: 'المصروفات',
-        color: AppColors.coral,
-        onTap: () => context.push('/expenses'),
-      ),
-      _QuickGridItemData(
-        icon: Icons.swap_vert_circle_outlined,
-        label: 'حركات المخزون',
-        color: AppColors.primary,
-        onTap: () => context.push('/stock-movements'),
-      ),
       _QuickGridItemData(
         icon: Icons.map_outlined,
         label: 'الخريطة الحية',
         color: AppColors.sky,
         onTap: () => context.push('/live-map'),
-      ),
-      // الصف الثالث: المستخدمون | المحلات | المنتجات
-      _QuickGridItemData(
-        icon: Icons.people_outline_rounded,
-        label: 'المستخدمون',
-        color: AppColors.teal,
-        badge: stats.distributors > 0 ? stats.distributors : null,
-        subtitle: '${stats.distributors} مستخدم',
-        onTap: () => context.push('/users'),
       ),
       _QuickGridItemData(
         icon: Icons.storefront_outlined,
@@ -398,6 +362,14 @@ class _QuickGrid extends StatelessWidget {
         color: AppColors.primary,
         subtitle: '${stats.shops} محل',
         onTap: () => context.push('/shops'),
+      ),
+      // الصف الثاني: المخزن العام | المنتجات | حركات المخزون
+      _QuickGridItemData(
+        icon: Icons.warehouse_outlined,
+        label: 'المخزن العام',
+        color: AppColors.teal,
+        badge: stats.lowStockProducts > 0 ? stats.lowStockProducts : null,
+        onTap: () => context.go('/central-stock'),
       ),
       _QuickGridItemData(
         icon: Icons.inventory_2_outlined,
@@ -407,13 +379,41 @@ class _QuickGrid extends StatelessWidget {
         subtitle: '${stats.products} صنف',
         onTap: () => context.push('/products'),
       ),
-      // الصف الرابع: العروض والتخفيضات | واتساب الدخول
+      _QuickGridItemData(
+        icon: Icons.swap_vert_circle_outlined,
+        label: 'حركات المخزون',
+        color: AppColors.primary,
+        onTap: () => context.push('/stock-movements'),
+      ),
+      // الصف الثالث: الفواتير | المصروفات | العروض
+      _QuickGridItemData(
+        icon: Icons.receipt_long_outlined,
+        label: 'الفواتير',
+        color: AppColors.primary,
+        badge: stats.newInvoices > 0 ? stats.newInvoices : null,
+        onTap: () => context.go('/orders'),
+      ),
+      _QuickGridItemData(
+        icon: Icons.account_balance_wallet_outlined,
+        label: 'المصروفات',
+        color: AppColors.coral,
+        onTap: () => context.push('/expenses'),
+      ),
       _QuickGridItemData(
         icon: Icons.local_offer_outlined,
         label: 'العروض',
         color: AppColors.coral,
         subtitle: 'صور وإشعارات',
         onTap: () => context.push('/offers'),
+      ),
+      // الصف الرابع: المستخدمون | واتساب الدخول
+      _QuickGridItemData(
+        icon: Icons.people_outline_rounded,
+        label: 'المستخدمون',
+        color: AppColors.teal,
+        badge: stats.distributors > 0 ? stats.distributors : null,
+        subtitle: '${stats.distributors} مستخدم',
+        onTap: () => context.push('/users'),
       ),
       _QuickGridItemData(
         icon: Icons.chat_outlined,
