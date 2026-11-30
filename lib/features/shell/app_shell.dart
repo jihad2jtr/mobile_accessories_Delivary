@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/enums.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui_helpers.dart';
@@ -294,29 +295,33 @@ class ExecutiveNotificationButton extends StatelessWidget {
 }
 
 /// شريط تنقّل سفلي مدمج وأنيق للعميل على غرار تطبيقات المتاجر الشهيرة.
-class _CustomerBottomBar extends StatelessWidget {
+class _CustomerBottomBar extends ConsumerWidget {
   const _CustomerBottomBar({required this.location});
 
   final String location;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isHome = location == '/customer-home';
     final isRequests = location == '/customer-requests';
+    final pendingCount = ref.watch(invoiceRequestsProvider).valueOrNull
+            ?.where((r) => r.status == InvoiceRequestStatus.pending)
+            .length ??
+        0;
 
     return Container(
       decoration: BoxDecoration(
         color: AppColors.ofSurface(context),
         border: Border(
           top: BorderSide(
-            color: AppColors.ofBorder(context).withValues(alpha: 0.7),
+            color: AppColors.ofBorder(context).withValues(alpha: 0.75),
             width: 0.8,
           ),
         ),
         boxShadow: [
           BoxShadow(
             color: AppColors.shadow.withValues(alpha: 0.06),
-            blurRadius: 12,
+            blurRadius: 14,
             offset: const Offset(0, -3),
           ),
         ],
@@ -324,14 +329,14 @@ class _CustomerBottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 54,
+          height: 62,
           child: Row(
             children: [
               _CustomerNavItem(
                 icon: isHome
                     ? Icons.storefront_rounded
                     : Icons.storefront_outlined,
-                label: 'المنتجات',
+                label: 'المتجر',
                 isSelected: isHome,
                 onTap: () {
                   HapticFeedback.selectionClick();
@@ -343,6 +348,7 @@ class _CustomerBottomBar extends StatelessWidget {
                     ? Icons.shopping_bag_rounded
                     : Icons.shopping_bag_outlined,
                 label: 'طلباتي',
+                badgeCount: pendingCount,
                 isSelected: isRequests,
                 onTap: () {
                   HapticFeedback.selectionClick();
@@ -363,12 +369,14 @@ class _CustomerNavItem extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final IconData icon;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -381,21 +389,49 @@ class _CustomerNavItem extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: isSelected ? 24 : 0,
-              height: 2.5,
-              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
+                color: isSelected
+                    ? AppColors.ofPrimarySoft(context)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(icon, size: 22, color: color),
+                  if (badgeCount > 0)
+                    PositionedDirectional(
+                      top: -4,
+                      end: -8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.coral,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$badgeCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            Icon(icon, size: 21, color: color),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                 color: color,
               ),
             ),

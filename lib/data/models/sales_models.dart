@@ -442,6 +442,9 @@ class CustomerLineContext {
     this.vehicle,
     this.distributor,
     this.stock = const [],
+    this.manualBalance = 0,
+    this.invoicesDebt = 0,
+    this.netBalance = 0,
   });
 
   final Profile? profile;
@@ -450,6 +453,9 @@ class CustomerLineContext {
   final Vehicle? vehicle;
   final Profile? distributor;
   final List<VehicleStockRow> stock;
+  final double manualBalance;
+  final double invoicesDebt;
+  final double netBalance;
 
   bool get hasShop => shop != null;
   bool get hasLine => line != null;
@@ -467,6 +473,10 @@ class CustomerLineContext {
             .toList()
         : <VehicleStockRow>[];
 
+    final manual = Fmt.toDouble(json['manual_balance']) ?? 0;
+    final debt = Fmt.toDouble(json['invoices_debt']) ?? 0;
+    final net = Fmt.toDouble(json['net_balance']) ?? (manual - debt);
+
     return CustomerLineContext(
       profile: map(json['profile']) == null
           ? null
@@ -482,6 +492,9 @@ class CustomerLineContext {
           ? null
           : Profile.fromJson(map(json['distributor'])!),
       stock: stock,
+      manualBalance: manual,
+      invoicesDebt: debt,
+      netBalance: net,
     );
   }
 }

@@ -240,6 +240,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         orElse: () => const Text('المتجر'),
       ),
       actions: [
+        if (ctxAsync.valueOrNull != null)
+          CustomerBalanceChip(ctx: ctxAsync.valueOrNull!),
+        const SizedBox(width: 6),
         ExecutiveNotificationButton(
           unread: unread,
           onTap: () => context.push('/notifications'),
@@ -257,24 +260,78 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               total += q * row.effectivePrice;
             }
           }
-          return FloatingActionButton.extended(
-            onPressed: _submitting ? null : () => _submitOrder(ctx),
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            elevation: 4,
-            icon: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.shopping_cart_checkout_rounded),
-            label: Text(
-              'طلب فاتورة ($count) · ${Fmt.money(total)}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              elevation: 6,
+              shadowColor: AppColors.primary.withValues(alpha: 0.35),
+              child: InkWell(
+                onTap: _submitting ? null : () => _submitOrder(ctx),
+                borderRadius: BorderRadius.circular(16),
+                child: Ink(
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _submitting
+                              ? 'جاري إرسال الطلب...'
+                              : 'إرسال طلب الفاتورة',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                      ),
+                      if (_submitting)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      else
+                        Text(
+                          Fmt.money(total),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           );
         },
@@ -323,30 +380,29 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
             return ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 96),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 104),
               children: [
-                _TripStatusBanner(hasTrip: ctx.isLineActive),
-                const SizedBox(height: 10),
+                // شريط البحث + تبديل العرض
                 Row(
                   children: [
                     Expanded(
                       child: AppSearchField(
-                        hintText: 'ابحث عن منتج أو وصف...',
+                        hintText: 'ابحث في المتجر عن منتج أو رمز...',
                         onChanged: (v) => setState(() => _query = v),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Material(
                       color: AppColors.ofSurface(context),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         onTap: () => setState(() => _isGrid = !_isGrid),
                         child: Container(
                           height: 46,
                           width: 46,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: AppColors.ofBorder(context),
                             ),
@@ -363,10 +419,13 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                _TripStatusBanner(hasTrip: ctx.isLineActive),
+                // شريط التصنيفات
                 if (categories.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   SizedBox(
-                    height: 34,
+                    height: 38,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: categories.length + 1,
@@ -375,26 +434,72 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                         final isAll = idx == 0;
                         final cat = isAll ? null : categories[idx - 1];
                         final selected = _selectedCategory == cat;
-                        return ChoiceChip(
-                          label: Text(
-                            isAll ? 'الكل' : cat!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                        return GestureDetector(
+                          onTap: () => setState(() => _selectedCategory = cat),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: selected
+                                  ? AppColors.primaryGradient
+                                  : null,
+                              color: selected
+                                  ? null
+                                  : AppColors.ofSurface(context),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: selected
+                                    ? Colors.transparent
+                                    : AppColors.ofBorder(context),
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              isAll ? 'الكل' : cat!,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: selected
+                                    ? Colors.white
+                                    : AppColors.ofTextSecondary(context),
+                              ),
                             ),
                           ),
-                          selected: selected,
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
-                          visualDensity: VisualDensity.compact,
                         );
                       },
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Text(
+                      _selectedCategory == null
+                          ? 'جميع المنتجات'
+                          : _selectedCategory!,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.ofTextPrimary(context),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '(${items.length})',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ofMuted(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 if (items.isEmpty)
                   const EmptyState(
                     message: 'لا توجد منتجات مطابقة',
@@ -409,7 +514,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           crossAxisCount: 2,
                           crossAxisSpacing: 10,
                           mainAxisSpacing: 10,
-                          childAspectRatio: 0.64,
+                          childAspectRatio: 0.68,
                         ),
                     itemCount: items.length,
                     itemBuilder: (_, i) {
@@ -445,6 +550,153 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
           },
         ),
       ),
+    );
+  }
+}
+
+class CustomerBalanceChip extends StatelessWidget {
+  const CustomerBalanceChip({super.key, required this.ctx});
+
+  final CustomerLineContext ctx;
+
+  @override
+  Widget build(BuildContext context) {
+    final net = ctx.netBalance;
+    final isDebt = net < 0;
+    final isCredit = net > 0;
+
+    final Color fg = isDebt
+        ? AppColors.ofDanger(context)
+        : (isCredit
+              ? AppColors.ofSuccess(context)
+              : AppColors.ofTextSecondary(context));
+    final Color bg = isDebt
+        ? AppColors.dangerSoft
+        : (isCredit
+              ? AppColors.successSoft
+              : AppColors.ofSurfaceSubtle(context));
+    final Color border = isDebt
+        ? AppColors.dangerBorder
+        : (isCredit
+              ? AppColors.successBorder
+              : AppColors.ofBorder(context));
+
+    final String label = isDebt
+        ? '-${Fmt.money(net.abs())}'
+        : (isCredit ? 'لك في ذمتنا +${Fmt.money(net)}' : 'مسدد');
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (dCtx) => AlertDialog(
+          title: const Text('تفاصيل الرصيد'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _balanceRow(
+                dCtx,
+                'رصيد الحساب (الإدارة)',
+                ctx.manualBalance > 0
+                    ? '+${Fmt.money(ctx.manualBalance)}'
+                    : (ctx.manualBalance < 0
+                          ? '-${Fmt.money(ctx.manualBalance.abs())}'
+                          : '0'),
+              ),
+              const SizedBox(height: 8),
+              _balanceRow(
+                dCtx,
+                'متبقي الفواتير غير المسددة',
+                ctx.invoicesDebt > 0 ? '-${Fmt.money(ctx.invoicesDebt)}' : '0',
+              ),
+              const Divider(height: 20),
+              _balanceRow(
+                dCtx,
+                'الصافي',
+                isDebt
+                    ? '-${Fmt.money(net.abs())} (عليه دين)'
+                    : (isCredit
+                          ? '+${Fmt.money(net)} (لك في ذمتنا)'
+                          : 'مسدد'),
+                valueColor: fg,
+                isBold: true,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dCtx).pop(),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 165),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isDebt
+                  ? Icons.trending_down_rounded
+                  : (isCredit
+                        ? Icons.trending_up_rounded
+                        : Icons.check_circle_outline_rounded),
+              size: 14,
+              color: fg,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _balanceRow(
+    BuildContext context,
+    String title,
+    String value, {
+    Color? valueColor,
+    bool isBold = false,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isBold ? FontWeight.w800 : FontWeight.w500,
+            color: AppColors.ofTextSecondary(context),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: valueColor ?? AppColors.ofTextPrimary(context),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -516,8 +768,6 @@ class _StoreProductGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desc = row.description ?? row.category;
-
     return Container(
       decoration: BoxDecoration(
         color: AppColors.ofSurface(context),
@@ -536,60 +786,68 @@ class _StoreProductGridCard extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Stack(
-              children: [
-                GestureDetector(
-                  onTap: onOpenFullScreen,
-                  child: Center(
-                    child: AppProductThumbnail(
-                      imageUrl: row.imageUrl,
-                      size: 135,
-                      borderRadius: 10,
-                      fit: BoxFit.contain,
-                      transparent: true,
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.ofSurfaceSubtle(context)
+                    .withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.all(3),
+              child: Stack(
+                children: [
+                  GestureDetector(
+                    onTap: onOpenFullScreen,
+                    child: Center(
+                      child: AppProductThumbnail(
+                        imageUrl: row.imageUrl,
+                        size: 160,
+                        borderRadius: 10,
+                        fit: BoxFit.contain,
+                        transparent: true,
+                      ),
                     ),
                   ),
-                ),
-                if (row.hasDiscount)
-                  PositionedDirectional(
-                    top: 0,
-                    start: 0,
-                    child: _DiscountCornerBadge(percent: row.discountPercent),
-                  ),
-              ],
+                  if (row.hasDiscount)
+                    PositionedDirectional(
+                      top: 2,
+                      start: 2,
+                      child: _DiscountCornerBadge(percent: row.discountPercent),
+                    ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             row.productName,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 13,
               fontWeight: FontWeight.w800,
-              height: 1.25,
+              height: 1.2,
               color: AppColors.ofTextPrimary(context),
             ),
           ),
-          if (desc != null && desc.isNotEmpty) ...[
-            const SizedBox(height: 3),
+          if (row.description != null && row.description!.isNotEmpty) ...[
+            const SizedBox(height: 2),
             Text(
-              desc,
+              row.description!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11.5,
-                height: 1.25,
+                fontSize: 11,
+                height: 1.2,
                 color: AppColors.ofTextSecondary(context),
               ),
             ),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -682,7 +940,7 @@ class _StoreProductListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desc = row.description ?? row.category;
+    final desc = row.description;
 
     return Container(
       decoration: BoxDecoration(
@@ -969,8 +1227,6 @@ class _FullScreenProductPage extends StatefulWidget {
 class _FullScreenProductPageState extends State<_FullScreenProductPage> {
   late int _qty = widget.initialQty;
   late bool _useReal3d = _hasModel3d;
-  double _rotX = 0;
-  double _rotY = 0;
 
   bool get _hasModel3d => (widget.row.model3dUrl?.trim().isNotEmpty ?? false);
 
@@ -984,7 +1240,7 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
   @override
   Widget build(BuildContext context) {
     final imageSize = MediaQuery.of(context).size.width - 48;
-    final desc = widget.row.description ?? widget.row.category;
+    final desc = widget.row.description;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1062,39 +1318,17 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: Center(
-                              child: GestureDetector(
-                                onPanUpdate: (details) {
-                                  setState(() {
-                                    _rotY = (_rotY + details.delta.dx * 0.01)
-                                        .clamp(-0.55, 0.55);
-                                    _rotX = (_rotX - details.delta.dy * 0.01)
-                                        .clamp(-0.45, 0.45);
-                                  });
-                                },
-                                onPanEnd: (_) {
-                                  setState(() {
-                                    _rotX = 0;
-                                    _rotY = 0;
-                                  });
-                                },
-                                child: Transform(
-                                  alignment: Alignment.center,
-                                  transform: Matrix4.identity()
-                                    ..setEntry(3, 2, 0.0012)
-                                    ..rotateX(_rotX)
-                                    ..rotateY(_rotY),
-                                  child: InteractiveViewer(
-                                    minScale: 0.8,
-                                    maxScale: 4.0,
-                                    child: AppProductThumbnail(
-                                      imageUrl: widget.row.imageUrl,
-                                      size: imageSize,
-                                      borderRadius: 16,
-                                      fit: BoxFit.contain,
-                                      transparent: true,
-                                    ),
-                                  ),
+                            child: InteractiveViewer(
+                              minScale: 1.0,
+                              maxScale: 5.0,
+                              boundaryMargin: const EdgeInsets.all(64),
+                              child: Center(
+                                child: AppProductThumbnail(
+                                  imageUrl: widget.row.imageUrl,
+                                  size: imageSize,
+                                  borderRadius: 16,
+                                  fit: BoxFit.contain,
+                                  transparent: true,
                                 ),
                               ),
                             ),
@@ -1113,7 +1347,7 @@ class _FullScreenProductPageState extends State<_FullScreenProductPage> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                'اسحب للعرض ثلاثي الأبعاد',
+                                'قرّب بأصبعيك لتكبير الصورة',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,

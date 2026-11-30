@@ -123,8 +123,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _requestAccountWhatsapp() async {
     HapticFeedback.selectionClick();
-    final raw =
-        await ref.read(authRepositoryProvider).getWhatsappSignupPhone();
+    final raw = await ref.read(authRepositoryProvider).getWhatsappSignupPhone();
     var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.startsWith('00')) {
       digits = digits.substring(2);
@@ -137,7 +136,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
 
     final uri = Uri.parse(
-      'https://wa.me/$digits?text=${Uri.encodeComponent('مرحباً، أرغب بطلب إنشاء حساب في تطبيق مسار.')}',
+      'https://wa.me/$digits?text=${Uri.encodeComponent('مرحباً، أرغب بطلب إنشاء حساب في تطبيق الجملاني للأكسسوارات.')}',
     );
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && mounted) {

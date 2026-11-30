@@ -336,6 +336,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   late final _category = TextEditingController(
     text: widget.product?.category ?? '',
   );
+  late final _notes = TextEditingController(
+    text: widget.product?.notes ?? '',
+  );
   late final _price = TextEditingController(
     text: widget.product == null
         ? ''
@@ -391,6 +394,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     _barcode.dispose();
     _sku.dispose();
     _category.dispose();
+    _notes.dispose();
     _price.dispose();
     _discountPrice.dispose();
     _minStock.dispose();
@@ -847,6 +851,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
         discountPrice: Fmt.toDouble(_discountPrice.text.trim()),
         minStock: int.tryParse(_minStock.text.trim()) ?? 0,
         isActive: _isActive,
+        notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
       ),
     );
   }
@@ -1594,6 +1599,17 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               labelText: 'التصنيف',
               hintText: 'مثال: شواحن',
               prefixIcon: Icon(Icons.category_outlined, size: 18),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _notes,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'وصف المنتج (يظهر للعميل)',
+              hintText: 'مثال: شاحن سريع 25 واط مع كابل Type-C',
+              prefixIcon: Icon(Icons.description_outlined, size: 18),
               isDense: true,
             ),
           ),

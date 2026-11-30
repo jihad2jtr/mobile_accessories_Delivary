@@ -235,6 +235,8 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                   _assignShop(context, ref, u),
                               onEditCredentials: () =>
                                   _editCredentials(context, ref, u),
+                              onEditBalance: () =>
+                                  _editBalance(context, ref, u),
                               onActiveChanged: (active) =>
                                   _setActive(context, ref, u, active),
                               onDelete: isSelf
@@ -250,6 +252,75 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _editBalance(
+    BuildContext context,
+    WidgetRef ref,
+    Profile user,
+  ) async {
+    final ctrl = TextEditingController(
+      text: Fmt.formatClean(user.customerBalance),
+    );
+    final result = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('تعديل رصيد ${user.displayName}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'أدخل قيمة موجبة (+) لرصيد العميل في ذمتنا، أو قيمة سالبة (-) للدين، أو 0 لمسدد.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.ofTextSecondary(ctx),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
+              ),
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(
+                labelText: 'الرصيد',
+                hintText: 'مثال: 50000 أو -25000',
+                prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final val = Fmt.toDouble(ctrl.text.trim()) ?? 0;
+              Navigator.of(ctx).pop(val);
+            },
+            child: const Text('حفظ الرصيد'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null || !context.mounted) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .adminSetUserBalance(user.id, result);
+      ref.invalidate(usersProvider);
+      if (context.mounted) {
+        AppFeedback.success(context, 'تم تحديث رصيد المستخدم بنجاح');
+      }
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
   }
 
   Future<void> _setRole(
@@ -428,6 +499,7 @@ class _UserCard extends StatelessWidget {
     required this.onActiveChanged,
     this.onAssignShop,
     this.onEditCredentials,
+    this.onEditBalance,
     this.onDelete,
   });
 
@@ -437,6 +509,7 @@ class _UserCard extends StatelessWidget {
   final ValueChanged<bool> onActiveChanged;
   final VoidCallback? onAssignShop;
   final VoidCallback? onEditCredentials;
+  final VoidCallback? onEditBalance;
   final VoidCallback? onDelete;
 
   @override
@@ -562,6 +635,21 @@ class _UserCard extends StatelessWidget {
                           icon: Icons.access_time_rounded,
                           compact: true,
                         ),
+                        if (profile.isCustomer || profile.customerBalance != 0)
+                          StatusChip(
+                            label: profile.customerBalance > 0
+                                ? 'رصيد: +${Fmt.money(profile.customerBalance)}'
+                                : (profile.customerBalance < 0
+                                      ? 'رصيد: -${Fmt.money(profile.customerBalance.abs())}'
+                                      : 'الرصيد: مسدد'),
+                            color: profile.customerBalance > 0
+                                ? AppColors.ofSuccess(context)
+                                : (profile.customerBalance < 0
+                                      ? AppColors.ofDanger(context)
+                                      : AppColors.ofMuted(context)),
+                            icon: Icons.account_balance_wallet_outlined,
+                            compact: true,
+                          ),
                         StatusChip(
                           label: profile.isActive ? 'نشط' : 'معطّل',
                           color: profile.isActive
@@ -598,6 +686,8 @@ class _UserCard extends StatelessWidget {
                     onAssignShop?.call();
                   } else if (value == 'edit_credentials') {
                     onEditCredentials?.call();
+                  } else if (value == 'edit_balance') {
+                    onEditBalance?.call();
                   } else if (value == 'toggle_active') {
                     onActiveChanged(!profile.isActive);
                   } else if (value == 'delete') {
@@ -665,6 +755,21 @@ class _UserCard extends StatelessWidget {
                           ),
                           SizedBox(width: 8),
                           Text('تعديل البريد وكلمة السر'),
+                        ],
+                      ),
+                    ),
+                  if (onEditBalance != null)
+                    const PopupMenuItem(
+                      value: 'edit_balance',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 18,
+                            color: AppColors.success,
+                          ),
+                          SizedBox(width: 8),
+                          Text('تعديل الرصيد'),
                         ],
                       ),
                     ),

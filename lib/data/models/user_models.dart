@@ -11,6 +11,7 @@ class Profile {
     required this.isActive,
     this.phone,
     this.shopId,
+    this.customerBalance = 0,
     this.lastSeenAt,
     this.createdAt,
     this.updatedAt,
@@ -22,6 +23,7 @@ class Profile {
   final UserRole role;
   final bool isActive;
   final String? shopId;
+  final double customerBalance;
   final DateTime? lastSeenAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -39,6 +41,7 @@ class Profile {
         role: UserRole.fromDb(json['role'] as String?),
         isActive: (json['is_active'] as bool?) ?? true,
         shopId: json['shop_id'] as String?,
+        customerBalance: Fmt.toDouble(json['customer_balance']) ?? 0,
         lastSeenAt: Fmt.parse(json['last_seen_at']),
         createdAt: Fmt.parse(json['created_at']),
         updatedAt: Fmt.parse(json['updated_at']),

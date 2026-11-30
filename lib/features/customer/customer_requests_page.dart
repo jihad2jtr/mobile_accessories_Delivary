@@ -13,6 +13,7 @@ import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../shell/app_shell.dart';
+import 'customer_home_page.dart';
 
 /// صفحة طلبات الفواتير الخاصة بالعميل (مع إمكانية التعديل والإلغاء قبل القبول).
 class CustomerRequestsPage extends ConsumerWidget {
@@ -21,11 +22,14 @@ class CustomerRequestsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(invoiceRequestsProvider);
+    final ctx = ref.watch(customerLineContextProvider).valueOrNull;
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
 
     return AppShell(
       title: 'طلباتي',
       actions: [
+        if (ctx != null) CustomerBalanceChip(ctx: ctx),
+        const SizedBox(width: 6),
         ExecutiveNotificationButton(
           unread: unread,
           onTap: () => context.push('/notifications'),
@@ -87,7 +91,10 @@ class CustomerRequestsPage extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: AppColors.primary),
+              leading: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.primary,
+              ),
               title: const Text('تعديل الطلب'),
               onTap: () => Navigator.of(ctx).pop('edit'),
             ),
@@ -252,10 +259,7 @@ class _RequestCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'اضغط على الطلب للتعديل أو الإلغاء',
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.ofMuted(context),
-              ),
+              style: TextStyle(fontSize: 11, color: AppColors.ofMuted(context)),
             ),
           ],
           if (req.status == InvoiceRequestStatus.converted ||
@@ -348,7 +352,7 @@ class _CustomerPdfActionsState extends ConsumerState<_CustomerPdfActions> {
           child: OutlinedButton.icon(
             onPressed: _busy ? null : () => _export(share: true),
             icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
-            label: const Text('سحب PDF'),
+            label: const Text('مشاركة PDF'),
           ),
         ),
         const SizedBox(width: 8),
@@ -406,7 +410,9 @@ class _EditRequestDialogState extends ConsumerState<_EditRequestDialog> {
 
     setState(() => _busy = true);
     try {
-      await ref.read(salesRepositoryProvider).updateInvoiceRequest(
+      await ref
+          .read(salesRepositoryProvider)
+          .updateInvoiceRequest(
             requestId: widget.req.id,
             items: items,
             notes: _notes.text,
@@ -443,9 +449,9 @@ class _EditRequestDialogState extends ConsumerState<_EditRequestDialog> {
                     onPressed: _busy
                         ? null
                         : () => setState(() {
-                              final q = _quantities[item.productId] ?? 0;
-                              if (q > 0) _quantities[item.productId] = q - 1;
-                            }),
+                            final q = _quantities[item.productId] ?? 0;
+                            if (q > 0) _quantities[item.productId] = q - 1;
+                          }),
                     icon: Icon(
                       Icons.remove_circle_outline_rounded,
                       color: AppColors.ofDanger(context),
@@ -460,9 +466,9 @@ class _EditRequestDialogState extends ConsumerState<_EditRequestDialog> {
                     onPressed: _busy
                         ? null
                         : () => setState(() {
-                              final q = _quantities[item.productId] ?? 0;
-                              _quantities[item.productId] = q + 1;
-                            }),
+                            final q = _quantities[item.productId] ?? 0;
+                            _quantities[item.productId] = q + 1;
+                          }),
                     icon: const Icon(
                       Icons.add_circle_outline_rounded,
                       color: AppColors.primary,

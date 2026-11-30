@@ -200,4 +200,13 @@ class AuthRepository {
       'p_value': phone.trim(),
     });
   }
+
+  /// تعديل رصيد العميل/المستخدم من صفحة المستخدمين (الإدارة فقط).
+  Future<Profile> adminSetUserBalance(String userId, double balance) async {
+    final data = await _client.rpc('admin_set_user_balance', params: {
+      'p_user_id': userId,
+      'p_balance': balance,
+    });
+    return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
 }
