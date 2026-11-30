@@ -7,28 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1079509242678:android:f4702c9bbe83e0befad997",
+        "mobilesdk_app_id": "1:1079509242678:android:8c3319c1a2165009fad997",
         "android_client_info": {
-          "package_name": "com.layanchargex.app.layan_chargex"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyBMb_W9_KhfZkk_yIBmBZDmP1RaOlWj-3Q"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:1079509242678:android:e0ccd76d8fd57515fad997",
-        "android_client_info": {
-          "package_name": "com.masar.masar"
+          "package_name": "com.aljumlani.masar"
         }
       },
       "oauth_client": [],

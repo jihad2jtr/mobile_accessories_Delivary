@@ -31,7 +31,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.masar.masar"
+        applicationId = "com.aljumlani.masar"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
