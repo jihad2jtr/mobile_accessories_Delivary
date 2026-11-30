@@ -13,6 +13,7 @@ class InvoicePdfService {
 
   static Future<Uint8List> buildInvoicePdf({
     required Invoice invoice,
+    double? usdSypRate,
   }) async {
     final regularFontData = await rootBundle.load(
       'assets/fonts/IBMPlexSansArabic-Regular.ttf',
@@ -184,6 +185,12 @@ class InvoicePdfService {
                     Fmt.moneyWithCurrency(invoice.total),
                     isBold: true,
                   ),
+                  if (usdSypRate != null && usdSypRate > 0)
+                    _summaryRow(
+                      'الإجمالي بالدولار',
+                      Fmt.moneyUsd(invoice.total, usdSypRate),
+                      isBold: true,
+                    ),
                   _summaryRow(
                     'المدفوع',
                     Fmt.moneyWithCurrency(invoice.paidAmount),
@@ -233,16 +240,28 @@ class InvoicePdfService {
     );
   }
 
-  static Future<void> printInvoice(Invoice invoice) async {
-    final bytes = await buildInvoicePdf(invoice: invoice);
+  static Future<void> printInvoice(
+    Invoice invoice, {
+    double? usdSypRate,
+  }) async {
+    final bytes = await buildInvoicePdf(
+      invoice: invoice,
+      usdSypRate: usdSypRate,
+    );
     await Printing.layoutPdf(
       name: 'invoice_${invoice.invoiceNumber ?? invoice.id}.pdf',
       onLayout: (_) async => bytes,
     );
   }
 
-  static Future<void> shareInvoicePdf(Invoice invoice) async {
-    final bytes = await buildInvoicePdf(invoice: invoice);
+  static Future<void> shareInvoicePdf(
+    Invoice invoice, {
+    double? usdSypRate,
+  }) async {
+    final bytes = await buildInvoicePdf(
+      invoice: invoice,
+      usdSypRate: usdSypRate,
+    );
     await Printing.sharePdf(
       bytes: bytes,
       filename: 'invoice_${invoice.invoiceNumber ?? invoice.id}.pdf',

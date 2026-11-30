@@ -9,6 +9,7 @@ import '../features/admin/admin_fleet_page.dart';
 import '../features/admin/admin_more_page.dart';
 import '../features/admin/admin_orders_page.dart';
 import '../features/admin/central_stock_page.dart';
+import '../features/admin/exchange_rate_page.dart';
 import '../features/admin/live_map_page.dart';
 import '../features/admin/offers_page.dart';
 import '../features/admin/products_page.dart';
@@ -122,6 +123,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/whatsapp-settings',
         builder: (_, _) => const WhatsappSettingsPage(),
+      ),
+      GoRoute(
+        path: '/exchange-rate',
+        builder: (_, _) => const ExchangeRatePage(),
       ),
       GoRoute(path: '/users', builder: (_, _) => const UsersPage()),
       GoRoute(path: '/printer', builder: (_, _) => const PrinterSettingsPage()),

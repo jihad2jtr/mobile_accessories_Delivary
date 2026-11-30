@@ -27,6 +27,7 @@ class ReceiptBuilder {
     required String companyName,
     required String currency,
     double widthPx = width80,
+    double? usdSypRate,
   }) async {
     final doc = _Document(width: widthPx, padding: _padding);
     final base = widthPx >= width80 ? 20.0 : 17.0;
@@ -242,6 +243,26 @@ class ReceiptBuilder {
         ),
       ]),
     );
+    if (usdSypRate != null && usdSypRate > 0) {
+      doc.add(
+        _ColumnsNode([
+          _Cell(
+            'الإجمالي (USD)',
+            flex: 1,
+            bold: true,
+            size: base * 1.05,
+            align: TextAlign.right,
+          ),
+          _Cell(
+            Fmt.moneyUsd(invoice.total, usdSypRate),
+            flex: 1,
+            align: TextAlign.left,
+            size: base * 1.05,
+            bold: true,
+          ),
+        ]),
+      );
+    }
     doc.add(_SpaceNode(3));
 
     doc.add(

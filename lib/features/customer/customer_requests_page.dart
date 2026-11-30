@@ -332,10 +332,12 @@ class _CustomerPdfActionsState extends ConsumerState<_CustomerPdfActions> {
     setState(() => _busy = true);
     try {
       final inv = await _resolveInvoice();
+      final rate = ref.read(usdSypRateProvider).valueOrNull ??
+          await ref.read(usdSypRateProvider.future);
       if (share) {
-        await InvoicePdfService.shareInvoicePdf(inv);
+        await InvoicePdfService.shareInvoicePdf(inv, usdSypRate: rate);
       } else {
-        await InvoicePdfService.printInvoice(inv);
+        await InvoicePdfService.printInvoice(inv, usdSypRate: rate);
       }
     } catch (e) {
       if (mounted) AppFeedback.fromError(context, e);

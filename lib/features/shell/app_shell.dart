@@ -930,6 +930,12 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       isSelected: location == '/whatsapp-settings',
                       onTap: () => _navigate('/whatsapp-settings', push: true),
                     ),
+                    _CompactDrawerTile(
+                      icon: Icons.currency_exchange_rounded,
+                      title: 'إدارة سعر الصرف',
+                      isSelected: location == '/exchange-rate',
+                      onTap: () => _navigate('/exchange-rate', push: true),
+                    ),
                   ],
                   if (!isCustomer)
                     _CompactDrawerTile(

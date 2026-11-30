@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/sales_models.dart';
 import '../../data/services/receipt_builder.dart';
 import '../../state/core_providers.dart';
+import '../../state/data_providers.dart';
 import '../../state/printer_controller.dart';
 import '../../widgets/app_widgets.dart';
 import 'print_flow.dart';
@@ -70,11 +71,14 @@ class _InvoicePreviewDialogState extends ConsumerState<InvoicePreviewDialog> {
       }
 
       final width = _is80 ? ReceiptBuilder.width80 : ReceiptBuilder.width58;
+      final rate = ref.read(usdSypRateProvider).valueOrNull ??
+          await ref.read(usdSypRateProvider.future);
       final uiImage = await ReceiptBuilder.buildInvoice(
         invoice: _invoice,
         companyName: AppEnv.companyName,
         currency: AppEnv.currency,
         widthPx: width,
+        usdSypRate: rate,
       );
 
       final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.png);

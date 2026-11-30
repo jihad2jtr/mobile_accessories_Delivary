@@ -200,6 +200,15 @@ class _Body extends ConsumerWidget {
                     value: Fmt.moneyWithCurrency(invoice.total),
                     valueColor: AppColors.primaryDark,
                   ),
+                  if ((ref.watch(usdSypRateProvider).valueOrNull ?? 0) > 0)
+                    InfoRow(
+                      label: 'الإجمالي بالدولار',
+                      value: Fmt.moneyUsd(
+                        invoice.total,
+                        ref.watch(usdSypRateProvider).valueOrNull,
+                      ),
+                      valueColor: AppColors.ofSuccess(context),
+                    ),
                   InfoRow(
                     label: 'المدفوع',
                     value: Fmt.moneyWithCurrency(invoice.paidAmount),

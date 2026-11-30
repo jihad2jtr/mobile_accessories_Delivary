@@ -422,6 +422,13 @@ class _QuickGrid extends StatelessWidget {
         subtitle: 'رقم طلب الحساب',
         onTap: () => context.push('/whatsapp-settings'),
       ),
+      _QuickGridItemData(
+        icon: Icons.currency_exchange_rounded,
+        label: 'سعر الصرف',
+        color: AppColors.primary,
+        subtitle: 'USD / SYP',
+        onTap: () => context.push('/exchange-rate'),
+      ),
     ];
 
     return GridView.builder(

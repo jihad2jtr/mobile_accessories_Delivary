@@ -1694,6 +1694,21 @@ class _CompactTotalsRow extends StatelessWidget {
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
+              Consumer(
+                builder: (context, ref, _) {
+                  final rate = ref.watch(usdSypRateProvider).valueOrNull ?? 0;
+                  if (rate <= 0) return const SizedBox.shrink();
+                  return Text(
+                    Fmt.moneyUsd(total, rate),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         ],

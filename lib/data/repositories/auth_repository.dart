@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/enums.dart';
@@ -229,6 +232,61 @@ class AuthRepository {
           .toList();
     } catch (_) {
       return [];
+    }
+  }
+
+  /// جلب سعر صرف الدولار (USD/SYP) من قاعدة البيانات
+  Future<double> getUsdSypRate() async {
+    try {
+      final row = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'usd_syp_rate')
+          .maybeSingle();
+      final val = double.tryParse((row?['value'] as String?)?.trim() ?? '');
+      return (val != null && val > 0) ? val : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// حفظ سعر صرف الدولار (الإدارة فقط)
+  Future<void> adminSetUsdSypRate(double rate) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'usd_syp_rate',
+      'p_value': rate.toString(),
+    });
+  }
+
+  /// جلب سعر الصرف التلقائي من Liranews API
+  Future<({double value, double buy, double sell, String? updatedAt})>
+      fetchLiveUsdSypRate() async {
+    final httpClient = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await httpClient.getUrl(
+        Uri.parse('https://liranews.info/api/public/v1/price/usdsypd'),
+      );
+      final res = await req.close();
+      if (res.statusCode != 200) {
+        throw Exception('فشل الاتصال بخدمة سعر الصرف (${res.statusCode})');
+      }
+      final body = await res.transform(utf8.decoder).join();
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      final data = json['usdsypd'] as Map<String, dynamic>?;
+      if (data == null) {
+        throw Exception('صيغة البيانات غير صالحة');
+      }
+      final val = (data['value'] as num?)?.toDouble() ?? 0;
+      final buy = (data['buy'] as num?)?.toDouble() ?? val;
+      final sell = (data['sell'] as num?)?.toDouble() ?? val;
+      final updatedAt = data['price_updated_at'] as String?;
+      if (val <= 0) {
+        throw Exception('سعر الصرف المستلم غير صالح');
+      }
+      return (value: val, buy: buy, sell: sell, updatedAt: updatedAt);
+    } finally {
+      httpClient.close();
     }
   }
 }

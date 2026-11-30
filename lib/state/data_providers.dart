@@ -216,6 +216,10 @@ final whatsappSignupPhoneProvider = FutureProvider.autoDispose<String>(
   (ref) => ref.watch(authRepositoryProvider).getWhatsappSignupPhone(),
 );
 
+final usdSypRateProvider = FutureProvider.autoDispose<double>(
+  (ref) => ref.watch(authRepositoryProvider).getUsdSypRate(),
+);
+
 // ==========================================================
 //  العروض والتخفيضات
 // ==========================================================

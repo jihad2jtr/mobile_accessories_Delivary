@@ -21,6 +21,11 @@ class Fmt {
   static String moneyWithCurrency(num? value) =>
       value == null ? '-' : '${_money.format(value)} ${AppEnv.currency}';
 
+  static String moneyUsd(num? sypValue, double? usdSypRate) {
+    if (sypValue == null || usdSypRate == null || usdSypRate <= 0) return '';
+    return '\$${_money.format(sypValue / usdSypRate)}';
+  }
+
   static String qty(num? value) => value == null ? '-' : _int.format(value);
 
   static String dateTime(DateTime? value) =>
