@@ -247,14 +247,14 @@ class ReceiptBuilder {
       doc.add(
         _ColumnsNode([
           _Cell(
-            'الإجمالي (USD)',
+            'الإجمالي (ل.س)',
             flex: 1,
             bold: true,
             size: base * 1.05,
             align: TextAlign.right,
           ),
           _Cell(
-            Fmt.moneyUsd(invoice.total, usdSypRate),
+            Fmt.moneySyp(invoice.total, usdSypRate),
             flex: 1,
             align: TextAlign.left,
             size: base * 1.05,

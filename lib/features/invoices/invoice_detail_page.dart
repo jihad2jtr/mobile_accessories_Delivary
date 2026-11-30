@@ -202,8 +202,8 @@ class _Body extends ConsumerWidget {
                   ),
                   if ((ref.watch(usdSypRateProvider).valueOrNull ?? 0) > 0)
                     InfoRow(
-                      label: 'الإجمالي بالدولار',
-                      value: Fmt.moneyUsd(
+                      label: 'الإجمالي بالليرة السورية',
+                      value: Fmt.moneySyp(
                         invoice.total,
                         ref.watch(usdSypRateProvider).valueOrNull,
                       ),

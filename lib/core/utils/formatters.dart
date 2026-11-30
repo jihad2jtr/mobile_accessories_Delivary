@@ -21,9 +21,9 @@ class Fmt {
   static String moneyWithCurrency(num? value) =>
       value == null ? '-' : '${_money.format(value)} ${AppEnv.currency}';
 
-  static String moneyUsd(num? sypValue, double? usdSypRate) {
-    if (sypValue == null || usdSypRate == null || usdSypRate <= 0) return '';
-    return '\$${_money.format(sypValue / usdSypRate)}';
+  static String moneySyp(num? usdValue, double? usdSypRate) {
+    if (usdValue == null || usdSypRate == null || usdSypRate <= 0) return '';
+    return '${_int.format((usdValue * usdSypRate).round())} ل.س';
   }
 
   static String qty(num? value) => value == null ? '-' : _int.format(value);

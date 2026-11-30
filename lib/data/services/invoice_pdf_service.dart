@@ -187,8 +187,8 @@ class InvoicePdfService {
                   ),
                   if (usdSypRate != null && usdSypRate > 0)
                     _summaryRow(
-                      'الإجمالي بالدولار',
-                      Fmt.moneyUsd(invoice.total, usdSypRate),
+                      'الإجمالي بالليرة السورية',
+                      Fmt.moneySyp(invoice.total, usdSypRate),
                       isBold: true,
                     ),
                   _summaryRow(

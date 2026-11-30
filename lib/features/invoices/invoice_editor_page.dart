@@ -1699,7 +1699,7 @@ class _CompactTotalsRow extends StatelessWidget {
                   final rate = ref.watch(usdSypRateProvider).valueOrNull ?? 0;
                   if (rate <= 0) return const SizedBox.shrink();
                   return Text(
-                    Fmt.moneyUsd(total, rate),
+                    Fmt.moneySyp(total, rate),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
