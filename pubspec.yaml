@@ -72,6 +72,7 @@ flutter:
   assets:
     - .env
     - assets/images/
+    - assets/brands/
 
   fonts:
     - family: IBMPlexSansArabic
