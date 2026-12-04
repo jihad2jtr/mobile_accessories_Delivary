@@ -434,6 +434,7 @@ class PhoneItem {
     required this.storage,
     this.isActive = true,
     this.createdAt,
+    this.updatedAt,
   });
 
   final String id;
@@ -444,6 +445,7 @@ class PhoneItem {
   final String storage;
   final bool isActive;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   factory PhoneItem.fromJson(Map<String, dynamic> json) => PhoneItem(
         id: json['id'] as String,
@@ -454,6 +456,7 @@ class PhoneItem {
         storage: (json['storage'] as String?) ?? '',
         isActive: (json['is_active'] as bool?) ?? true,
         createdAt: Fmt.parse(json['created_at']),
+        updatedAt: Fmt.parse(json['updated_at']),
       );
 
   Map<String, dynamic> toPayload() => {

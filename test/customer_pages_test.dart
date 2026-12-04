@@ -211,7 +211,7 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
         invoiceRequestsProvider.overrideWith((ref) async => requests),
         activeOfferProvider.overrideWith((ref) async => null),
         activePhonesProvider.overrideWith(
-          (ref) async => const [
+          (ref) async => [
             PhoneItem(
               id: 'ph-1',
               brand: 'Samsung',
@@ -219,6 +219,7 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
               price: 350,
               ram: '8GB',
               storage: '256GB',
+              updatedAt: DateTime(2026, 12, 4),
             ),
             PhoneItem(
               id: 'ph-2',
@@ -227,6 +228,7 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
               price: 820,
               ram: '6GB',
               storage: '128GB',
+              updatedAt: DateTime(2026, 12, 4),
             ),
           ],
         ),
@@ -373,13 +375,14 @@ void main() {
     await tester.tap(find.text('جوالات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('الماركة'), findsOneWidget);
-    expect(find.text('اسم الجوال'), findsOneWidget);
-    expect(find.text('الرام'), findsOneWidget);
-    expect(find.text('الذاكرة'), findsOneWidget);
-    expect(find.text('السعر'), findsOneWidget);
+    expect(find.text('آخر تحديث للنشرة بتاريخ 2026/12/04'), findsOneWidget);
+    expect(find.text('اسم الجوال'), findsWidgets);
+    expect(find.text('الرام'), findsWidgets);
+    expect(find.text('الذاكرة'), findsWidgets);
+    expect(find.text('السعر'), findsWidgets);
 
-    expect(find.text('Samsung'), findsWidgets);
+    expect(find.text('Samsung'), findsOneWidget);
+    expect(find.text('Apple'), findsOneWidget);
     expect(find.text('Galaxy A55'), findsOneWidget);
     expect(find.text('8GB'), findsOneWidget);
     expect(find.text('256GB'), findsOneWidget);

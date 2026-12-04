@@ -640,14 +640,16 @@ class CatalogRepository {
     bool replaceAll = false,
   }) async {
     if (items.isEmpty) return (inserted: 0, updated: 0);
+    final nowIso = DateTime.now().toUtc().toIso8601String();
 
     if (replaceAll) {
       await _client
           .from('phones')
           .delete()
           .neq('id', '00000000-0000-0000-0000-000000000000');
-      await _client.from('phones').insert(items);
-      return (inserted: items.length, updated: 0);
+      final stamped = items.map((e) => {...e, 'updated_at': nowIso}).toList();
+      await _client.from('phones').insert(stamped);
+      return (inserted: stamped.length, updated: 0);
     }
 
     final existing = await listPhones();

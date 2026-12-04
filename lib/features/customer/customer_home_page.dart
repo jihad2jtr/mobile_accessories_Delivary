@@ -1440,6 +1440,23 @@ class _PhonesExcelTabBody extends StatelessWidget {
         final subtleColor = CustomerColors.surfaceSubtle(context);
         final headerBg = CustomerColors.navy;
 
+        // حساب أحدث تاريخ تحديث للنشرة
+        DateTime? latestUpdate;
+        for (final p in allPhones) {
+          final dt = p.updatedAt ?? p.createdAt;
+          if (dt != null && (latestUpdate == null || dt.isAfter(latestUpdate))) {
+            latestUpdate = dt;
+          }
+        }
+
+        // تجميع الجوالات حسب الماركة في مجموعات مرتبة تحت بعضها
+        final grouped = <String, List<PhoneItem>>{};
+        for (final p in filteredPhones) {
+          final brandKey = p.brand.trim().isEmpty ? 'أخرى' : p.brand.trim();
+          grouped.putIfAbsent(brandKey, () => []).add(p);
+        }
+        final brandNames = grouped.keys.toList()..sort();
+
         return RefreshIndicator(
           color: CustomerColors.brandOrange,
           onRefresh: onRefresh,
@@ -1448,90 +1465,167 @@ class _PhonesExcelTabBody extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
             children: [
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    Text(
-                      selectedBrand ?? 'قائمة الجوالات',
-                      style: CustomerText.h2(context).copyWith(fontSize: 16),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '(${filteredPhones.length})',
-                      style: CustomerText.caption(context).copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: CustomerRadius.borderMd,
-                  border: Border.all(color: borderColor, width: 0.9),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Table(
-                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                  border: TableBorder.symmetric(
-                    inside: BorderSide(color: borderColor, width: 0.7),
-                  ),
-                  columnWidths: const {
-                    0: FlexColumnWidth(1.2),
-                    1: FlexColumnWidth(2.1),
-                    2: FlexColumnWidth(0.9),
-                    3: FlexColumnWidth(1.0),
-                    4: FlexColumnWidth(1.3),
-                  },
-                  children: [
-                    TableRow(
-                      decoration: BoxDecoration(color: headerBg),
-                      children: const [
-                        _ExcelHeaderCell('الماركة'),
-                        _ExcelHeaderCell('اسم الجوال'),
-                        _ExcelHeaderCell('الرام'),
-                        _ExcelHeaderCell('الذاكرة'),
-                        _ExcelHeaderCell('السعر'),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          selectedBrand ?? 'قائمة الجوالات',
+                          style: CustomerText.h2(context).copyWith(fontSize: 16),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '(${filteredPhones.length})',
+                          style: CustomerText.caption(context).copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
-                    for (var i = 0; i < filteredPhones.length; i++)
-                      TableRow(
-                        decoration: BoxDecoration(
-                          color: i.isEven ? cardColor : subtleColor,
+                    if (latestUpdate != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
                         ),
-                        children: [
-                          _ExcelBodyCell(
-                            filteredPhones[i].brand,
-                            bold: true,
+                        decoration: BoxDecoration(
+                          color: CustomerColors.primarySoft(context),
+                          borderRadius: CustomerRadius.borderPill,
+                          border: Border.all(
+                            color: CustomerColors.brandOrange
+                                .withValues(alpha: 0.28),
+                            width: 0.8,
                           ),
-                          _ExcelBodyCell(
-                            filteredPhones[i].modelName,
-                            bold: true,
+                        ),
+                        child: Text(
+                          'آخر تحديث للنشرة بتاريخ ${Fmt.date(latestUpdate)}',
+                          style: TextStyle(
+                            fontFamily: CustomerText.fontFamily,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: CustomerColors.primaryText(context),
                           ),
-                          _ExcelBodyCell(
-                            filteredPhones[i].ram,
-                            center: true,
-                          ),
-                          _ExcelBodyCell(
-                            filteredPhones[i].storage,
-                            center: true,
-                          ),
-                          _ExcelBodyCell(
-                            '${Fmt.formatClean(filteredPhones[i].price)} ${AppEnv.currency}',
-                            bold: true,
-                            color: CustomerColors.successColor(context),
-                            center: true,
-                          ),
-                        ],
+                        ),
                       ),
                   ],
                 ),
               ),
+              for (var g = 0; g < brandNames.length; g++) ...[
+                if (g > 0) const SizedBox(height: 14),
+                _BrandGroupHeader(
+                  brand: brandNames[g],
+                  count: grouped[brandNames[g]]!.length,
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: CustomerRadius.borderMd,
+                    border: Border.all(color: borderColor, width: 0.9),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Table(
+                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                    border: TableBorder.symmetric(
+                      inside: BorderSide(color: borderColor, width: 0.7),
+                    ),
+                    columnWidths: const {
+                      0: FlexColumnWidth(2.4),
+                      1: FlexColumnWidth(1.0),
+                      2: FlexColumnWidth(1.1),
+                      3: FlexColumnWidth(1.4),
+                    },
+                    children: [
+                      TableRow(
+                        decoration: BoxDecoration(color: headerBg),
+                        children: const [
+                          _ExcelHeaderCell('اسم الجوال'),
+                          _ExcelHeaderCell('الرام'),
+                          _ExcelHeaderCell('الذاكرة'),
+                          _ExcelHeaderCell('السعر'),
+                        ],
+                      ),
+                      for (var i = 0; i < grouped[brandNames[g]]!.length; i++)
+                        TableRow(
+                          decoration: BoxDecoration(
+                            color: i.isEven ? cardColor : subtleColor,
+                          ),
+                          children: [
+                            _ExcelBodyCell(
+                              grouped[brandNames[g]]![i].modelName,
+                              bold: true,
+                            ),
+                            _ExcelBodyCell(
+                              grouped[brandNames[g]]![i].ram,
+                              center: true,
+                            ),
+                            _ExcelBodyCell(
+                              grouped[brandNames[g]]![i].storage,
+                              center: true,
+                            ),
+                            _ExcelBodyCell(
+                              '${Fmt.formatClean(grouped[brandNames[g]]![i].price)} ${AppEnv.currency}',
+                              bold: true,
+                              color: CustomerColors.successColor(context),
+                              center: true,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _BrandGroupHeader extends StatelessWidget {
+  const _BrandGroupHeader({required this.brand, required this.count});
+
+  final String brand;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            color: CustomerColors.brandOrange,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Icon(
+          Icons.smartphone_rounded,
+          size: 16,
+          color: CustomerColors.brandOrange,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          brand,
+          style: CustomerText.h2(context).copyWith(fontSize: 14.5),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          '($count)',
+          style: CustomerText.caption(context).copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }
