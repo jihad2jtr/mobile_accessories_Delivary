@@ -80,7 +80,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
   final _discount = TextEditingController(text: '0');
   final _paid = TextEditingController(text: '0');
   final _notes = TextEditingController();
-  PaymentStatus _payment = PaymentStatus.unpaid;
+  PaymentStatus _payment = PaymentStatus.paid;
   bool _busy = false;
   bool _prefilled = false;
 
@@ -2184,10 +2184,10 @@ class _PaymentSection extends StatelessWidget {
             children: [
               _buildStatusButton(
                 context,
-                status: PaymentStatus.unpaid,
-                label: 'غير مدفوعة',
-                icon: Icons.cancel_outlined,
-                activeColor: AppColors.ofWarning(context),
+                status: PaymentStatus.paid,
+                label: 'مدفوعة',
+                icon: Icons.check_circle_outline_rounded,
+                activeColor: AppColors.ofSuccess(context),
               ),
               const SizedBox(width: 6),
               _buildStatusButton(
@@ -2200,10 +2200,10 @@ class _PaymentSection extends StatelessWidget {
               const SizedBox(width: 6),
               _buildStatusButton(
                 context,
-                status: PaymentStatus.paid,
-                label: 'مدفوعة',
-                icon: Icons.check_circle_outline_rounded,
-                activeColor: AppColors.ofSuccess(context),
+                status: PaymentStatus.unpaid,
+                label: 'غير مدفوعة',
+                icon: Icons.cancel_outlined,
+                activeColor: AppColors.ofWarning(context),
               ),
             ],
           ),

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/errors/app_error.dart';
 import '../data/models/user_models.dart';
 import '../data/repositories/auth_repository.dart';
+import '../data/services/offline_invoice_service.dart';
 import 'core_providers.dart';
 
 /// حالة المصادقة والملف الشخصي الحالي.
@@ -25,7 +27,24 @@ class AuthController extends AsyncNotifier<Profile?> {
     });
 
     if (!repo.isSignedIn) return null;
-    return repo.fetchProfile();
+    return _fetchProfileWithOfflineFallback(repo);
+  }
+
+  Future<Profile?> _fetchProfileWithOfflineFallback(AuthRepository repo) async {
+    const cache = OfflineInvoiceService();
+    try {
+      final profile = await repo.fetchProfile();
+      if (profile != null) {
+        await cache.cacheProfile(profile);
+      }
+      return profile;
+    } catch (e) {
+      if (isNetworkError(e)) {
+        final cached = await cache.loadCachedProfile();
+        if (cached != null) return cached;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _reload() async {
@@ -35,7 +54,9 @@ class AuthController extends AsyncNotifier<Profile?> {
       state = const AsyncData(null);
       return;
     }
-    final profile = await AsyncValue.guard(() => repo.fetchProfile());
+    final profile = await AsyncValue.guard(
+      () => _fetchProfileWithOfflineFallback(repo),
+    );
     if (!_disposed) state = profile;
   }
 
@@ -51,7 +72,7 @@ class AuthController extends AsyncNotifier<Profile?> {
     final repo = ref.read(authRepositoryProvider);
     state = await AsyncValue.guard(() async {
       await repo.signIn(email: email, password: password);
-      return repo.fetchProfile();
+      return _fetchProfileWithOfflineFallback(repo);
     });
   }
 
@@ -82,6 +103,7 @@ class AuthController extends AsyncNotifier<Profile?> {
 
   Future<void> signOut() async {
     final repo = ref.read(authRepositoryProvider);
+    await const OfflineInvoiceService().clearCachedSession();
     await repo.signOut();
     state = const AsyncData(null);
   }
@@ -89,7 +111,7 @@ class AuthController extends AsyncNotifier<Profile?> {
   Future<void> refreshProfile() async {
     final repo = ref.read(authRepositoryProvider);
     if (!repo.isSignedIn) return;
-    state = await AsyncValue.guard(() => repo.fetchProfile());
+    state = await AsyncValue.guard(() => _fetchProfileWithOfflineFallback(repo));
   }
 
   Future<void> updateProfile({

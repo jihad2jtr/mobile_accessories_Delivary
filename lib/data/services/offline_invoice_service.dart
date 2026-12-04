@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/catalog_models.dart';
 import '../models/sales_models.dart';
+import '../models/user_models.dart';
 
 /// مسودة فاتورة محفوظة محلياً على جهاز المندوب عند انقطاع الإنترنت.
 class OfflineInvoiceDraft {
@@ -118,6 +119,109 @@ class OfflineInvoiceService {
   static const _shopsCacheKey = 'offline_cache_shops';
   static const _stockCachePrefix = 'offline_cache_vehicle_stock_';
   static const _routeCachePrefix = 'offline_cache_route_';
+  static const _profileCacheKey = 'offline_cache_profile';
+  static const _myContextCacheKey = 'offline_cache_my_context';
+
+  Future<void> cacheProfile(Profile profile) async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = {
+      'id': profile.id,
+      'full_name': profile.fullName,
+      'phone': profile.phone,
+      'role': profile.role.db,
+      'is_active': profile.isActive,
+      'shop_id': profile.shopId,
+      'customer_balance': profile.customerBalance,
+    };
+    await prefs.setString(_profileCacheKey, jsonEncode(data));
+  }
+
+  Future<Profile?> loadCachedProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_profileCacheKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return Profile.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearCachedSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_profileCacheKey);
+    await prefs.remove(_myContextCacheKey);
+  }
+
+  Future<void> cacheMyContext(MyContext ctx) async {
+    final prefs = await SharedPreferences.getInstance();
+    final p = ctx.profile;
+    final a = ctx.assignment;
+    final v = ctx.vehicle;
+    final r = ctx.route;
+    final data = {
+      'profile': p == null
+          ? null
+          : {
+              'id': p.id,
+              'full_name': p.fullName,
+              'phone': p.phone,
+              'role': p.role.db,
+              'is_active': p.isActive,
+              'shop_id': p.shopId,
+              'customer_balance': p.customerBalance,
+            },
+      'assignment': a == null
+          ? null
+          : {
+              'id': a.id,
+              'vehicle_id': a.vehicleId,
+              'distributor_id': a.distributorId,
+              'status': a.status.db,
+              'notes': a.notes,
+            },
+      'vehicle': v == null
+          ? null
+          : {
+              'id': v.id,
+              'name': v.name,
+              'plate_number': v.plateNumber,
+              'model': v.model,
+              'capacity_note': v.capacityNote,
+              'is_active': v.isActive,
+              'notes': v.notes,
+            },
+      'route': r == null
+          ? null
+          : {
+              'id': r.id,
+              'name': r.name,
+              'vehicle_id': r.vehicleId,
+              'distributor_id': r.distributorId,
+              'assignment_id': r.assignmentId,
+              'status': r.status.db,
+              'started_at': r.startedAt?.toIso8601String(),
+              'start_odometer': r.startOdometer,
+              'notes': r.notes,
+            },
+    };
+    await prefs.setString(_myContextCacheKey, jsonEncode(data));
+  }
+
+  Future<MyContext?> loadCachedMyContext() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_myContextCacheKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return MyContext.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<List<OfflineInvoiceDraft>> loadDrafts(String userId) async {
     final prefs = await SharedPreferences.getInstance();

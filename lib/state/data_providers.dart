@@ -15,13 +15,23 @@ import 'core_providers.dart';
 // ==========================================================
 
 final myContextProvider = FutureProvider.autoDispose<MyContext>((ref) async {
-  final ctx = await ref.watch(salesRepositoryProvider).myContext();
-  final route = ctx.route;
-  final uid = ctx.profile?.id;
-  if (route != null && uid != null) {
-    await const OfflineInvoiceService().cacheRouteId(uid, route.id);
+  const cache = OfflineInvoiceService();
+  try {
+    final ctx = await ref.watch(salesRepositoryProvider).myContext();
+    await cache.cacheMyContext(ctx);
+    final route = ctx.route;
+    final uid = ctx.profile?.id;
+    if (route != null && uid != null) {
+      await cache.cacheRouteId(uid, route.id);
+    }
+    return ctx;
+  } catch (e) {
+    if (isNetworkError(e)) {
+      final cached = await cache.loadCachedMyContext();
+      if (cached != null) return cached;
+    }
+    rethrow;
   }
-  return ctx;
 });
 
 final dashboardStatsProvider = FutureProvider.autoDispose<DashboardStats>(
