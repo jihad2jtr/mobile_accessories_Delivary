@@ -35,12 +35,15 @@ class _MyInvoicesPageState extends ConsumerState<MyInvoicesPage> {
 
   Future<void> _syncDrafts({bool silent = false}) async {
     if (_syncing) return;
+    final notifier = ref.read(offlineDraftsProvider.notifier);
+    await notifier.ensureLoaded();
+    if (!mounted) return;
     final drafts = ref.read(offlineDraftsProvider);
     if (drafts.isEmpty) return;
 
     setState(() => _syncing = true);
     try {
-      final res = await ref.read(offlineDraftsProvider.notifier).syncAll();
+      final res = await notifier.syncAll();
       if (!mounted) return;
       if (!silent) {
         if (res.synced > 0 && res.failed == 0) {

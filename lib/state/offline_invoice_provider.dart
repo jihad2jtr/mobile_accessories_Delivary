@@ -22,31 +22,50 @@ final offlineDraftsProvider =
 class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
   OfflineDraftsNotifier(this._ref, this._userId) : super(const []) {
     if (_userId != null) {
-      _load();
+      _loadFuture = _load();
     }
   }
 
   final Ref _ref;
   final String? _userId;
+  Future<void>? _loadFuture;
   bool _isSyncing = false;
 
   OfflineInvoiceService get _service => _ref.read(offlineInvoiceServiceProvider);
 
+  Future<void> ensureLoaded() async {
+    if (_loadFuture != null) {
+      await _loadFuture;
+    }
+  }
+
   Future<void> _load() async {
     if (_userId == null) return;
     final loaded = await _service.loadDrafts(_userId);
-    if (mounted) state = loaded;
+    if (!mounted) return;
+    if (state.isEmpty) {
+      state = loaded;
+    } else {
+      final existingIds = state.map((d) => d.localId).toSet();
+      final merged = [
+        ...state,
+        ...loaded.where((d) => !existingIds.contains(d.localId)),
+      ];
+      state = merged;
+    }
   }
 
   Future<void> addDraft(OfflineInvoiceDraft draft) async {
     if (_userId == null) return;
-    final next = [draft, ...state];
+    await ensureLoaded();
+    final next = [draft, ...state.where((d) => d.localId != draft.localId)];
     state = next;
     await _service.saveDrafts(_userId, next);
   }
 
   Future<void> removeDraft(String localId) async {
     if (_userId == null) return;
+    await ensureLoaded();
     final next = state.where((d) => d.localId != localId).toList();
     state = next;
     await _service.saveDrafts(_userId, next);
@@ -54,6 +73,7 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
 
   Future<void> _setDraftError(String localId, String? error) async {
     if (_userId == null) return;
+    await ensureLoaded();
     final next = state
         .map(
           (d) => d.localId == localId
@@ -68,6 +88,7 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
   /// رفع مسودة واحدة إلى السيرفر. يعيد `true` عند النجاح.
   Future<bool> syncOne(String localId) async {
     if (_userId == null || _isSyncing) return false;
+    await ensureLoaded();
     final idx = state.indexWhere((d) => d.localId == localId);
     if (idx == -1) return false;
 
@@ -81,7 +102,11 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
 
   /// رفع جميع المسودات المعلقة بالترتيب.
   Future<({int synced, int failed})> syncAll() async {
-    if (_userId == null || _isSyncing || state.isEmpty) {
+    if (_userId == null || _isSyncing) {
+      return (synced: 0, failed: 0);
+    }
+    await ensureLoaded();
+    if (state.isEmpty) {
       return (synced: 0, failed: 0);
     }
 

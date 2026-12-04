@@ -15,6 +15,7 @@ import '../../data/models/user_models.dart';
 import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
+import '../../state/offline_invoice_provider.dart';
 import '../../state/tracking_controller.dart';
 import '../../widgets/app_widgets.dart';
 import '../shell/app_shell.dart';
@@ -28,6 +29,7 @@ class DistributorHomePage extends ConsumerWidget {
     final ctxAsync = ref.watch(myContextProvider);
     final tracking = ref.watch(trackingControllerProvider);
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
+    final offlineDrafts = ref.watch(offlineDraftsProvider);
 
     // تفعيل التتبع تلقائياً في الخلفية فور توفر رحلة مفتوحة دون الحاجة لأي زر يدوي
     ref.listen(myContextProvider, (prev, next) {
@@ -108,6 +110,7 @@ class DistributorHomePage extends ConsumerWidget {
       ],
       body: RefreshIndicator(
         onRefresh: () async {
+          await ref.read(offlineDraftsProvider.notifier).syncAll();
           ref.invalidate(myContextProvider);
           final id = ref.read(currentProfileProvider)?.id;
           if (id != null) ref.invalidate(myInvoicesProvider(id));
@@ -123,6 +126,84 @@ class DistributorHomePage extends ConsumerWidget {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
+              if (offlineDrafts.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.isDark(context)
+                        ? AppColors.primarySoftDark
+                        : AppColors.primarySoft,
+                    borderRadius: AppRadius.borderMd,
+                    border: Border.all(
+                      color: AppColors.isDark(context)
+                          ? AppColors.primaryBorderDark
+                          : AppColors.primaryBorder,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppColors.primaryDark,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'لديك ${offlineDrafts.length} فاتورة معلقة بانتظار الرفع',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.ofTextPrimary(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                final res = await ref
+                                    .read(offlineDraftsProvider.notifier)
+                                    .syncAll();
+                                if (!context.mounted) return;
+                                if (res.synced > 0 && res.failed == 0) {
+                                  AppFeedback.success(
+                                    context,
+                                    'تم رفع ${res.synced} فاتورة بنجاح',
+                                  );
+                                } else if (res.failed > 0) {
+                                  AppFeedback.error(
+                                    context,
+                                    'تعذّر رفع ${res.failed} فاتورة — تحقق من الإنترنت',
+                                  );
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.cloud_upload_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('رفع الآن'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: () => context.go('/invoices'),
+                            child: const Text('عرض في فواتيري'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (!ctx.hasVehicle) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
