@@ -8,6 +8,7 @@ import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
+import '../../state/offline_invoice_provider.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/app_barcode_scanner.dart';
 import '../../widgets/app_product_image.dart';
@@ -86,7 +87,45 @@ class _VehicleStockPageState extends ConsumerState<VehicleStockPage> {
                   onRetry: () =>
                       ref.invalidate(vehicleStockProvider(vehicleId)),
                 ),
-                data: (rows) {
+                data: (rawRows) {
+                  // خصم الكميات المحجوزة في المسودات المحلية غير المرفوعة
+                  final drafts = ref.watch(offlineDraftsProvider);
+                  final reservedByProduct = <String, int>{};
+                  for (final draft in drafts) {
+                    for (final item in draft.items) {
+                      final pid = item['product_id'] as String?;
+                      final qty = (item['quantity'] as num?)?.toInt() ?? 0;
+                      if (pid != null && qty > 0) {
+                        reservedByProduct[pid] =
+                            (reservedByProduct[pid] ?? 0) + qty;
+                      }
+                    }
+                  }
+                  final rows = reservedByProduct.isEmpty
+                      ? rawRows
+                      : rawRows.map((r) {
+                          final reserved = reservedByProduct[r.productId] ?? 0;
+                          if (reserved <= 0) return r;
+                          final adjustedQty =
+                              (r.quantity - reserved).clamp(0, r.quantity);
+                          return VehicleStockRow(
+                            id: r.id,
+                            vehicleId: r.vehicleId,
+                            productId: r.productId,
+                            quantity: adjustedQty,
+                            productName: r.productName,
+                            sku: r.sku,
+                            barcode: r.barcode,
+                            category: r.category,
+                            description: r.description,
+                            imageUrl: r.imageUrl,
+                            model3dUrl: r.model3dUrl,
+                            minStock: r.minStock,
+                            defaultPrice: r.defaultPrice,
+                            discountPrice: r.discountPrice,
+                          );
+                        }).toList();
+
                   final term = _query.trim().toLowerCase();
                   var filtered = term.isEmpty
                       ? rows

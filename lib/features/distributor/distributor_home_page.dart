@@ -122,7 +122,14 @@ class DistributorHomePage extends ConsumerWidget {
             message: describeError(e),
             onRetry: () => ref.invalidate(myContextProvider),
           ),
-          data: (ctx) => ListView(
+          data: (ctx) {
+            // تخزين مسبق لمخزون السيارة والمحلات للعمل بدون إنترنت تلقائياً
+            if (ctx.hasVehicle) {
+              ref.watch(vehicleStockProvider(ctx.vehicle!.id));
+            }
+            ref.watch(shopsProvider);
+
+            return ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
@@ -254,7 +261,8 @@ class DistributorHomePage extends ConsumerWidget {
               const SizedBox(height: 18),
               _TodaySummary(profile: profile),
             ],
-          ),
+          );
+          },
         ),
       ),
     );
