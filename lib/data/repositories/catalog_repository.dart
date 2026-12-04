@@ -626,6 +626,14 @@ class CatalogRepository {
     await _client.from('phones').delete().eq('id', id);
   }
 
+  /// تفعيل أو تعطيل ظهور كل الجوالات للعملاء دفعة واحدة.
+  Future<void> setAllPhonesActive(bool isActive) async {
+    await _client
+        .from('phones')
+        .update({'is_active': isActive})
+        .neq('id', '00000000-0000-0000-0000-000000000000');
+  }
+
   /// استيراد نشرة جوالات (دمج/تحديث أو استبدال كامل).
   Future<({int inserted, int updated})> bulkImportPhones(
     List<Map<String, dynamic>> items, {

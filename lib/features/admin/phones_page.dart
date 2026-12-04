@@ -51,16 +51,6 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
         title: const Text('الجوالات'),
         actions: [
           IconButton(
-            tooltip: 'تصدير نشرة JSON',
-            onPressed: () => _openExportSheet(context),
-            icon: const Icon(Icons.upload_file_outlined),
-          ),
-          IconButton(
-            tooltip: 'استيراد نشرة JSON',
-            onPressed: () => _openImportSheet(context),
-            icon: const Icon(Icons.download_for_offline_outlined),
-          ),
-          IconButton(
             tooltip: _onlyActive ? 'عرض الكل' : 'المتاحة فقط',
             onPressed: () => setState(() => _onlyActive = !_onlyActive),
             icon: Icon(
@@ -71,6 +61,65 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
             tooltip: 'تحديث',
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'خيارات النشرة',
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (value) {
+              switch (value) {
+                case 'enable_all':
+                  _toggleAllPhones(context, true);
+                case 'disable_all':
+                  _toggleAllPhones(context, false);
+                case 'import':
+                  _openImportSheet(context);
+                case 'export':
+                  _openExportSheet(context);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'enable_all',
+                child: Row(
+                  children: [
+                    Icon(Icons.visibility_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('تفعيل ظهور كل الجوالات للعملاء'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'disable_all',
+                child: Row(
+                  children: [
+                    Icon(Icons.visibility_off_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('تعطيل ظهور كل الجوالات للعملاء'),
+                  ],
+                ),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'import',
+                child: Row(
+                  children: [
+                    Icon(Icons.download_for_offline_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('استيراد نشرة JSON'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'export',
+                child: Row(
+                  children: [
+                    Icon(Icons.upload_file_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('تصدير نشرة JSON'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -189,6 +238,40 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
       ref.invalidate(activePhonesProvider);
       if (context.mounted) {
         AppFeedback.success(context, 'تم حذف الجوال بنجاح');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.error(context, describeError(e));
+      }
+    }
+  }
+
+  Future<void> _toggleAllPhones(BuildContext context, bool enable) async {
+    final ok = await AppFeedback.confirm(
+      context,
+      title: enable
+          ? 'تفعيل ظهور كل الجوالات'
+          : 'تعطيل ظهور كل الجوالات',
+      message: enable
+          ? 'هل تريد تفعيل ظهور جميع الجوالات للعملاء؟'
+          : 'هل تريد إخفاء جميع الجوالات عن العملاء؟',
+      confirmLabel: enable ? 'تفعيل الكل' : 'تعطيل الكل',
+      cancelLabel: 'إلغاء',
+      destructive: !enable,
+    );
+    if (!ok || !context.mounted) return;
+
+    try {
+      await ref.read(catalogRepositoryProvider).setAllPhonesActive(enable);
+      ref.invalidate(phonesProvider);
+      ref.invalidate(activePhonesProvider);
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          enable
+              ? 'تم تفعيل ظهور كل الجوالات للعملاء'
+              : 'تم تعطيل ظهور كل الجوالات للعملاء',
+        );
       }
     } catch (e) {
       if (context.mounted) {
