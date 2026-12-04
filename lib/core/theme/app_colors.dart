@@ -61,16 +61,16 @@ class AppColors {
     end: Alignment.bottomLeft,
   );
 
-  /// تدرج الزر الأساسي والتمييز النشط (Coral-Orange)
+  /// تدرج الزر الأساسي والتمييز النشط (Orange Brand Gradient موحد مع واجهة العميل)
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primary, coral],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
+    colors: [primary, primaryLight],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
   );
 
   /// تدرج أفقي للعناصر النشطة في التنقل
   static const LinearGradient activePillGradient = LinearGradient(
-    colors: [primary, coral],
+    colors: [primary, primaryDark],
     begin: AlignmentDirectional.centerStart,
     end: AlignmentDirectional.centerEnd,
   );
@@ -100,7 +100,7 @@ class AppColors {
   // ═══════════════════════════════════════════════════════════════
   //  60 % BACKGROUNDS — Light mode
   // ═══════════════════════════════════════════════════════════════
-  static const Color background = Color(0xFFF8FAFC);
+  static const Color background = Color(0xFFF6F7F9);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceSubtle = Color(0xFFF1F5F9);
   static const Color surfaceMuted = Color(0xFFE2E8F0);
@@ -162,10 +162,10 @@ class AppColors {
   // ═══════════════════════════════════════════════════════════════
   //  TEXT & BORDERS
   // ═══════════════════════════════════════════════════════════════
-  static const Color textPrimary = Color(0xFF1E293B);
-  static const Color textSecondary = Color(0xFF64748B);
-  static const Color muted = Color(0xFF94A3B8);
-  static const Color border = Color(0xFFE2E8F0);
+  static const Color textPrimary = Color(0xFF0F172A);
+  static const Color textSecondary = Color(0xFF475569);
+  static const Color muted = Color(0xFF64748B);
+  static const Color border = Color(0xFFE5E7EB);
   static const Color borderSubtle = Color(0xFFF1F5F9);
   static const Color borderStrong = Color(0xFFCBD5E1);
   static const Color divider = Color(0xFFE2E8F0);
@@ -183,7 +183,7 @@ class AppColors {
   static const Color shadowSubtle = Color(0x0A0F172A);
   static const Color shadowCard = Color(0x0D0F172A);
   static const Color shadowFloatingBar = Color(0x2E0F172A);
-  static const Color shadowFabGlow = Color(0x4DF43F5E);
+  static const Color shadowFabGlow = Color(0x4DF97316);
   static const Color shadowElevated = Color(0x140F172A);
   static const Color shadowModal = Color(0x1F0F172A);
   static const Color scrim = Color(0xFF0F172A);

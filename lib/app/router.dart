@@ -38,6 +38,9 @@ import '../features/shops/shops_page.dart';
 import '../features/splash/splash_page.dart';
 import '../state/auth_controller.dart';
 
+/// يتحكم في إبقاء شاشة البداية حتى انتهاء أنيميشن الفتح بالكامل.
+final splashAnimationDoneProvider = StateProvider<bool>((ref) => false);
+
 /// راوتر التطبيق مع حماية المسارات حسب حالة الدخول والدور.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _AuthRefreshListenable(ref);
@@ -48,10 +51,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (_, state) {
       final auth = ref.read(authControllerProvider);
+      final splashDone = ref.read(splashAnimationDoneProvider);
       return resolveAuthRedirect(
         profile: auth.valueOrNull,
         isLoading: auth.isLoading,
         location: state.matchedLocation,
+        splashDone: splashDone,
       );
     },
     routes: [
@@ -165,8 +170,14 @@ String? resolveAuthRedirect({
   required Profile? profile,
   required bool isLoading,
   required String location,
+  bool splashDone = true,
 }) {
   final onAuthRoute = location == '/login';
+
+  // لا يفتح التطبيق أو ينتقل من شاشة البداية إلا بعد انتهاء الأنيميشن.
+  if (location == '/' && !splashDone) {
+    return null;
+  }
 
   // لم تُقرأ الجلسة بعد، أو عملية دخول/تسجيل جارية: أبقِ المستخدم حيث هو.
   if (profile == null && isLoading) {
@@ -209,6 +220,10 @@ class _AuthRefreshListenable extends ChangeNotifier {
   _AuthRefreshListenable(Ref ref) {
     ref.listen<AsyncValue<Profile?>>(
       authControllerProvider,
+      (_, _) => notifyListeners(),
+    );
+    ref.listen<bool>(
+      splashAnimationDoneProvider,
       (_, _) => notifyListeners(),
     );
   }

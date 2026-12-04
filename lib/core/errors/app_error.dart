@@ -39,19 +39,38 @@ String describeError(Object error) {
   }
 
   final text = error.toString();
-  if (text.contains('SocketException') ||
-      text.contains('Failed host lookup') ||
-      text.contains('Connection refused')) {
-    return 'تعذّر الاتصال بالخادم. تحقّق من اتصال الإنترنت.';
-  }
-  if (text.contains('TimeoutException')) {
-    return 'انتهت مهلة الاتصال. حاول مرة أخرى.';
+  if (_isNetworkErrorText(text) || text.contains('TimeoutException')) {
+    return 'لا يوجد نت، حاول مرة أخرى';
   }
   return text.replaceFirst('Exception: ', '');
 }
 
+bool _isNetworkErrorText(String text) {
+  final lower = text.toLowerCase();
+  return lower.contains('socketexception') ||
+      lower.contains('clientexception') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('network is unreachable') ||
+      lower.contains('no address associated with hostname') ||
+      lower.contains('connection refused') ||
+      lower.contains('connection reset') ||
+      lower.contains('connection closed') ||
+      lower.contains('connection timed out') ||
+      lower.contains('handshakeexception') ||
+      lower.contains('failed to fetch') ||
+      lower.contains('xmlhttprequest') ||
+      lower.contains('authretryablefetchexception') ||
+      lower.contains('network error');
+}
+
 String _authMessage(AuthException error) {
+  if (error is AuthRetryableFetchException) {
+    return 'لا يوجد نت، حاول مرة أخرى';
+  }
   final msg = error.message.toLowerCase();
+  if (_isNetworkErrorText(msg) || msg.contains('network')) {
+    return 'لا يوجد نت، حاول مرة أخرى';
+  }
   if (msg.contains('invalid login credentials')) {
     return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
   }
@@ -67,9 +86,6 @@ String _authMessage(AuthException error) {
   }
   if (msg.contains('rate limit') || msg.contains('too many')) {
     return 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة';
-  }
-  if (msg.contains('network')) {
-    return 'تعذّر الاتصال بالخادم';
   }
   return error.message.isNotEmpty ? error.message : 'فشل تسجيل الدخول';
 }

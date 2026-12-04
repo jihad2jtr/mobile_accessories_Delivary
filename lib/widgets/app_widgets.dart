@@ -337,7 +337,7 @@ class AppPrimaryFab extends StatelessWidget {
   }
 }
 
-/// حاوية تنقّل عائمة موحّدة بهامش آمن وزوايا وظل ناعم.
+/// حاوية تنقّل عائمة موحّدة بأسلوب واجهة العميل (سطح أبيض/داكن بحدود ناعمة).
 class AppFloatingDock extends StatelessWidget {
   const AppFloatingDock({super.key, required this.child, this.height = 72});
 
@@ -352,9 +352,9 @@ class AppFloatingDock extends StatelessWidget {
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.charcoal,
+          color: AppColors.ofSurface(context),
           borderRadius: AppRadius.borderXl,
-          border: Border.all(color: AppColors.darkSlate, width: 1),
+          border: Border.all(color: AppColors.ofBorder(context), width: 1),
           boxShadow: AppShadows.floatingBar,
         ),
         child: child,

@@ -334,7 +334,7 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: AppColors.coral,
+        backgroundColor: AppColors.primary,
         foregroundColor: AppColors.white,
         elevation: 2,
         focusElevation: 3,
@@ -499,9 +499,11 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.charcoal,
+        backgroundColor: surf,
         surfaceTintColor: AppColors.transparent,
-        indicatorColor: AppColors.coral,
+        indicatorColor: isDark
+            ? AppColors.primarySoftDark
+            : AppColors.primarySoft,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
@@ -516,16 +518,16 @@ class AppTheme {
                 ? FontWeight.w700
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? AppColors.white
-                : AppColors.white70,
+                ? AppColors.primary
+                : txtSecondary,
           ),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: AppIconSizes.lg,
             color: states.contains(WidgetState.selected)
-                ? AppColors.white
-                : AppColors.white70,
+                ? AppColors.primary
+                : txtSecondary,
           ),
         ),
       ),
@@ -637,7 +639,7 @@ class AppTheme {
         thickness: const WidgetStatePropertyAll(4),
       ),
       drawerTheme: DrawerThemeData(
-        backgroundColor: AppColors.charcoal,
+        backgroundColor: surf,
         surfaceTintColor: AppColors.transparent,
         elevation: 1,
         shape: const RoundedRectangleBorder(

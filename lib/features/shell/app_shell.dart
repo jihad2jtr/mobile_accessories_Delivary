@@ -165,14 +165,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                 foregroundColor: AppColors.ofTextPrimary(context),
                 surfaceTintColor: AppColors.transparent,
                 elevation: 0,
-                shape: isCustomer
-                    ? Border(
-                        bottom: BorderSide(
-                          color: CustomerColors.border(context),
-                          width: 0.9,
-                        ),
-                      )
-                    : null,
+                shape: Border(
+                  bottom: BorderSide(
+                    color: AppColors.ofBorder(context),
+                    width: 0.9,
+                  ),
+                ),
                 systemOverlayStyle: isDark
                     ? SystemUiOverlayStyle.light
                     : SystemUiOverlayStyle.dark,
@@ -573,12 +571,12 @@ class _DistributorBottomBar extends StatelessWidget {
           ),
           Positioned(
             bottom: 4,
-            child: const Text(
+            child: Text(
               'إنشاء فاتورة',
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.onDarkMuted,
+                color: AppColors.ofTextSecondary(context),
               ),
             ),
           ),
@@ -621,7 +619,7 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
           decoration: BoxDecoration(
             gradient: AppColors.primaryGradient,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.dockBlack, width: 3),
+            border: Border.all(color: AppColors.ofSurface(context), width: 3),
             boxShadow: AppShadows.fabGlow,
           ),
           child: const Icon(
@@ -651,7 +649,7 @@ class _DistributorBarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selectedColor = AppColors.white;
-    final unselectedColor = AppColors.white70;
+    final unselectedColor = AppColors.ofTextSecondary(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -807,7 +805,9 @@ class _AdminDockItem extends StatelessWidget {
                   children: [
                     Icon(
                       isSelected ? tab.activeIcon : tab.icon,
-                      color: isSelected ? AppColors.white : AppColors.white70,
+                      color: isSelected
+                          ? AppColors.white
+                          : AppColors.ofTextSecondary(context),
                       size: 23,
                     ),
                     if (showDot)
@@ -833,7 +833,9 @@ class _AdminDockItem extends StatelessWidget {
                   style: TextStyle(
                     fontSize: isSelected ? 10.5 : 10,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? AppColors.white : AppColors.white70,
+                    color: isSelected
+                        ? AppColors.white
+                        : AppColors.ofTextSecondary(context),
                   ),
                 ),
               ],
@@ -885,6 +887,11 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     '/users',
     '/shops',
     '/products',
+    '/phones',
+    '/offers',
+    '/whatsapp-settings',
+    '/exchange-rate',
+    '/warranties',
   };
   static const _distributorHomeRoutes = <String>{
     '/invoice/new',
@@ -935,19 +942,14 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
         maxHeight: MediaQuery.of(context).size.height * 0.80,
       ),
       decoration: BoxDecoration(
-        color: AppColors.charcoal,
+        color: AppColors.ofSurface(context),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.darkSlate, width: 1.0),
+        border: Border.all(color: AppColors.ofBorder(context), width: 0.9),
         boxShadow: [
           BoxShadow(
-            color: AppColors.shadow.withValues(alpha: 0.30),
-            blurRadius: 32,
-            offset: const Offset(0, 12),
-          ),
-          BoxShadow(
             color: AppColors.shadow.withValues(alpha: 0.14),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -1014,38 +1016,6 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       isSelected: location == '/printer',
                       onTap: () => _navigate('/printer', push: true),
                     ),
-                  if (isAdmin) ...[
-                    _CompactDrawerTile(
-                      icon: Icons.smartphone_outlined,
-                      title: 'الجوالات',
-                      isSelected: location == '/phones',
-                      onTap: () => _navigate('/phones', push: true),
-                    ),
-                    _CompactDrawerTile(
-                      icon: Icons.local_offer_outlined,
-                      title: 'العروض والتخفيضات',
-                      isSelected: location == '/offers',
-                      onTap: () => _navigate('/offers', push: true),
-                    ),
-                    _CompactDrawerTile(
-                      icon: Icons.chat_outlined,
-                      title: 'رقم واتساب الدخول',
-                      isSelected: location == '/whatsapp-settings',
-                      onTap: () => _navigate('/whatsapp-settings', push: true),
-                    ),
-                    _CompactDrawerTile(
-                      icon: Icons.currency_exchange_rounded,
-                      title: 'إدارة سعر الصرف',
-                      isSelected: location == '/exchange-rate',
-                      onTap: () => _navigate('/exchange-rate', push: true),
-                    ),
-                    _CompactDrawerTile(
-                      icon: Icons.verified_user_outlined,
-                      title: 'قسم الضمان',
-                      isSelected: location == '/warranties',
-                      onTap: () => _navigate('/warranties', push: true),
-                    ),
-                  ],
                   _CompactDrawerTile(
                     icon: Icons.qr_code_scanner_rounded,
                     title: 'فحص حالة الضمان',
@@ -1121,12 +1091,17 @@ class _DropdownMenuHeader extends ConsumerWidget {
                     ? 'مدير النظام'
                     : 'لم تُسند إليك سيارة'));
 
+    final isDark = AppColors.isDark(context);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: AppColors.charcoal,
-        border: Border(
-          bottom: BorderSide(color: AppColors.darkSlate, width: 1.0),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF9A3412), Color(0xFF431407)]
+              : const [Color(0xFFF97316), Color(0xFFFB923C)],
         ),
       ),
       child: Column(
@@ -1147,10 +1122,6 @@ class _DropdownMenuHeader extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: AppColors.white,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: AppColors.darkSlate,
-                          width: 0.8,
-                        ),
                       ),
                       child: Image.asset(
                         'assets/images/logo.png',
@@ -1181,12 +1152,12 @@ class _DropdownMenuHeader extends ConsumerWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: AppColors.darkSlate,
+                    color: AppColors.white.withValues(alpha: 0.22),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.close_rounded,
-                    color: AppColors.onDarkMuted,
+                    color: AppColors.white,
                     size: 16,
                   ),
                 ),
@@ -1206,14 +1177,14 @@ class _DropdownMenuHeader extends ConsumerWidget {
                     width: 36,
                     height: 36,
                     decoration: const BoxDecoration(
-                      gradient: AppColors.primaryGradient,
+                      color: AppColors.white,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       initial,
                       style: const TextStyle(
-                        color: AppColors.white,
+                        color: AppColors.primaryDark,
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
                       ),
@@ -1229,7 +1200,7 @@ class _DropdownMenuHeader extends ConsumerWidget {
                         color: AppColors.success,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColors.charcoal,
+                          color: AppColors.white,
                           width: 1.5,
                         ),
                       ),
@@ -1260,7 +1231,7 @@ class _DropdownMenuHeader extends ConsumerWidget {
                         const SizedBox(width: 3),
                         const Icon(
                           Icons.verified_rounded,
-                          color: AppColors.primaryLight,
+                          color: AppColors.white,
                           size: 13,
                         ),
                       ],
@@ -1268,10 +1239,10 @@ class _DropdownMenuHeader extends ConsumerWidget {
                     const SizedBox(height: 1),
                     Text(
                       vehicleLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.onDarkMuted,
+                        color: AppColors.white.withValues(alpha: 0.90),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1308,6 +1279,11 @@ class _CompactDrawerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final selectedBg =
+        isDark ? AppColors.primarySoftDark : AppColors.primarySoft;
+    final selectedFg = isDark ? AppColors.primaryLight : AppColors.primaryDark;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1.5),
       child: Material(
@@ -1322,7 +1298,7 @@ class _CompactDrawerTile extends StatelessWidget {
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              gradient: isSelected ? AppColors.activePillGradient : null,
+              color: isSelected ? selectedBg : null,
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Row(
@@ -1332,28 +1308,30 @@ class _CompactDrawerTile extends StatelessWidget {
                     width: 4,
                     height: 4,
                     margin: const EdgeInsetsDirectional.only(end: 5),
-                    decoration: const BoxDecoration(
-                      color: AppColors.white,
+                    decoration: BoxDecoration(
+                      color: selectedFg,
                       shape: BoxShape.circle,
                     ),
                   ),
                 Icon(
                   icon,
                   size: 16,
-                  color: isSelected ? AppColors.white : AppColors.onDarkMuted,
+                  color: isSelected
+                      ? selectedFg
+                      : AppColors.ofTextSecondary(context),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     title,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: isSelected
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isSelected
-                          ? AppColors.white
-                          : AppColors.white.withValues(alpha: 0.88),
+                          ? selectedFg
+                          : AppColors.ofTextPrimary(context),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1397,8 +1375,10 @@ class _DropdownMenuFooter extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
-        color: AppColors.charcoal,
-        border: Border(top: BorderSide(color: AppColors.darkSlate, width: 1.0)),
+        color: AppColors.ofSurface(context),
+        border: Border(
+          top: BorderSide(color: AppColors.ofBorder(context), width: 0.9),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1435,23 +1415,28 @@ class _DropdownMenuFooter extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.dangerSoftDark,
+                  color: AppColors.ofDanger(context).withValues(
+                    alpha: AppColors.isDark(context) ? 0.16 : 0.10,
+                  ),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.dangerBorder, width: 1.0),
+                  border: Border.all(
+                    color: AppColors.ofDanger(context).withValues(alpha: 0.30),
+                    width: 0.9,
+                  ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.logout_rounded,
-                      color: AppColors.dangerLight,
+                      color: AppColors.ofDanger(context),
                       size: 15,
                     ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Text(
                       'تسجيل الخروج',
                       style: TextStyle(
-                        color: AppColors.dangerLight,
+                        color: AppColors.ofDanger(context),
                         fontWeight: FontWeight.w700,
                         fontSize: 11.5,
                       ),
@@ -1462,11 +1447,11 @@ class _DropdownMenuFooter extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'الجملاني للأكسسوارات • v1.0',
             style: TextStyle(
               fontSize: 9,
-              color: AppColors.onDarkSubtle,
+              color: AppColors.ofMuted(context),
               fontWeight: FontWeight.w500,
             ),
           ),

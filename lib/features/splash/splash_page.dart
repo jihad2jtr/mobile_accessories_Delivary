@@ -1,19 +1,22 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/router.dart';
 import '../../core/config/app_env.dart';
 import '../../core/theme/app_colors.dart';
 
 /// شاشة البداية مع أنيميشن دخول متدرج وسيارة توزيع مرسومة بالكامل.
-class SplashPage extends StatefulWidget {
+class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
 
   @override
-  State<SplashPage> createState() => _SplashPageState();
+  ConsumerState<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
+class _SplashPageState extends ConsumerState<SplashPage>
+    with TickerProviderStateMixin {
   late final AnimationController _entranceController;
   late final AnimationController _driveController;
 
@@ -35,7 +38,13 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     _driveController = AnimationController(
       duration: const Duration(milliseconds: 2800),
       vsync: this,
-    )..repeat();
+    );
+
+    _driveController.forward().whenComplete(() {
+      if (!mounted) return;
+      ref.read(splashAnimationDoneProvider.notifier).state = true;
+      _driveController.repeat();
+    });
 
     _logoFade = CurvedAnimation(
       parent: _entranceController,
@@ -318,6 +327,44 @@ class _AnimatedTruckScene extends StatelessWidget {
                           ),
                         ),
                       ),
+
+                      // شعار التطبيق على صندوق السيارة
+                      Positioned(
+                        left: carX + _truckWidth * 0.29,
+                        bottom: 14 +
+                            bounce.abs() * 0.4 +
+                            41 -
+                            bounce * 0.55,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.45),
+                              width: 1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.store_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 );
@@ -513,32 +560,19 @@ class _DeliveryTruckPainter extends CustomPainter {
       ).createShader(stripeRect);
     canvas.drawRect(stripeRect, stripePaint);
 
-    // خطوط تفصيلية على الصندوق + شعار مصغر
+    // خطوط تفصيلية خفيفة على الصندوق
     final ribPaint = Paint()
       ..color = const Color(0xFFCBD5E1)
       ..strokeWidth = 1.1;
     canvas.drawLine(
-      Offset(w * 0.25, h - 63),
-      Offset(w * 0.25, h - 41),
+      Offset(w * 0.22, h - 63),
+      Offset(w * 0.22, h - 41),
       ribPaint,
     );
     canvas.drawLine(
-      Offset(w * 0.37, h - 63),
-      Offset(w * 0.37, h - 41),
+      Offset(w * 0.53, h - 63),
+      Offset(w * 0.53, h - 41),
       ribPaint,
-    );
-
-    // شارة دائرية برتقالية أعلى الصندوق
-    final badgeCenter = Offset(w * 0.51, h - 52);
-    canvas.drawCircle(
-      badgeCenter,
-      7.5,
-      Paint()..color = AppColors.primary.withValues(alpha: 0.16),
-    );
-    canvas.drawCircle(
-      badgeCenter,
-      4.2,
-      Paint()..color = AppColors.primary,
     );
 
     // 6. كابينة السائق الأمامية (Cab) بتصميم انسيابي حديث
