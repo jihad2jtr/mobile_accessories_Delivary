@@ -648,18 +648,27 @@ void main() {
     },
   );
 
-  testWidgets('bottom navigation bar switches cleanly across all 4 tabs', (
+  testWidgets('bottom navigation bar switches cleanly across all 3 tabs', (
     tester,
   ) async {
     await _pumpCustomerRouterApp(tester, initialLocation: '/customer-home');
 
-    for (final tab in ['طلباتي', 'السلة', 'الضمان', 'المتجر']) {
-      await tester.tap(find.text(tab).last);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    }
+    expect(find.text('الضمان'), findsNothing);
 
+    await tester.tap(find.text('طلباتي').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerRequestsPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byIcon(Icons.shopping_cart_outlined).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerCartPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('المتجر').last);
+    await tester.pumpAndSettle();
     expect(find.byType(CustomerHomePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('customer dropdown menu uses matching orange-and-white style', (

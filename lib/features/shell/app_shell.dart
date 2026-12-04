@@ -319,7 +319,6 @@ class _CustomerBottomBar extends ConsumerWidget {
     final isHome = location == '/customer-home';
     final isRequests = location == '/customer-requests';
     final isCart = location == '/customer-cart';
-    final isWarranty = location == '/warranty-check';
 
     final pendingCount =
         ref
@@ -345,60 +344,158 @@ class _CustomerBottomBar extends ConsumerWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 60,
-          child: Row(
+          height: 62,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
             children: [
-              _CustomerNavItem(
-                icon: isHome
-                    ? Icons.storefront_rounded
-                    : Icons.storefront_outlined,
-                label: 'المتجر',
-                isSelected: isHome,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  if (!isHome) context.go('/customer-home');
-                },
+              Positioned.fill(
+                child: Row(
+                  children: [
+                    _CustomerNavItem(
+                      icon: isHome
+                          ? Icons.storefront_rounded
+                          : Icons.storefront_outlined,
+                      label: 'المتجر',
+                      isSelected: isHome,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (!isHome) context.go('/customer-home');
+                      },
+                    ),
+                    const SizedBox(width: 84),
+                    _CustomerNavItem(
+                      icon: isRequests
+                          ? Icons.receipt_long_rounded
+                          : Icons.receipt_long_outlined,
+                      label: 'طلباتي',
+                      badgeCount: pendingCount,
+                      badgeColor: CustomerColors.navyMid,
+                      isSelected: isRequests,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (!isRequests) context.go('/customer-requests');
+                      },
+                    ),
+                  ],
+                ),
               ),
-              _CustomerNavItem(
-                icon: isRequests
-                    ? Icons.receipt_long_rounded
-                    : Icons.receipt_long_outlined,
-                label: 'طلباتي',
-                badgeCount: pendingCount,
-                badgeColor: CustomerColors.navyMid,
-                isSelected: isRequests,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  if (!isRequests) context.go('/customer-requests');
-                },
+              Positioned(
+                top: -14,
+                child: _ElevatedCustomerCartButton(
+                  isSelected: isCart,
+                  cartCount: cartCount,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    if (!isCart) context.go('/customer-cart');
+                  },
+                ),
               ),
-              _CustomerNavItem(
-                icon: isCart
-                    ? Icons.shopping_cart_rounded
-                    : Icons.shopping_cart_outlined,
-                label: 'السلة',
-                badgeCount: cartCount,
-                badgeColor: CustomerColors.brandOrange,
-                isSelected: isCart,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  if (!isCart) context.go('/customer-cart');
-                },
-              ),
-              _CustomerNavItem(
-                icon: isWarranty
-                    ? Icons.verified_user_rounded
-                    : Icons.verified_user_outlined,
-                label: 'الضمان',
-                isSelected: isWarranty,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  if (!isWarranty) context.go('/warranty-check');
-                },
+              Positioned(
+                bottom: 3,
+                child: IgnorePointer(
+                  child: Text(
+                    'السلة',
+                    style: TextStyle(
+                      fontFamily: CustomerText.fontFamily,
+                      fontSize: 10.5,
+                      fontWeight: isCart ? FontWeight.w700 : FontWeight.w600,
+                      color: isCart
+                          ? CustomerColors.brandOrangeDark
+                          : CustomerColors.textSecondary(context),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ElevatedCustomerCartButton extends StatelessWidget {
+  const _ElevatedCustomerCartButton({
+    required this.isSelected,
+    required this.cartCount,
+    required this.onTap,
+  });
+
+  final bool isSelected;
+  final int cartCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  CustomerColors.brandOrange,
+                  CustomerColors.brandOrangeDark,
+                ],
+              ),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: CustomerColors.card(context),
+                width: 3,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: CustomerColors.brandOrange.withValues(
+                    alpha: isSelected ? 0.45 : 0.28,
+                  ),
+                  blurRadius: isSelected ? 14 : 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Icon(
+              isSelected
+                  ? Icons.shopping_cart_rounded
+                  : Icons.shopping_cart_outlined,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+          if (cartCount > 0)
+            PositionedDirectional(
+              top: -2,
+              end: -2,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: CustomerColors.navy,
+                  borderRadius: CustomerRadius.borderPill,
+                  border: Border.all(color: Colors.white, width: 1.4),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  cartCount > 99 ? '99+' : '$cartCount',
+                  style: const TextStyle(
+                    fontFamily: CustomerText.fontFamily,
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
