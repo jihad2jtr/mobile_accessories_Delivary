@@ -1,4 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/app_error.dart';
@@ -44,6 +50,16 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
       appBar: AppBar(
         title: const Text('الجوالات'),
         actions: [
+          IconButton(
+            tooltip: 'تصدير نشرة JSON',
+            onPressed: () => _openExportSheet(context),
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
+          IconButton(
+            tooltip: 'استيراد نشرة JSON',
+            onPressed: () => _openImportSheet(context),
+            icon: const Icon(Icons.download_for_offline_outlined),
+          ),
           IconButton(
             tooltip: _onlyActive ? 'عرض الكل' : 'المتاحة فقط',
             onPressed: () => setState(() => _onlyActive = !_onlyActive),
@@ -179,6 +195,344 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
         AppFeedback.error(context, describeError(e));
       }
     }
+  }
+
+  Future<void> _openExportSheet(BuildContext context) async {
+    final phones = ref.read(phonesProvider).valueOrNull ?? const <PhoneItem>[];
+    if (phones.isEmpty) {
+      AppFeedback.info(context, 'لا توجد جوالات لتصديرها حالياً');
+      return;
+    }
+
+    final jsonString = const JsonEncoder.withIndent('  ').convert(
+      phones.map((p) => p.toPayload()).toList(),
+    );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'تصدير نشرة الجوالات (JSON)',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ofTextPrimary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'عدد الجوالات: ${phones.length}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.ofTextSecondary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await _saveJsonFile(context, jsonString);
+              },
+              icon: const Icon(Icons.save_alt_rounded),
+              label: const Text('حفظ كملف JSON'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: jsonString));
+                if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                if (context.mounted) {
+                  AppFeedback.success(context, 'تم نسخ نشرة الجوالات (JSON)');
+                }
+              },
+              icon: const Icon(Icons.copy_rounded),
+              label: const Text('نسخ النشرة للحافظة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveJsonFile(BuildContext context, String jsonString) async {
+    try {
+      final bytes = Uint8List.fromList(utf8.encode(jsonString));
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: 'حفظ نشرة الجوالات JSON',
+        fileName: 'phones_list.json',
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        bytes: bytes,
+      );
+      if (savedPath == null) return;
+
+      if (!kIsWeb && savedPath.isNotEmpty) {
+        final file = File(savedPath);
+        if (!await file.exists() || await file.length() == 0) {
+          await file.writeAsBytes(bytes, flush: true);
+        }
+      }
+      if (context.mounted) {
+        AppFeedback.success(context, 'تم تصدير ملف الجوالات بنجاح');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.error(context, describeError(e));
+      }
+    }
+  }
+
+  Future<void> _openImportSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'استيراد نشرة الجوالات (JSON)',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ofTextPrimary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'يدعم ملف JSON يحتوي على مصفوفة جوالات (brand, model_name, price, ram, storage).',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.ofTextSecondary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await _pickAndImportJsonFile(context);
+              },
+              icon: const Icon(Icons.folder_open_rounded),
+              label: const Text('اختيار ملف JSON'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await _pasteAndImportJson(context);
+              },
+              icon: const Icon(Icons.paste_rounded),
+              label: const Text('لصق نص JSON'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndImportJsonFile(BuildContext context) async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final picked = result.files.single;
+      String rawJson;
+      if (picked.bytes != null) {
+        rawJson = utf8.decode(picked.bytes!);
+      } else if (!kIsWeb && picked.path != null) {
+        rawJson = await File(picked.path!).readAsString();
+      } else {
+        if (context.mounted) {
+          AppFeedback.error(context, 'تعذّر قراءة الملف المحدد');
+        }
+        return;
+      }
+
+      if (context.mounted) {
+        await _processJsonImport(context, rawJson);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.error(context, describeError(e));
+      }
+    }
+  }
+
+  Future<void> _pasteAndImportJson(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final rawJson = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('لصق نشرة الجوالات (JSON)'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: TextField(
+            controller: ctrl,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              hintText:
+                  '[{"brand": "Samsung", "model_name": "Galaxy A55", "price": 350, "ram": "8GB", "storage": "256GB"}]',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dCtx).pop(ctrl.text),
+            child: const Text('متابعة'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (rawJson != null && rawJson.trim().isNotEmpty && context.mounted) {
+      await _processJsonImport(context, rawJson);
+    }
+  }
+
+  Future<void> _processJsonImport(BuildContext context, String rawJson) async {
+    late final List<Map<String, dynamic>> parsedItems;
+    try {
+      parsedItems = _parsePhonesJson(rawJson);
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.error(context, describeError(e));
+      }
+      return;
+    }
+
+    if (parsedItems.isEmpty) {
+      if (context.mounted) {
+        AppFeedback.error(context, 'لم يتم العثور على بيانات جوالات صالحة');
+      }
+      return;
+    }
+
+    final mode = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('تأكيد الاستيراد'),
+        content: Text(
+          'تمت قراءة ${parsedItems.length} جوال بنجاح.\nاختر طريقة الاستيراد:',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(),
+            child: const Text('إلغاء'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(dCtx).pop('replace'),
+            child: const Text('استبدال القائمة'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dCtx).pop('merge'),
+            child: const Text('دمج وتحديث'),
+          ),
+        ],
+      ),
+    );
+    if (mode == null || !context.mounted) return;
+
+    try {
+      final res = await ref.read(catalogRepositoryProvider).bulkImportPhones(
+            parsedItems,
+            replaceAll: mode == 'replace',
+          );
+      ref.invalidate(phonesProvider);
+      ref.invalidate(activePhonesProvider);
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'تم الاستيراد: أُضيف ${res.inserted} وحُدّث ${res.updated}',
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.error(context, describeError(e));
+      }
+    }
+  }
+
+  List<Map<String, dynamic>> _parsePhonesJson(String raw) {
+    final decoded = jsonDecode(raw.trim());
+    final List<dynamic> list;
+    if (decoded is List) {
+      list = decoded;
+    } else if (decoded is Map) {
+      final candidate = decoded['phones'] ?? decoded['items'] ?? decoded['data'];
+      if (candidate is! List) {
+        throw AppException('صيغة JSON غير صالحة: يجب أن تحتوي على قائمة جوالات.');
+      }
+      list = candidate;
+    } else {
+      throw AppException('صيغة JSON غير صالحة.');
+    }
+
+    final valid = <Map<String, dynamic>>[];
+    for (final entry in list) {
+      if (entry is! Map) continue;
+      final m = Map<String, dynamic>.from(entry);
+      final brand = (m['brand'] ?? m['الماركة'] ?? m['ماركة'] ?? '')
+          .toString()
+          .trim();
+      final modelName = (m['model_name'] ??
+              m['modelName'] ??
+              m['name'] ??
+              m['اسم الجوال'] ??
+              m['الاسم'] ??
+              '')
+          .toString()
+          .trim();
+      final ram = (m['ram'] ?? m['الرام'] ?? '').toString().trim();
+      final storage =
+          (m['storage'] ?? m['memory'] ?? m['الذاكرة'] ?? '').toString().trim();
+      final price = Fmt.toDouble(m['price'] ?? m['السعر'] ?? m['سعر الجوال']);
+      final isActiveRaw = m['is_active'] ?? m['isActive'];
+      final isActive = isActiveRaw is bool ? isActiveRaw : true;
+
+      if (brand.isEmpty ||
+          modelName.isEmpty ||
+          ram.isEmpty ||
+          storage.isEmpty ||
+          price == null ||
+          price < 0) {
+        continue;
+      }
+
+      valid.add({
+        'brand': brand,
+        'model_name': modelName,
+        'price': price,
+        'ram': ram,
+        'storage': storage,
+        'is_active': isActive,
+      });
+    }
+    return valid;
   }
 }
 

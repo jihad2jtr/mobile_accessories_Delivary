@@ -625,4 +625,58 @@ class CatalogRepository {
   Future<void> deletePhone(String id) async {
     await _client.from('phones').delete().eq('id', id);
   }
+
+  /// استيراد نشرة جوالات (دمج/تحديث أو استبدال كامل).
+  Future<({int inserted, int updated})> bulkImportPhones(
+    List<Map<String, dynamic>> items, {
+    bool replaceAll = false,
+  }) async {
+    if (items.isEmpty) return (inserted: 0, updated: 0);
+
+    if (replaceAll) {
+      await _client
+          .from('phones')
+          .delete()
+          .neq('id', '00000000-0000-0000-0000-000000000000');
+      await _client.from('phones').insert(items);
+      return (inserted: items.length, updated: 0);
+    }
+
+    final existing = await listPhones();
+    String keyOf(String b, String m, String r, String s) =>
+        '${b.trim().toLowerCase()}|${m.trim().toLowerCase()}|${r.trim().toLowerCase()}|${s.trim().toLowerCase()}';
+
+    final existingByKey = <String, PhoneItem>{
+      for (final p in existing)
+        keyOf(p.brand, p.modelName, p.ram, p.storage): p,
+    };
+
+    final toInsert = <Map<String, dynamic>>[];
+    var updated = 0;
+
+    for (final item in items) {
+      final k = keyOf(
+        item['brand'] as String,
+        item['model_name'] as String,
+        item['ram'] as String,
+        item['storage'] as String,
+      );
+      final match = existingByKey[k];
+      if (match != null) {
+        await _client.from('phones').update({
+          'price': item['price'],
+          'is_active': item['is_active'] ?? true,
+        }).eq('id', match.id);
+        updated++;
+      } else {
+        toInsert.add(item);
+      }
+    }
+
+    if (toInsert.isNotEmpty) {
+      await _client.from('phones').insert(toInsert);
+    }
+
+    return (inserted: toInsert.length, updated: updated);
+  }
 }
