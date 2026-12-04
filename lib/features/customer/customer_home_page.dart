@@ -1598,31 +1598,11 @@ class _BrandGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 18,
-          decoration: BoxDecoration(
-            color: CustomerColors.brandOrange,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 8),
-        PhoneBrandBadge(brand: brand, size: 24),
-        const SizedBox(width: 7),
-        Text(
-          brand,
-          style: CustomerText.h2(context).copyWith(fontSize: 14.5),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '($count)',
-          style: CustomerText.caption(context).copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: Center(
+        child: PhoneBrandWideLogo(brand: brand),
+      ),
     );
   }
 }

@@ -382,7 +382,7 @@ void main() {
     expect(find.text('الذاكرة'), findsWidgets);
     expect(find.text('السعر'), findsWidgets);
 
-    expect(find.text('Samsung'), findsOneWidget);
+    expect(find.text('SAMSUNG'), findsOneWidget);
     expect(find.text('Apple'), findsOneWidget);
     expect(find.text('Galaxy A55'), findsOneWidget);
     expect(find.text('8GB'), findsOneWidget);
