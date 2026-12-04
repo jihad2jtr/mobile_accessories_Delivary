@@ -18,6 +18,7 @@ import '../features/admin/stock_movements_page.dart';
 import '../features/admin/users_page.dart';
 import '../features/admin/warranties_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/customer/customer_cart_page.dart';
 import '../features/customer/customer_home_page.dart';
 import '../features/customer/customer_requests_page.dart';
 import '../features/customer/warranty_check_page.dart';
@@ -64,6 +65,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/customer-requests',
         builder: (_, _) => const CustomerRequestsPage(),
+      ),
+      GoRoute(
+        path: '/customer-cart',
+        builder: (_, _) => const CustomerCartPage(),
       ),
       GoRoute(
         path: '/warranty-check',
@@ -188,6 +193,7 @@ String? resolveAuthRedirect({
   if (profile.isCustomer &&
       location != '/customer-home' &&
       location != '/customer-requests' &&
+      location != '/customer-cart' &&
       location != '/warranty-check' &&
       location != '/notifications') {
     return '/customer-home';

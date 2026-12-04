@@ -1,0 +1,597 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/errors/app_error.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/ui_helpers.dart';
+import '../../data/models/sales_models.dart';
+import '../../state/core_providers.dart';
+import '../../state/data_providers.dart';
+import '../shell/app_shell.dart';
+import 'design/customer_design_system.dart';
+import 'state/customer_cart_provider.dart';
+import 'widgets/customer_product_detail_sheet.dart';
+
+/// صفحة سلة التسوق للعميل بتصميم متجر إلكتروني احترافي:
+/// استعراض المنتجات، تعديل الكميات، الحذف، الملاحظات، ملخص السعر، وإتمام الطلب.
+class CustomerCartPage extends ConsumerStatefulWidget {
+  const CustomerCartPage({super.key});
+
+  @override
+  ConsumerState<CustomerCartPage> createState() => _CustomerCartPageState();
+}
+
+class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
+  final TextEditingController _notesCtrl = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(customerLineContextProvider);
+    await ref.read(customerLineContextProvider.future);
+  }
+
+  Future<void> _clearCart() async {
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'تفريغ السلة',
+      message: 'هل تريد إزالة جميع المنتجات من سلة التسوق؟',
+      confirmLabel: 'تفريغ السلة',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    ref.read(customerCartProvider.notifier).clear();
+  }
+
+  Future<void> _submitOrder(
+    CustomerLineContext ctx,
+    CustomerCartSummary summary,
+  ) async {
+    if (summary.isEmpty || _submitting) return;
+    final targetLabel = ctx.isLineActive ? 'الموزع' : 'الإدارة';
+
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'تأكيد إتمام الطلب',
+      message:
+          'سيتم إرسال طلبك (${summary.totalUnits} قطعة) بإجمالي ${Fmt.moneyWithCurrency(summary.total)} إلى $targetLabel.',
+      confirmLabel: 'تأكيد وإرسال',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _submitting = true);
+    try {
+      final items = summary.lines
+          .map((e) => {'product_id': e.row.productId, 'quantity': e.quantity})
+          .toList();
+      final notes = _notesCtrl.text.trim();
+      await ref.read(salesRepositoryProvider).requestInvoice(
+            items: items,
+            notes: notes.isEmpty ? null : notes,
+          );
+      if (!mounted) return;
+      ref.read(customerCartProvider.notifier).clear();
+      _notesCtrl.clear();
+      ref.invalidate(invoiceRequestsProvider);
+      AppFeedback.success(
+        context,
+        'تم إرسال طلبك إلى $targetLabel بنجاح',
+      );
+      context.go('/customer-requests');
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctxAsync = ref.watch(customerLineContextProvider);
+    final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
+    final cart = ref.watch(customerCartProvider);
+
+    final ctxVal = ctxAsync.valueOrNull;
+    final summary = ctxVal == null
+        ? const CustomerCartSummary(
+            lines: [],
+            totalUnits: 0,
+            subtotal: 0,
+            total: 0,
+          )
+        : CustomerCartSummary.fromStock(cart, ctxVal.stock);
+
+    return AppShell(
+      titleWidget: CustomerStoreTitle(
+        pageTitle: 'سلة التسوق',
+        shopName: summary.isEmpty
+            ? ctxVal?.shop?.name
+            : '${summary.distinctCount} منتجات · ${summary.totalUnits} قطعة',
+      ),
+      actions: [
+        if (!summary.isEmpty)
+          IconButton(
+            tooltip: 'تفريغ السلة',
+            onPressed: _submitting ? null : _clearCart,
+            icon: Icon(
+              Icons.delete_sweep_outlined,
+              color: CustomerColors.dangerColor(context),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 12),
+          child: CustomerNotificationButton(
+            unread: unread,
+            onTap: () => context.push('/notifications'),
+          ),
+        ),
+      ],
+      body: ColoredBox(
+        color: CustomerColors.canvas(context),
+        child: RefreshIndicator(
+          color: CustomerColors.brandOrange,
+          onRefresh: _refresh,
+          child: ctxAsync.when(
+            loading: () =>
+                CustomerStateView.loading(message: 'جاري تحميل السلة...'),
+            error: (e, _) => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.65,
+                  child: CustomerStateView.error(
+                    message: describeError(e),
+                    onRetry: _refresh,
+                  ),
+                ),
+              ],
+            ),
+            data: (ctx) {
+              if (!ctx.hasShop) {
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).height * 0.65,
+                      child: CustomerStateView.empty(
+                        icon: Icons.storefront_outlined,
+                        title: 'الحساب غير مرتبط بمحل بعد',
+                        subtitle:
+                            'يرجى التواصل مع الإدارة لربط حسابك بالمحل قبل إتمام الطلبات.',
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              if (summary.isEmpty) {
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).height * 0.68,
+                      child: CustomerStateView.empty(
+                        icon: Icons.shopping_cart_outlined,
+                        title: 'سلة التسوق فارغة',
+                        subtitle:
+                            'لم تضف أي منتجات بعد. تصفح المتجر وأضف المنتجات التي تحتاجها.',
+                        actionLabel: 'العودة للمتجر',
+                        actionIcon: Icons.storefront_outlined,
+                        onAction: () => context.go('/customer-home'),
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              final targetLabel = ctx.isLineActive
+                  ? (ctx.distributor?.displayName ?? 'الموزع')
+                  : 'الإدارة (المخزن الرئيسي)';
+
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      children: [
+                        // ترويسة عدد المنتجات
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      'المنتجات المختارة',
+                                      style: CustomerText.h2(context),
+                                    ),
+                                    CustomerStatusBadge(
+                                      label: '${summary.distinctCount} أصناف',
+                                      color: CustomerColors.navyMid,
+                                      backgroundColor:
+                                          CustomerColors.surfaceSubtle(context),
+                                      compact: true,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                onPressed: () => context.go('/customer-home'),
+                                icon: const Icon(
+                                  Icons.add_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('إضافة المزيد'),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // بطاقات عناصر السلة
+                        for (var i = 0; i < summary.lines.length; i++) ...[
+                          _CartItemCard(
+                            line: summary.lines[i],
+                            onOpenDetails: () =>
+                                CustomerProductDetailPage.open(
+                              context,
+                              summary.lines[i].row,
+                            ),
+                            onIncrement: () {
+                              final ok = ref
+                                  .read(customerCartProvider.notifier)
+                                  .increment(summary.lines[i].row);
+                              if (!ok && context.mounted) {
+                                AppFeedback.info(
+                                  context,
+                                  'الكمية المتوفرة: ${summary.lines[i].row.quantity}',
+                                );
+                              }
+                            },
+                            onDecrement: () => ref
+                                .read(customerCartProvider.notifier)
+                                .decrement(summary.lines[i].row.productId),
+                            onDelete: () => ref
+                                .read(customerCartProvider.notifier)
+                                .remove(summary.lines[i].row.productId),
+                          ),
+                          if (i != summary.lines.length - 1)
+                            const SizedBox(height: 10),
+                        ],
+
+                        const SizedBox(height: 14),
+
+                        // ملاحظات الطلب
+                        CustomerCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.edit_note_rounded,
+                                    size: 19,
+                                    color: CustomerColors.textSecondary(context),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'ملاحظات الطلب (اختياري)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: CustomerText.cardTitle(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _notesCtrl,
+                                maxLines: 2,
+                                minLines: 1,
+                                textInputAction: TextInputAction.done,
+                                style: TextStyle(
+                                  fontFamily: CustomerText.fontFamily,
+                                  fontSize: 13,
+                                  color: CustomerColors.textPrimary(context),
+                                ),
+                                decoration: InputDecoration(
+                                  hintText:
+                                      'أضف أي تعليمات أو ملاحظات لـ$targetLabel...',
+                                  filled: true,
+                                  fillColor:
+                                      CustomerColors.surfaceSubtle(context),
+                                  border: OutlineInputBorder(
+                                    borderRadius: CustomerRadius.borderSm,
+                                    borderSide: BorderSide(
+                                      color: CustomerColors.border(context),
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: CustomerRadius.borderSm,
+                                    borderSide: BorderSide(
+                                      color: CustomerColors.border(context),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: CustomerRadius.borderSm,
+                                    borderSide: const BorderSide(
+                                      color: CustomerColors.brandOrange,
+                                      width: 1.3,
+                                    ),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ملخص الطلب وزر الإتمام المثبت في الأسفل
+                  _CartCheckoutPanel(
+                    summary: summary,
+                    targetLabel: targetLabel,
+                    submitting: _submitting,
+                    onSubmit: () => _submitOrder(ctx, summary),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CartItemCard extends StatelessWidget {
+  const _CartItemCard({
+    required this.line,
+    required this.onOpenDetails,
+    required this.onIncrement,
+    required this.onDecrement,
+    required this.onDelete,
+  });
+
+  final CustomerCartLine line;
+  final VoidCallback onOpenDetails;
+  final VoidCallback onIncrement;
+  final VoidCallback onDecrement;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = line.row;
+    final sku = row.sku?.trim();
+
+    return CustomerCard(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 82,
+            height: 82,
+            child: CustomerProductImageBox(
+              imageUrl: row.imageUrl,
+              size: 70,
+              borderRadius: CustomerRadius.sm,
+              padding: const EdgeInsets.all(6),
+              onTap: onOpenDetails,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: onOpenDetails,
+                        child: Text(
+                          row.productName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: CustomerText.cardTitle(context)
+                              .copyWith(fontSize: 13.5),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: onDelete,
+                      borderRadius: CustomerRadius.borderSm,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Tooltip(
+                          message: 'حذف من السلة',
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: CustomerColors.dangerColor(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'سعر الوحدة: ${Fmt.moneyWithCurrency(line.unitPrice)}',
+                      style: CustomerText.caption(context),
+                    ),
+                    if (sku != null && sku.isNotEmpty)
+                      Text(
+                        sku,
+                        textDirection: TextDirection.ltr,
+                        style: CustomerText.caption(context),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    CustomerQtyStepper(
+                      quantity: line.quantity,
+                      maxQuantity: row.quantity,
+                      onIncrement: onIncrement,
+                      onDecrement: onDecrement,
+                      height: 34,
+                    ),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          Fmt.moneyWithCurrency(line.lineTotal),
+                          style: CustomerText.price(context, size: 15),
+                        ),
+                        if (line.hasDiscount)
+                          Text(
+                            Fmt.moneyWithCurrency(line.lineOriginalTotal),
+                            style: CustomerText.oldPrice(context),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartCheckoutPanel extends StatelessWidget {
+  const _CartCheckoutPanel({
+    required this.summary,
+    required this.targetLabel,
+    required this.submitting,
+    required this.onSubmit,
+  });
+
+  final CustomerCartSummary summary;
+  final String targetLabel;
+  final bool submitting;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: CustomerColors.card(context),
+        border: Border(
+          top: BorderSide(color: CustomerColors.border(context), width: 1),
+        ),
+        boxShadow: CustomerShadows.card(context),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SummaryLine(
+            label: 'جهة التنفيذ',
+            value: targetLabel,
+          ),
+          const SizedBox(height: 5),
+          _SummaryLine(
+            label: 'عدد القطع',
+            value: '${summary.totalUnits} قطعة',
+          ),
+          if (summary.savings > 0) ...[
+            const SizedBox(height: 5),
+            _SummaryLine(
+              label: 'الخصم والتوفير',
+              value: '-${Fmt.moneyWithCurrency(summary.savings)}',
+              valueColor: CustomerColors.successColor(context),
+            ),
+          ],
+          const Divider(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'إجمالي السلة',
+                style: CustomerText.h2(context),
+              ),
+              Text(
+                Fmt.moneyWithCurrency(summary.total),
+                style: CustomerText.price(context, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          CustomerButton(
+            label: submitting ? 'جاري إرسال الطلب...' : 'إتمام الطلب',
+            icon: submitting ? null : Icons.check_circle_outline_rounded,
+            isLoading: submitting,
+            isFullWidth: true,
+            height: 46,
+            fontSize: 14.5,
+            onPressed: submitting ? null : onSubmit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: CustomerText.body(context)),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: CustomerText.cardTitle(context).copyWith(
+              color: valueColor ?? CustomerColors.textPrimary(context),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

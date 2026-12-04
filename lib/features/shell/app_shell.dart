@@ -12,6 +12,8 @@ import '../../state/auth_controller.dart';
 import '../../state/data_providers.dart';
 import '../../state/theme_controller.dart';
 import '../../widgets/app_widgets.dart';
+import '../customer/design/customer_design_system.dart';
+import '../customer/state/customer_cart_provider.dart';
 
 /// هيكل التطبيق: شريط علوي + جسم + قائمة جانبية + شريط تنقّل سفلي حسب الدور.
 class AppShell extends ConsumerStatefulWidget {
@@ -153,10 +155,20 @@ class _AppShellState extends ConsumerState<AppShell> {
             ? AppBar(
                 centerTitle: false,
                 titleSpacing: 4,
-                backgroundColor: AppColors.ofSurface(context),
+                backgroundColor: isCustomer
+                    ? CustomerColors.card(context)
+                    : AppColors.ofSurface(context),
                 foregroundColor: AppColors.ofTextPrimary(context),
                 surfaceTintColor: AppColors.transparent,
                 elevation: 0,
+                shape: isCustomer
+                    ? Border(
+                        bottom: BorderSide(
+                          color: CustomerColors.border(context),
+                          width: 0.9,
+                        ),
+                      )
+                    : null,
                 systemOverlayStyle: isDark
                     ? SystemUiOverlayStyle.light
                     : SystemUiOverlayStyle.dark,
@@ -294,7 +306,7 @@ class ExecutiveNotificationButton extends StatelessWidget {
   }
 }
 
-/// شريط تنقّل سفلي مدمج وأنيق للعميل على غرار تطبيقات المتاجر الشهيرة.
+/// شريط تنقّل سفلي احترافي موحّد لصفحات العميل (المتجر · طلباتي · السلة · الضمان).
 class _CustomerBottomBar extends ConsumerWidget {
   const _CustomerBottomBar({required this.location});
 
@@ -304,33 +316,36 @@ class _CustomerBottomBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isHome = location == '/customer-home';
     final isRequests = location == '/customer-requests';
+    final isCart = location == '/customer-cart';
     final isWarranty = location == '/warranty-check';
-    final pendingCount = ref.watch(invoiceRequestsProvider).valueOrNull
+
+    final pendingCount = ref
+            .watch(invoiceRequestsProvider)
+            .valueOrNull
             ?.where((r) => r.status == InvoiceRequestStatus.pending)
             .length ??
         0;
 
+    final cartMap = ref.watch(customerCartProvider);
+    final stock = ref.watch(customerLineContextProvider).valueOrNull?.stock;
+    final cartCount = stock != null
+        ? CustomerCartSummary.fromStock(cartMap, stock).totalUnits
+        : cartMap.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.ofSurface(context),
+        color: CustomerColors.card(context),
         border: Border(
           top: BorderSide(
-            color: AppColors.ofBorder(context).withValues(alpha: 0.75),
-            width: 0.8,
+            color: CustomerColors.border(context),
+            width: 0.9,
           ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, -3),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 62,
+          height: 60,
           child: Row(
             children: [
               _CustomerNavItem(
@@ -346,14 +361,28 @@ class _CustomerBottomBar extends ConsumerWidget {
               ),
               _CustomerNavItem(
                 icon: isRequests
-                    ? Icons.shopping_bag_rounded
-                    : Icons.shopping_bag_outlined,
+                    ? Icons.receipt_long_rounded
+                    : Icons.receipt_long_outlined,
                 label: 'طلباتي',
                 badgeCount: pendingCount,
+                badgeColor: CustomerColors.navyMid,
                 isSelected: isRequests,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   if (!isRequests) context.go('/customer-requests');
+                },
+              ),
+              _CustomerNavItem(
+                icon: isCart
+                    ? Icons.shopping_cart_rounded
+                    : Icons.shopping_cart_outlined,
+                label: 'السلة',
+                badgeCount: cartCount,
+                badgeColor: CustomerColors.brandOrange,
+                isSelected: isCart,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  if (!isCart) context.go('/customer-cart');
                 },
               ),
               _CustomerNavItem(
@@ -382,6 +411,7 @@ class _CustomerNavItem extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.badgeCount = 0,
+    this.badgeColor = CustomerColors.brandOrange,
   });
 
   final IconData icon;
@@ -389,62 +419,87 @@ class _CustomerNavItem extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final int badgeCount;
+  final Color badgeColor;
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? AppColors.primary : AppColors.ofMuted(context);
+    final activeColor = CustomerColors.brandOrange;
+    final inactiveColor = CustomerColors.textMuted(context);
+    final color = isSelected ? activeColor : inactiveColor;
+
     return Expanded(
       child: InkWell(
         onTap: onTap,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              duration: const Duration(milliseconds: 160),
+              height: 2.5,
+              width: isSelected ? 28 : 0,
               decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.ofPrimarySoft(context)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(icon, size: 22, color: color),
-                  if (badgeCount > 0)
-                    PositionedDirectional(
-                      top: -4,
-                      end: -8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.coral,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '$badgeCount',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                color: activeColor,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: color,
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(icon, size: 22, color: color),
+                      if (badgeCount > 0)
+                        PositionedDirectional(
+                          top: -5,
+                          end: -10,
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 16,
+                              minHeight: 16,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeColor,
+                              borderRadius: CustomerRadius.borderPill,
+                              border: Border.all(
+                                color: CustomerColors.card(context),
+                                width: 1.4,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              badgeCount > 99 ? '99+' : '$badgeCount',
+                              style: const TextStyle(
+                                fontFamily: CustomerText.fontFamily,
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: CustomerText.fontFamily,
+                      fontSize: 11,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: color,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -898,8 +953,10 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                 ),
                 children: [
                   _CompactDrawerTile(
-                    icon: Icons.dashboard_rounded,
-                    title: isCustomer ? 'المنتجات' : 'الرئيسية',
+                    icon: isCustomer
+                        ? Icons.storefront_rounded
+                        : Icons.dashboard_rounded,
+                    title: isCustomer ? 'المتجر' : 'الرئيسية',
                     isSelected: location == '/home' ||
                         location == '/dashboard' ||
                         location == '/customer-home',
@@ -909,6 +966,20 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                           : (isCustomer ? '/customer-home' : '/home'),
                     ),
                   ),
+                  if (isCustomer) ...[
+                    _CompactDrawerTile(
+                      icon: Icons.receipt_long_rounded,
+                      title: 'طلباتي',
+                      isSelected: location == '/customer-requests',
+                      onTap: () => _navigate('/customer-requests'),
+                    ),
+                    _CompactDrawerTile(
+                      icon: Icons.shopping_cart_rounded,
+                      title: 'سلة التسوق',
+                      isSelected: location == '/customer-cart',
+                      onTap: () => _navigate('/customer-cart'),
+                    ),
+                  ],
                   if (!homeRoutes.contains('/notifications'))
                     _CompactDrawerTile(
                       icon: Icons.notifications_rounded,
