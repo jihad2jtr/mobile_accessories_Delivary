@@ -1,20 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/enums.dart';
+import '../core/errors/app_error.dart';
 import '../data/models/catalog_models.dart';
 import '../data/models/expense_models.dart';
 import '../data/models/fleet_models.dart';
 import '../data/models/sales_models.dart';
 import '../data/models/user_models.dart';
+import '../data/services/offline_invoice_service.dart';
 import 'core_providers.dart';
 
 // ==========================================================
 //  سياق المندوب ولوحة الإدارة
 // ==========================================================
 
-final myContextProvider = FutureProvider.autoDispose<MyContext>(
-  (ref) => ref.watch(salesRepositoryProvider).myContext(),
-);
+final myContextProvider = FutureProvider.autoDispose<MyContext>((ref) async {
+  final ctx = await ref.watch(salesRepositoryProvider).myContext();
+  final route = ctx.route;
+  final uid = ctx.profile?.id;
+  if (route != null && uid != null) {
+    await const OfflineInvoiceService().cacheRouteId(uid, route.id);
+  }
+  return ctx;
+});
 
 final dashboardStatsProvider = FutureProvider.autoDispose<DashboardStats>(
   (ref) => ref.watch(salesRepositoryProvider).dashboardStats(),
@@ -51,8 +59,20 @@ final centralStockProvider =
 );
 
 final vehicleStockProvider = FutureProvider.autoDispose
-    .family<List<VehicleStockRow>, String>((ref, vehicleId) {
-  return ref.watch(catalogRepositoryProvider).listVehicleStock(vehicleId);
+    .family<List<VehicleStockRow>, String>((ref, vehicleId) async {
+  const cache = OfflineInvoiceService();
+  try {
+    final list =
+        await ref.watch(catalogRepositoryProvider).listVehicleStock(vehicleId);
+    await cache.cacheVehicleStock(vehicleId, list);
+    return list;
+  } catch (e) {
+    if (isNetworkError(e)) {
+      final cached = await cache.loadCachedVehicleStock(vehicleId);
+      if (cached.isNotEmpty) return cached;
+    }
+    rethrow;
+  }
 });
 
 final stockMovementsProvider =
@@ -99,9 +119,20 @@ final routePointsProvider = FutureProvider.autoDispose
 //  المحلات والمستخدمون والفواتير
 // ==========================================================
 
-final shopsProvider = FutureProvider.autoDispose<List<Shop>>(
-  (ref) => ref.watch(salesRepositoryProvider).listShops(),
-);
+final shopsProvider = FutureProvider.autoDispose<List<Shop>>((ref) async {
+  const cache = OfflineInvoiceService();
+  try {
+    final list = await ref.watch(salesRepositoryProvider).listShops();
+    await cache.cacheShops(list);
+    return list;
+  } catch (e) {
+    if (isNetworkError(e)) {
+      final cached = await cache.loadCachedShops();
+      if (cached.isNotEmpty) return cached;
+    }
+    rethrow;
+  }
+});
 
 final distributorsProvider = FutureProvider.autoDispose<List<Profile>>(
   (ref) => ref.watch(authRepositoryProvider).listDistributors(),

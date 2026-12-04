@@ -39,10 +39,17 @@ String describeError(Object error) {
   }
 
   final text = error.toString();
-  if (_isNetworkErrorText(text) || text.contains('TimeoutException')) {
+  if (isNetworkError(error) || text.contains('TimeoutException')) {
     return 'لا يوجد نت، حاول مرة أخرى';
   }
   return text.replaceFirst('Exception: ', '');
+}
+
+/// يحدد ما إذا كان الخطأ ناتجاً عن انقطاع الإنترنت أو تعذر الوصول للخادم.
+bool isNetworkError(Object error) {
+  if (error is AuthRetryableFetchException) return true;
+  final lower = error.toString().toLowerCase();
+  return _isNetworkErrorText(lower) || lower.contains('timeoutexception');
 }
 
 bool _isNetworkErrorText(String text) {

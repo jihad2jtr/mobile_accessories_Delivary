@@ -14,9 +14,11 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
+import '../../data/services/offline_invoice_service.dart';
 import '../../state/auth_controller.dart';
 import '../../state/data_providers.dart';
 import '../../state/core_providers.dart';
+import '../../state/offline_invoice_provider.dart';
 import '../../state/tracking_controller.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/app_barcode_scanner.dart';
@@ -432,7 +434,10 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     setState(() {});
   }
 
-  Future<void> _save({required bool thenApprove}) async {
+  Future<void> _save({
+    required bool thenApprove,
+    bool forceOffline = false,
+  }) async {
     if (_shop == null) {
       AppFeedback.info(context, 'اختر المحل أولاً');
       return;
@@ -448,11 +453,21 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
 
     setState(() => _busy = true);
     final sales = ref.read(salesRepositoryProvider);
+    String? routeId;
 
     try {
-      final routeId = await _resolveRouteId();
+      routeId = await _resolveRouteId();
       if (routeId == null) {
         throw AppException('لا توجد رحلة مفتوحة لإنشاء الفاتورة');
+      }
+
+      if (forceOffline && !widget.isEditing) {
+        await _saveAsOfflineDraft(
+          routeId: routeId,
+          thenApprove: thenApprove,
+          explicit: true,
+        );
+        return;
       }
 
       final items = _lines
@@ -494,9 +509,59 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
       ref.invalidate(myInvoicesProvider);
       if (mounted) context.pop();
     } catch (e) {
+      if (!widget.isEditing && routeId != null && isNetworkError(e)) {
+        await _saveAsOfflineDraft(
+          routeId: routeId,
+          thenApprove: thenApprove,
+          explicit: false,
+        );
+        return;
+      }
       if (mounted) AppFeedback.fromError(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveAsOfflineDraft({
+    required String routeId,
+    required bool thenApprove,
+    required bool explicit,
+  }) async {
+    final userId = ref.read(currentProfileProvider)?.id ?? '';
+    final draft = OfflineInvoiceDraft(
+      localId: 'local_${DateTime.now().microsecondsSinceEpoch}',
+      userId: userId,
+      shopId: _shop!.id,
+      shopName: _shop!.name,
+      routeId: routeId,
+      discount: _discountValue,
+      paymentStatus: _payment.db,
+      paidAmount: _paidValue,
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+      thenApprove: thenApprove,
+      createdAt: DateTime.now(),
+      items: _lines
+          .map(
+            (l) => {
+              'product_id': l.productId,
+              'product_name': l.name,
+              'quantity': l.quantity,
+              'unit_price': l.price,
+            },
+          )
+          .toList(),
+    );
+
+    await ref.read(offlineDraftsProvider.notifier).addDraft(draft);
+    if (mounted) {
+      AppFeedback.info(
+        context,
+        explicit
+            ? 'تم حفظ الفاتورة كمسودة محلية — يمكنك رفعها لاحقاً من «فواتيري»'
+            : 'لا يوجد نت — تم حفظ الفاتورة كمسودة محلية وستُرفع عند توفر الاتصال',
+      );
+      context.pop();
     }
   }
 
@@ -610,7 +675,12 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
       return inv?.routeId;
     }
     final ctx = ref.read(myContextProvider).valueOrNull;
-    return ctx?.route?.id;
+    if (ctx?.route?.id != null) return ctx!.route!.id;
+    final userId = ref.read(currentProfileProvider)?.id;
+    if (userId != null) {
+      return ref.read(offlineInvoiceServiceProvider).loadCachedRouteId(userId);
+    }
+    return null;
   }
 
   @override
@@ -858,6 +928,14 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
       appBar: AppBar(
         title: Text(widget.isEditing ? 'تعديل فاتورة' : 'فاتورة جديدة'),
         actions: [
+          if (!widget.isEditing)
+            IconButton(
+              tooltip: 'حفظ كمسودة محلية (بدون نت)',
+              icon: const Icon(Icons.cloud_off_rounded),
+              onPressed: _busy
+                  ? null
+                  : () => _save(thenApprove: false, forceOffline: true),
+            ),
           IconButton(
             tooltip: 'معاينة شكل الفاتورة قبل الاعتماد',
             icon: const Icon(Icons.preview_outlined),
