@@ -702,7 +702,7 @@ class _AmazonHeroTopShell extends StatelessWidget {
               ),
             ),
 
-            // شريط البحث + قائمة صغيرة لاختيار القسم (أكسسوارات / جوالات)
+            // شريط البحث + قائمة صغيرة لاختيار نوع الإكسسوار / الماركة
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
@@ -753,40 +753,25 @@ class _AmazonHeroTopShell extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (onTabChanged != null) ...[
+                  if (categories.isNotEmpty) ...[
                     const SizedBox(width: 8),
-                    _CustomerSectionDropdown(
-                      activeTab: activeTab,
-                      onTabChanged: onTabChanged!,
+                    _CategoryFilterDropdown(
+                      categories: categories,
+                      selectedCategory: selectedCategory,
+                      onCategorySelected: onCategorySelected,
                     ),
                   ],
                 ],
               ),
             ),
 
-            // شرائح التصنيفات الأفقية الدائرية تحت البحث مباشرة (مثل أمازون)
-            if (categories.isNotEmpty)
+            // زرّان فوق المنتجات للتبديل بين (أكسسوارات) و(جوالات)
+            if (onTabChanged != null)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: SizedBox(
-                  height: 36,
-                  child: ListView.separated(
-                    key: const Key('customer-category-list'),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length + 1,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (_, idx) {
-                      final isAll = idx == 0;
-                      final cat = isAll ? null : categories[idx - 1];
-                      final selected = selectedCategory == cat;
-                      return _AmazonPillChip(
-                        label: isAll ? 'الكل' : cat!,
-                        selected: selected,
-                        onTap: () => onCategorySelected(cat),
-                      );
-                    },
-                  ),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                child: _CustomerSectionTabs(
+                  activeTab: activeTab,
+                  onTabChanged: onTabChanged!,
                 ),
               ),
           ],
@@ -966,46 +951,6 @@ class _HeaderWhiteNotificationBtn extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _AmazonPillChip extends StatelessWidget {
-  const _AmazonPillChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? CustomerColors.navy
-          : Colors.white.withValues(alpha: 0.94),
-      borderRadius: CustomerRadius.borderPill,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: CustomerRadius.borderPill,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: CustomerText.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : CustomerColors.navy,
-              height: 1.2,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1192,49 +1137,52 @@ class _OfferPopupDialog extends StatelessWidget {
   }
 }
 
-/// قائمة صغيرة بجانب شريط البحث لاختيار القسم (أكسسوارات / جوالات).
-class _CustomerSectionDropdown extends StatelessWidget {
-  const _CustomerSectionDropdown({
-    required this.activeTab,
-    required this.onTabChanged,
+/// قائمة صغيرة بجانب شريط البحث لاختيار نوع الإكسسوار أو الماركة.
+class _CategoryFilterDropdown extends StatelessWidget {
+  const _CategoryFilterDropdown({
+    required this.categories,
+    required this.selectedCategory,
+    required this.onCategorySelected,
   });
 
-  final int activeTab;
-  final ValueChanged<int> onTabChanged;
+  final List<String> categories;
+  final String? selectedCategory;
+  final ValueChanged<String?> onCategorySelected;
+
+  static const String _allSentinel = '__ALL__';
 
   @override
   Widget build(BuildContext context) {
-    final isPhones = activeTab == 1;
-    final label = isPhones ? 'جوالات' : 'أكسسوارات';
-    final icon =
-        isPhones ? Icons.smartphone_rounded : Icons.headphones_outlined;
+    final currentLabel = selectedCategory ?? 'الكل';
 
-    return PopupMenuButton<int>(
-      key: const Key('customer-section-menu'),
-      tooltip: 'اختيار القسم',
-      initialValue: activeTab,
-      onSelected: onTabChanged,
+    return PopupMenuButton<String>(
+      key: const Key('customer-category-menu'),
+      tooltip: 'تصفية حسب النوع',
+      initialValue: selectedCategory ?? _allSentinel,
+      onSelected: (value) {
+        onCategorySelected(value == _allSentinel ? null : value);
+      },
       offset: const Offset(0, 46),
       shape: RoundedRectangleBorder(borderRadius: CustomerRadius.borderMd),
       color: CustomerColors.card(context),
       itemBuilder: (ctx) => [
-        _buildMenuItem(
+        _buildItem(
           ctx,
-          value: 0,
-          icon: Icons.headphones_outlined,
-          label: 'أكسسوارات',
-          selected: activeTab == 0,
+          value: _allSentinel,
+          label: 'الكل',
+          selected: selectedCategory == null,
         ),
-        _buildMenuItem(
-          ctx,
-          value: 1,
-          icon: Icons.smartphone_rounded,
-          label: 'جوالات',
-          selected: activeTab == 1,
-        ),
+        for (final cat in categories)
+          _buildItem(
+            ctx,
+            value: cat,
+            label: cat,
+            selected: selectedCategory == cat,
+          ),
       ],
       child: Container(
         height: 44,
+        constraints: const BoxConstraints(maxWidth: 122),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: CustomerColors.card(context),
@@ -1254,19 +1202,23 @@ class _CustomerSectionDropdown extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 16,
+            const Icon(
+              Icons.tune_rounded,
+              size: 15,
               color: CustomerColors.brandOrange,
             ),
             const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: CustomerText.fontFamily,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: CustomerColors.textPrimary(context),
+            Flexible(
+              child: Text(
+                currentLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: CustomerText.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: CustomerColors.textPrimary(context),
+                ),
               ),
             ),
             const SizedBox(width: 2),
@@ -1281,26 +1233,17 @@ class _CustomerSectionDropdown extends StatelessWidget {
     );
   }
 
-  PopupMenuItem<int> _buildMenuItem(
+  PopupMenuItem<String> _buildItem(
     BuildContext context, {
-    required int value,
-    required IconData icon,
+    required String value,
     required String label,
     required bool selected,
   }) {
-    return PopupMenuItem<int>(
+    return PopupMenuItem<String>(
       value: value,
-      height: 42,
+      height: 40,
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 18,
-            color: selected
-                ? CustomerColors.brandOrange
-                : CustomerColors.textSecondary(context),
-          ),
-          const SizedBox(width: 8),
           Expanded(
             child: Text(
               label,
@@ -1321,6 +1264,102 @@ class _CustomerSectionDropdown extends StatelessWidget {
               color: CustomerColors.brandOrange,
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// زرّان فوق المنتجات للتبديل بين (أكسسوارات) و(جوالات).
+class _CustomerSectionTabs extends StatelessWidget {
+  const _CustomerSectionTabs({
+    required this.activeTab,
+    required this.onTabChanged,
+  });
+
+  final int activeTab;
+  final ValueChanged<int> onTabChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.16),
+        borderRadius: CustomerRadius.borderPill,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SectionTabButton(
+              icon: Icons.headphones_outlined,
+              label: 'أكسسوارات',
+              selected: activeTab == 0,
+              onTap: () => onTabChanged(0),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _SectionTabButton(
+              icon: Icons.smartphone_rounded,
+              label: 'جوالات',
+              selected: activeTab == 1,
+              onTap: () => onTabChanged(1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTabButton extends StatelessWidget {
+  const _SectionTabButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? Colors.white : Colors.transparent,
+      borderRadius: CustomerRadius.borderPill,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: CustomerRadius.borderPill,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? CustomerColors.navy : Colors.white,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: CustomerText.fontFamily,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? CustomerColors.navy : Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

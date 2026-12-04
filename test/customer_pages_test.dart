@@ -299,31 +299,25 @@ void main() {
       expect(find.text('3'), findsOneWidget); // عداد الإشعارات
       expect(find.text('الأكثر طلباً'), findsNothing);
 
-      // التصنيفات (التمرير الأفقي لإظهار جميع التصنيفات)
-      for (final cat in ['الكل', 'MB3', 'بور', 'حامل جوال']) {
-        expect(find.text(cat), findsOneWidget);
+      // قائمة التصنيفات بجانب شريط البحث
+      expect(find.byKey(const Key('customer-category-menu')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('customer-category-menu')));
+      await tester.pumpAndSettle();
+
+      for (final cat in ['الكل', 'MB3', 'بور', 'حامل جوال', 'ستاند']) {
+        expect(find.text(cat), findsWidgets);
       }
-      final catList = find.descendant(
-        of: find.byKey(const Key('customer-category-list')),
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
-        find.text('ستاند'),
-        80,
-        scrollable: catList,
-      );
-      expect(find.text('ستاند'), findsOneWidget);
 
       // تصفية بالتصنيف
-      await tester.tap(find.text('بور'));
+      await tester.tap(find.text('بور').last);
       await tester.pumpAndSettle();
       expect(find.text('باور بنك 20000mAh'), findsOneWidget);
       expect(find.text('ستاند مكتب ألمنيوم'), findsNothing);
 
       // العودة للكل ثم البحث برمز المنتج
-      await tester.drag(catList, const Offset(-300, 0));
+      await tester.tap(find.byKey(const Key('customer-category-menu')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('الكل'));
+      await tester.tap(find.text('الكل').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'STD-400');
       await tester.pumpAndSettle();
@@ -373,13 +367,10 @@ void main() {
   testWidgets('phones tab displays compact excel-like table', (tester) async {
     await _pumpCustomerRouterApp(tester);
 
-    expect(find.byKey(const Key('customer-section-menu')), findsOneWidget);
     expect(find.text('أكسسوارات'), findsOneWidget);
+    expect(find.text('جوالات'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('customer-section-menu')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('جوالات').last);
+    await tester.tap(find.text('جوالات'));
     await tester.pumpAndSettle();
 
     expect(find.text('الماركة'), findsOneWidget);

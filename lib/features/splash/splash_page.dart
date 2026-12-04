@@ -7,7 +7,7 @@ import '../../app/router.dart';
 import '../../core/config/app_env.dart';
 import '../../core/theme/app_colors.dart';
 
-/// شاشة البداية مع أنيميشن دخول متدرج وسيارة توزيع مرسومة بالكامل.
+/// شاشة البداية الاحترافية بألوان الهوية (البرتقالي والأبيض) مع طريق أسود وسيارة التوزيع.
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
 
@@ -85,11 +85,15 @@ class _SplashPageState extends ConsumerState<SplashPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.deepInk,
+      backgroundColor: const Color(0xFFF6F7F9),
       body: Stack(
         children: [
-          // إضاءة محيطية ناعمة في الخلفية
-          Positioned.fill(
+          // تدرج علوي برتقالي ناعم متناسق مع واجهة العميل
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 290,
             child: IgnorePointer(
               child: AnimatedBuilder(
                 animation: _driveController,
@@ -98,15 +102,19 @@ class _SplashPageState extends ConsumerState<SplashPage>
                       0.5 + 0.5 * math.sin(_driveController.value * 2 * math.pi);
                   return DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0, -0.25),
-                        radius: 0.85 + pulse * 0.06,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
                         colors: [
-                          AppColors.primary.withValues(alpha: 0.16 + pulse * 0.05),
-                          AppColors.navy.withValues(alpha: 0.25),
-                          AppColors.deepInk,
+                          Color.lerp(
+                            const Color(0xFFF97316),
+                            const Color(0xFFFB923C),
+                            pulse * 0.35,
+                          )!,
+                          const Color(0xFFFDBA74).withValues(alpha: 0.35),
+                          const Color(0xFFF6F7F9),
                         ],
-                        stops: const [0.0, 0.5, 1.0],
+                        stops: const [0.0, 0.58, 1.0],
                       ),
                     ),
                   );
@@ -136,24 +144,21 @@ class _SplashPageState extends ConsumerState<SplashPage>
                               color: AppColors.white,
                               borderRadius: BorderRadius.circular(30),
                               border: Border.all(
-                                color: AppColors.primaryLight.withValues(
-                                  alpha: 0.55,
-                                ),
+                                color: AppColors.primaryBorder,
                                 width: 1.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
                                   color: AppColors.primary.withValues(
-                                    alpha: 0.35,
+                                    alpha: 0.24,
                                   ),
-                                  blurRadius: 34,
+                                  blurRadius: 28,
                                   offset: const Offset(0, 10),
                                 ),
                                 BoxShadow(
-                                  color: AppColors.shadow.withValues(
-                                    alpha: 0.24,
-                                  ),
-                                  blurRadius: 16,
+                                  color: const Color(0xFF0F172A)
+                                      .withValues(alpha: 0.08),
+                                  blurRadius: 12,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
@@ -183,7 +188,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                               const Text(
                                 'الجملاني للأكسسوارات',
                                 style: TextStyle(
-                                  color: AppColors.white,
+                                  color: Color(0xFF0F172A),
                                   fontSize: 27,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.3,
@@ -195,7 +200,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                               const Text(
                                 'AL-JUMLANI ACCESSORIES',
                                 style: TextStyle(
-                                  color: AppColors.primaryLight,
+                                  color: AppColors.primaryDark,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 2.6,
@@ -204,10 +209,10 @@ class _SplashPageState extends ConsumerState<SplashPage>
                               const SizedBox(height: 10),
                               Text(
                                 AppEnv.companyName,
-                                style: TextStyle(
-                                  color: AppColors.white.withValues(alpha: 0.72),
+                                style: const TextStyle(
+                                  color: Color(0xFF475569),
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -218,7 +223,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
                       const SizedBox(height: 36),
 
-                      // مشهد الطريق والسيارة المرسومة الكبيرة
+                      // مشهد الطريق الأسود والسيارة المرسومة بحجم كبير
                       FadeTransition(
                         opacity: _roadFade,
                         child: _AnimatedTruckScene(controller: _driveController),
@@ -226,29 +231,29 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
                       const SizedBox(height: 20),
 
-                      // نص التحميل والمزامنة
+                      // نص التحميل: جاري الاتصال
                       FadeTransition(
                         opacity: _roadFade,
-                        child: Row(
+                        child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
+                            SizedBox(
+                              width: 15,
+                              height: 15,
                               child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                                strokeWidth: 2.2,
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.primaryLight,
+                                  AppColors.primary,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 8),
                             Text(
-                              'جاري فحص الوردية والاتصال السحابي...',
+                              'جاري الاتصال...',
                               style: TextStyle(
-                                color: AppColors.white.withValues(alpha: 0.72),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF475569),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -266,7 +271,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
   }
 }
 
-/// مشهد الطريق والسيارة المرسومة بحجم كبير وحركة مستمرة من اليسار إلى اليمين.
+/// مشهد الطريق الأسود والسيارة المرسومة بحجم كبير وحركة مستمرة من اليسار إلى اليمين.
 class _AnimatedTruckScene extends StatelessWidget {
   const _AnimatedTruckScene({required this.controller});
 
@@ -281,7 +286,7 @@ class _AnimatedTruckScene extends StatelessWidget {
       textDirection: TextDirection.ltr,
       child: SizedBox(
         width: double.infinity,
-        height: 112,
+        height: 118,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final roadWidth = constraints.maxWidth;
@@ -289,27 +294,24 @@ class _AnimatedTruckScene extends StatelessWidget {
               animation: controller,
               builder: (context, _) {
                 final t = controller.value;
-                // حركة سلسة تبدأ من خارج اليسار وتخرج من اليمين
                 final eased = Curves.easeInOutSine.transform(t);
                 final startX = -_truckWidth - 24;
                 final endX = roadWidth + 24;
                 final carX = startX + (endX - startX) * eased;
 
-                // اهتزاز خفيف جداً للهيكل يحاكي حركة السيارة على الطريق
                 final bounce = math.sin(t * math.pi * 16) * 1.1;
-                // دوران العجلات بالتناسب مع المسافة
                 final wheelAngle = t * math.pi * 14;
 
                 return ClipRect(
                   child: Stack(
                     alignment: Alignment.bottomCenter,
                     children: [
-                      // طبقة الطريق والخطوط المتقطعة المتحركة
+                      // طبقة الطريق الإسفلتي الأسود مع الخطوط المتقطعة المتحركة
                       Positioned(
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: 30,
+                        height: 32,
                         child: CustomPaint(
                           painter: _RoadPainter(progress: t),
                         ),
@@ -318,7 +320,7 @@ class _AnimatedTruckScene extends StatelessWidget {
                       // السيارة المرسومة بالكامل + خطوط السرعة + ضوء المصباح
                       Positioned(
                         left: carX,
-                        bottom: 14 + bounce.abs() * 0.4,
+                        bottom: 16 + bounce.abs() * 0.4,
                         child: CustomPaint(
                           size: const Size(_truckWidth, _truckHeight),
                           painter: _DeliveryTruckPainter(
@@ -331,7 +333,7 @@ class _AnimatedTruckScene extends StatelessWidget {
                       // شعار التطبيق على صندوق السيارة
                       Positioned(
                         left: carX + _truckWidth * 0.29,
-                        bottom: 14 +
+                        bottom: 16 +
                             bounce.abs() * 0.4 +
                             41 -
                             bounce * 0.55,
@@ -348,7 +350,7 @@ class _AnimatedTruckScene extends StatelessWidget {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
+                                color: Colors.black.withValues(alpha: 0.10),
                                 blurRadius: 4,
                                 offset: const Offset(0, 1),
                               ),
@@ -377,7 +379,7 @@ class _AnimatedTruckScene extends StatelessWidget {
   }
 }
 
-/// رسم الطريق الإسفلتي مع الخطوط المتقطعة المتحركة والتوهج البرتقالي.
+/// رسم الطريق الإسفلتي الأسود مع الخطوط المتقطعة المتحركة.
 class _RoadPainter extends CustomPainter {
   const _RoadPainter({required this.progress});
 
@@ -385,26 +387,27 @@ class _RoadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final roadTop = 4.0;
-    final roadRect = Rect.fromLTWH(0, roadTop, size.width, size.height - roadTop);
+    final roadTop = 2.0;
+    final roadRect =
+        Rect.fromLTWH(0, roadTop, size.width, size.height - roadTop);
+    final roadRRect = RRect.fromRectAndRadius(
+      roadRect,
+      const Radius.circular(10),
+    );
 
-    // أرضية الطريق
+    // أرضية الطريق الإسفلتية السوداء
     final roadPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
         colors: [
-          AppColors.transparent,
-          Colors.white.withValues(alpha: 0.08),
-          Colors.white.withValues(alpha: 0.12),
-          Colors.white.withValues(alpha: 0.08),
-          AppColors.transparent,
+          Color(0xFF1F2937),
+          Color(0xFF0F172A),
         ],
-        stops: const [0.0, 0.15, 0.5, 0.85, 1.0],
       ).createShader(roadRect);
-    canvas.drawRect(roadRect, roadPaint);
+    canvas.drawRRect(roadRRect, roadPaint);
 
-    // حافة الطريق العلوية المضيئة
+    // خط حافة الطريق العلوي البرتقالي الأنيق
     final borderPaint = Paint()
       ..strokeWidth = 2.0
       ..shader = const LinearGradient(
@@ -417,34 +420,35 @@ class _RoadPainter extends CustomPainter {
         ],
       ).createShader(Rect.fromLTWH(0, roadTop, size.width, 2));
     canvas.drawLine(
-      Offset(0, roadTop),
-      Offset(size.width, roadTop),
+      Offset(12, roadTop),
+      Offset(size.width - 12, roadTop),
       borderPaint,
     );
 
-    // خطوط منتصف الطريق المتقطعة المتحركة
+    // خطوط منتصف الطريق البيضاء المتقطعة المتحركة
     const dashWidth = 20.0;
     const dashGap = 18.0;
     const step = dashWidth + dashGap;
     final offset = (progress * step * 4) % step;
-    final dashY = roadTop + (size.height - roadTop) * 0.52;
+    final dashY = roadTop + (size.height - roadTop) * 0.54;
 
     final dashPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.28)
       ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
 
+    canvas.save();
+    canvas.clipRRect(roadRRect);
     for (double x = -step - offset; x < size.width + step; x += step) {
-      // تلاشي تدريجي عند الأطراف
       final centerNorm = (x / size.width).clamp(0.0, 1.0);
       final edgeAlpha = math.sin(centerNorm * math.pi).clamp(0.0, 1.0);
-      dashPaint.color = Colors.white.withValues(alpha: 0.32 * edgeAlpha);
+      dashPaint.color = Colors.white.withValues(alpha: 0.65 * edgeAlpha);
       canvas.drawLine(
         Offset(x, dashY),
         Offset(x + dashWidth, dashY),
         dashPaint,
       );
     }
+    canvas.restore();
   }
 
   @override
@@ -452,7 +456,7 @@ class _RoadPainter extends CustomPainter {
       oldDelegate.progress != progress;
 }
 
-/// رسم شاحنة / سيارة التوزيع بتصميم احترافي مفصل (صندوق، كابينة، زجاج، مصابيح، وعجلات دوّارة).
+/// رسم شاحنة / سيارة التوزيع بتصميم احترافي مفصل.
 class _DeliveryTruckPainter extends CustomPainter {
   const _DeliveryTruckPainter({
     required this.wheelAngle,
@@ -471,15 +475,15 @@ class _DeliveryTruckPainter extends CustomPainter {
     final rearWheelX = w * 0.30;
     final frontWheelX = w * 0.77;
 
-    // 1. ظل الشاحنة على الأرض
+    // 1. ظل الشاحنة على الطريق
     final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.42)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+      ..color = Colors.black.withValues(alpha: 0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(w * 0.54, h - 1.5),
         width: w * 0.78,
-        height: 7,
+        height: 6.5,
       ),
       shadowPaint,
     );
@@ -500,27 +504,27 @@ class _DeliveryTruckPainter extends CustomPainter {
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
         colors: [
-          const Color(0xFFFDE68A).withValues(alpha: 0.55),
+          const Color(0xFFF59E0B).withValues(alpha: 0.50),
           const Color(0xFFFDE68A).withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(beamOrigin.dx, beamOrigin.dy - 14, 34, 28));
     canvas.drawPath(beamPath, beamPaint);
 
-    // تطبيق اهتزاز الهيكل على جسم الشاحنة فقط (بينما العجلات ثابتة على الطريق)
+    // تطبيق اهتزاز الهيكل على جسم الشاحنة فقط
     canvas.save();
     canvas.translate(0, bodyBounce * 0.55);
 
-    // 4. الشاصي السفلي (القاعدة المعدنية)
+    // 4. الشاصي السفلي
     final chassisRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.14, h - 18, w * 0.78, 7),
       const Radius.circular(3.5),
     );
     canvas.drawRRect(
       chassisRect,
-      Paint()..color = const Color(0xFF1E293B),
+      Paint()..color = const Color(0xFF334155),
     );
 
-    // 5. صندوق الشحن الخلفي (Cargo Box)
+    // 5. صندوق الشحن الخلفي
     final cargoRect = RRect.fromRectAndCorners(
       Rect.fromLTWH(w * 0.13, h - 68, w * 0.49, 51),
       topLeft: const Radius.circular(9),
@@ -534,7 +538,7 @@ class _DeliveryTruckPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: [
           Color(0xFFFFFFFF),
-          Color(0xFFE2E8F0),
+          Color(0xFFF1F5F9),
         ],
       ).createShader(cargoRect.outerRect);
     canvas.drawRRect(cargoRect, cargoPaint);
@@ -545,17 +549,17 @@ class _DeliveryTruckPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
-        ..color = Colors.white.withValues(alpha: 0.9),
+        ..color = const Color(0xFFCBD5E1),
     );
 
-    // شريط العلامة التجارية البرتقالي والذهبي على جانب الصندوق
+    // شريط العلامة التجارية البرتقالي على جانب الصندوق
     final stripeRect = Rect.fromLTWH(w * 0.13, h - 38, w * 0.49, 10);
     final stripePaint = Paint()
       ..shader = const LinearGradient(
         colors: [
           AppColors.primaryDark,
           AppColors.primary,
-          AppColors.gold,
+          AppColors.primaryLight,
         ],
       ).createShader(stripeRect);
     canvas.drawRect(stripeRect, stripePaint);
@@ -575,7 +579,7 @@ class _DeliveryTruckPainter extends CustomPainter {
       ribPaint,
     );
 
-    // 6. كابينة السائق الأمامية (Cab) بتصميم انسيابي حديث
+    // 6. كابينة السائق الأمامية
     final cabPath = Path()
       ..moveTo(w * 0.625, h - 60)
       ..lineTo(w * 0.77, h - 60)
@@ -613,7 +617,7 @@ class _DeliveryTruckPainter extends CustomPainter {
 
     // لمعة زجاجية مائلة
     final glarePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.28)
+      ..color = Colors.white.withValues(alpha: 0.32)
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -633,7 +637,7 @@ class _DeliveryTruckPainter extends CustomPainter {
         Rect.fromLTWH(w * 0.665, h - 31, 6, 2.5),
         const Radius.circular(1.2),
       ),
-      Paint()..color = Colors.white.withValues(alpha: 0.85),
+      Paint()..color = Colors.white.withValues(alpha: 0.90),
     );
 
     // مرآة جانبية
@@ -670,22 +674,22 @@ class _DeliveryTruckPainter extends CustomPainter {
       Paint()..color = const Color(0xFFEF4444),
     );
 
-    // أقواس العجلات الداكنة
+    // أقواس العجلات
     _drawWheelArch(canvas, rearWheelX, wheelY, wheelRadius + 3.2);
     _drawWheelArch(canvas, frontWheelX, wheelY, wheelRadius + 3.2);
 
     canvas.restore();
 
-    // 7. العجلات الدوّارة (خارج اهتزاز الهيكل لتبقى ثابتة على الطريق)
+    // 7. العجلات الدوّارة
     _drawWheel(canvas, Offset(rearWheelX, wheelY), wheelRadius, wheelAngle);
     _drawWheel(canvas, Offset(frontWheelX, wheelY), wheelRadius, wheelAngle);
   }
 
   void _drawSpeedLines(Canvas canvas, double w, double h) {
     final lines = [
-      (y: h - 52.0, len: 22.0, alpha: 0.45),
-      (y: h - 40.0, len: 30.0, alpha: 0.65),
-      (y: h - 27.0, len: 18.0, alpha: 0.40),
+      (y: h - 52.0, len: 22.0, alpha: 0.55),
+      (y: h - 40.0, len: 30.0, alpha: 0.75),
+      (y: h - 27.0, len: 18.0, alpha: 0.50),
     ];
     for (final line in lines) {
       final startX = w * 0.10 - line.len;
@@ -694,7 +698,7 @@ class _DeliveryTruckPainter extends CustomPainter {
         ..shader = LinearGradient(
           colors: [
             AppColors.transparent,
-            AppColors.primaryLight.withValues(alpha: line.alpha),
+            AppColors.primary.withValues(alpha: line.alpha),
           ],
         ).createShader(rect);
       canvas.drawRRect(
@@ -705,7 +709,7 @@ class _DeliveryTruckPainter extends CustomPainter {
   }
 
   void _drawWheelArch(Canvas canvas, double cx, double cy, double r) {
-    final archPaint = Paint()..color = AppColors.deepInk;
+    final archPaint = Paint()..color = const Color(0xFF1E293B);
     canvas.drawArc(
       Rect.fromCircle(center: Offset(cx, cy), radius: r),
       math.pi,
@@ -728,7 +732,7 @@ class _DeliveryTruckPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
-        ..color = const Color(0xFF475569),
+        ..color = const Color(0xFF64748B),
     );
 
     // الجنط المعدني الداخلي
