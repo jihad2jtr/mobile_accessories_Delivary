@@ -76,6 +76,14 @@ class AdminMorePage extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           NavCard(
+            icon: Icons.smartphone_outlined,
+            title: 'الجوالات',
+            subtitle: 'إضافة وتعديل أسعار الجوالات والمواصفات',
+            color: AppColors.primary,
+            onTap: () => context.push('/phones'),
+          ),
+          const SizedBox(height: 10),
+          NavCard(
             icon: Icons.local_offer_outlined,
             title: 'العروض والتخفيضات',
             subtitle: 'إضافة صور العروض وإشعار العملاء',

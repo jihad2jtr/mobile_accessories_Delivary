@@ -554,4 +554,75 @@ class CatalogRepository {
     }
     return const WarrantyCheckResult(found: false);
   }
+
+  // ==========================================================
+  //  الجوالات (phones)
+  // ==========================================================
+  Future<List<PhoneItem>> listPhones({bool onlyActive = false}) async {
+    try {
+      var query = _client.from('phones').select();
+      if (onlyActive) {
+        query = query.eq('is_active', true);
+      }
+      final rows = await query.order('brand').order('model_name');
+      return rows
+          .map((e) => PhoneItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      dev.log('listPhones failed: $e', name: 'CatalogRepository');
+      rethrow;
+    }
+  }
+
+  Future<PhoneItem> createPhone({
+    required String brand,
+    required String modelName,
+    required double price,
+    required String ram,
+    required String storage,
+    bool isActive = true,
+  }) async {
+    final row = await _client
+        .from('phones')
+        .insert({
+          'brand': brand.trim(),
+          'model_name': modelName.trim(),
+          'price': price,
+          'ram': ram.trim(),
+          'storage': storage.trim(),
+          'is_active': isActive,
+        })
+        .select()
+        .single();
+    return PhoneItem.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<PhoneItem> updatePhone({
+    required String id,
+    required String brand,
+    required String modelName,
+    required double price,
+    required String ram,
+    required String storage,
+    bool isActive = true,
+  }) async {
+    final row = await _client
+        .from('phones')
+        .update({
+          'brand': brand.trim(),
+          'model_name': modelName.trim(),
+          'price': price,
+          'ram': ram.trim(),
+          'storage': storage.trim(),
+          'is_active': isActive,
+        })
+        .eq('id', id)
+        .select()
+        .single();
+    return PhoneItem.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> deletePhone(String id) async {
+    await _client.from('phones').delete().eq('id', id);
+  }
 }

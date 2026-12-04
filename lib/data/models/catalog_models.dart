@@ -422,3 +422,46 @@ class WarrantyCheckResult {
         imageUrl: json['image_url'] as String?,
       );
 }
+
+/// جوال (الماركة، الاسم، السعر، الرام، الذاكرة)
+class PhoneItem {
+  const PhoneItem({
+    required this.id,
+    required this.brand,
+    required this.modelName,
+    required this.price,
+    required this.ram,
+    required this.storage,
+    this.isActive = true,
+    this.createdAt,
+  });
+
+  final String id;
+  final String brand;
+  final String modelName;
+  final double price;
+  final String ram;
+  final String storage;
+  final bool isActive;
+  final DateTime? createdAt;
+
+  factory PhoneItem.fromJson(Map<String, dynamic> json) => PhoneItem(
+        id: json['id'] as String,
+        brand: (json['brand'] as String?) ?? '',
+        modelName: (json['model_name'] as String?) ?? '',
+        price: Fmt.toDouble(json['price']) ?? 0,
+        ram: (json['ram'] as String?) ?? '',
+        storage: (json['storage'] as String?) ?? '',
+        isActive: (json['is_active'] as bool?) ?? true,
+        createdAt: Fmt.parse(json['created_at']),
+      );
+
+  Map<String, dynamic> toPayload() => {
+        'brand': brand.trim(),
+        'model_name': modelName.trim(),
+        'price': price,
+        'ram': ram.trim(),
+        'storage': storage.trim(),
+        'is_active': isActive,
+      };
+}

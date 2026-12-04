@@ -4,8 +4,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../data/models/catalog_models.dart';
 import '../design/customer_design_system.dart';
 
-/// بطاقة منتج شبكية احترافية (عمودان) مستوحاة من المتاجر العالمية.
-/// تُظهر صورة كبيرة غير مقصوصة على خلفية بيضاء، الاسم، الرمز، السعر، التوفر، وزر السلة.
+/// بطاقة منتج شبكية (عمودان) بأسلوب أمازون العصري:
+/// بطاقة بيضاء نظيفة، مساحة صورة كبيرة بخلفية بيضاء دون قص، الاسم، التوفر/الرمز، السعر، وزر السلة.
 class CustomerProductGridCard extends StatelessWidget {
   const CustomerProductGridCard({
     super.key,
@@ -14,6 +14,7 @@ class CustomerProductGridCard extends StatelessWidget {
     required this.onOpenDetails,
     required this.onAdd,
     required this.onRemove,
+    this.featuredTag,
   });
 
   final VehicleStockRow row;
@@ -21,6 +22,7 @@ class CustomerProductGridCard extends StatelessWidget {
   final VoidCallback onOpenDetails;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final String? featuredTag;
 
   @override
   Widget build(BuildContext context) {
@@ -30,38 +32,65 @@ class CustomerProductGridCard extends StatelessWidget {
 
     return CustomerCard(
       padding: const EdgeInsets.all(10),
+      borderRadius: CustomerRadius.borderMd,
       selected: isSelected,
       onTap: onOpenDetails,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // مساحة الصورة الرئيسية (خلفية بيضاء نظيفة بدون قص)
+          // مساحة الصورة الرئيسية بخلفية بيضاء نقية بدون قص
           Expanded(
             child: Stack(
               children: [
                 Positioned.fill(
                   child: CustomerProductImageBox(
                     imageUrl: row.imageUrl,
-                    size: 160,
+                    size: 165,
                     borderRadius: CustomerRadius.sm,
                     padding: const EdgeInsets.all(8),
+                    backgroundColor: const Color(0xFFFFFFFF),
                   ),
                 ),
-                if (row.hasDiscount)
+                if (featuredTag != null)
                   PositionedDirectional(
-                    top: 6,
-                    start: 6,
+                    top: 4,
+                    start: 4,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: CustomerColors.brandOrange,
+                        color: CustomerColors.navy,
                         borderRadius: CustomerRadius.borderSm,
                       ),
                       child: Text(
-                        'خصم ${row.discountPercent}%',
+                        featuredTag!,
+                        style: const TextStyle(
+                          fontFamily: CustomerText.fontFamily,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (row.hasDiscount)
+                  PositionedDirectional(
+                    top: 4,
+                    end: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CustomerColors.danger,
+                        borderRadius: CustomerRadius.borderSm,
+                      ),
+                      child: Text(
+                        '-${row.discountPercent}%',
                         style: const TextStyle(
                           fontFamily: CustomerText.fontFamily,
                           fontSize: 10,
@@ -74,15 +103,15 @@ class CustomerProductGridCard extends StatelessWidget {
                   ),
                 if (isSelected)
                   PositionedDirectional(
-                    top: 6,
-                    end: 6,
+                    bottom: 4,
+                    end: 4,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: CustomerColors.navy,
+                        color: CustomerColors.brandOrange,
                         borderRadius: CustomerRadius.borderPill,
                       ),
                       child: Text(
@@ -109,12 +138,13 @@ class CustomerProductGridCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: CustomerText.cardTitle(context).copyWith(
               fontSize: 13,
+              fontWeight: FontWeight.w600,
               height: 1.3,
             ),
           ),
           const SizedBox(height: 3),
 
-          // رمز المنتج أو التوفر
+          // التوفر ورمز المنتج
           Row(
             children: [
               Expanded(
@@ -141,16 +171,15 @@ class CustomerProductGridCard extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     style: CustomerText.caption(context).copyWith(
                       fontSize: 10,
-                      color: CustomerColors.textMuted(context),
                     ),
                   ),
                 ),
               ],
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
 
-          // السعر البارز (+ السعر السابق عند الخصم)
+          // السعر البارز
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -160,7 +189,9 @@ class CustomerProductGridCard extends StatelessWidget {
                   Fmt.moneyWithCurrency(row.effectivePrice),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: CustomerText.price(context, size: 15),
+                  style: CustomerText.price(context, size: 15).copyWith(
+                    color: CustomerColors.primaryText(context),
+                  ),
                 ),
               ),
               if (row.hasDiscount) ...[
@@ -226,7 +257,8 @@ class CustomerProductListCard extends StatelessWidget {
     final sku = row.sku?.trim();
 
     return CustomerCard(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
+      borderRadius: CustomerRadius.borderMd,
       selected: selectedQty > 0,
       onTap: onOpenDetails,
       child: Row(
@@ -242,19 +274,20 @@ class CustomerProductListCard extends StatelessWidget {
                   size: 92,
                   borderRadius: CustomerRadius.sm,
                   padding: const EdgeInsets.all(6),
+                  backgroundColor: const Color(0xFFFFFFFF),
                 ),
               ),
               if (row.hasDiscount)
                 PositionedDirectional(
                   top: 4,
-                  start: 4,
+                  end: 4,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: CustomerColors.brandOrange,
+                      color: CustomerColors.danger,
                       borderRadius: CustomerRadius.borderSm,
                     ),
                     child: Text(
@@ -321,7 +354,10 @@ class CustomerProductListCard extends StatelessWidget {
                         children: [
                           Text(
                             Fmt.moneyWithCurrency(row.effectivePrice),
-                            style: CustomerText.price(context, size: 15.5),
+                            style: CustomerText.price(context, size: 15.5)
+                                .copyWith(
+                              color: CustomerColors.primaryText(context),
+                            ),
                           ),
                           if (row.hasDiscount)
                             Text(
@@ -379,9 +415,10 @@ class CustomerFeaturedProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 152,
+      width: 150,
       child: CustomerCard(
         padding: const EdgeInsets.all(9),
+        borderRadius: CustomerRadius.borderMd,
         selected: selectedQty > 0,
         onTap: onOpenDetails,
         child: Column(
@@ -397,6 +434,7 @@ class CustomerFeaturedProductCard extends StatelessWidget {
                       size: 96,
                       borderRadius: CustomerRadius.sm,
                       padding: const EdgeInsets.all(6),
+                      backgroundColor: const Color(0xFFFFFFFF),
                     ),
                   ),
                   if (tagLabel != null)
@@ -410,8 +448,8 @@ class CustomerFeaturedProductCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: row.hasDiscount
-                              ? CustomerColors.brandOrange
-                              : CustomerColors.navyMid,
+                              ? CustomerColors.danger
+                              : CustomerColors.navy,
                           borderRadius: CustomerRadius.borderSm,
                         ),
                         child: Text(
@@ -446,7 +484,9 @@ class CustomerFeaturedProductCard extends StatelessWidget {
                         Fmt.moneyWithCurrency(row.effectivePrice),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: CustomerText.price(context, size: 13.5),
+                        style: CustomerText.price(context, size: 13.5).copyWith(
+                          color: CustomerColors.primaryText(context),
+                        ),
                       ),
                       if (row.hasDiscount)
                         Text(
@@ -463,20 +503,20 @@ class CustomerFeaturedProductCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Material(
                   color: selectedQty > 0
-                      ? CustomerColors.navyMid
+                      ? CustomerColors.navy
                       : CustomerColors.brandOrange,
                   borderRadius: CustomerRadius.borderSm,
                   child: InkWell(
                     onTap: onAdd,
                     borderRadius: CustomerRadius.borderSm,
                     child: SizedBox(
-                      width: 32,
-                      height: 32,
+                      width: 30,
+                      height: 30,
                       child: Icon(
                         selectedQty > 0
                             ? Icons.add_rounded
                             : Icons.add_shopping_cart_rounded,
-                        size: 16,
+                        size: 15,
                         color: Colors.white,
                       ),
                     ),

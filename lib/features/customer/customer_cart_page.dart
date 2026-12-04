@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
@@ -71,17 +72,43 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
           .map((e) => {'product_id': e.row.productId, 'quantity': e.quantity})
           .toList();
       final notes = _notesCtrl.text.trim();
-      await ref.read(salesRepositoryProvider).requestInvoice(
+      final requestId = await ref.read(salesRepositoryProvider).requestInvoice(
             items: items,
             notes: notes.isEmpty ? null : notes,
           );
       if (!mounted) return;
+      final submittedReq = InvoiceRequest(
+        id: requestId,
+        shopId: ctx.shop?.id ?? '',
+        customerId: ctx.profile?.id ?? '',
+        status: InvoiceRequestStatus.pending,
+        lineId: ctx.line?.id,
+        vehicleId: ctx.vehicle?.id,
+        distributorId: ctx.distributor?.id,
+        notes: notes.isEmpty ? null : notes,
+        createdAt: DateTime.now(),
+        shopName: ctx.shop?.name ?? ctx.profile?.displayName,
+        lineName: ctx.line?.name,
+        customerName: ctx.profile?.displayName,
+        items: [
+          for (var i = 0; i < summary.lines.length; i++)
+            InvoiceRequestItem(
+              id: 'sub-$i-${summary.lines[i].row.productId}',
+              requestId: requestId,
+              productId: summary.lines[i].row.productId,
+              productName: summary.lines[i].row.productName,
+              quantity: summary.lines[i].quantity,
+              unitPrice: summary.lines[i].unitPrice,
+            ),
+        ],
+      );
+      ref.read(recentSubmittedRequestProvider.notifier).set(submittedReq);
       ref.read(customerCartProvider.notifier).clear();
       _notesCtrl.clear();
       ref.invalidate(invoiceRequestsProvider);
       AppFeedback.success(
         context,
-        'تم إرسال طلبك إلى $targetLabel بنجاح',
+        'تم إرسال طلبك إلى $targetLabel بنجاح — يمكنك طباعة الفاتورة PDF',
       );
       context.go('/customer-requests');
     } catch (e) {

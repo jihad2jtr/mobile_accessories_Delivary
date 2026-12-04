@@ -241,3 +241,15 @@ final warrantiesProvider = FutureProvider.autoDispose<List<ProductWarranty>>(
   (ref) => ref.watch(catalogRepositoryProvider).listWarranties(),
 );
 
+// ==========================================================
+//  الجوالات
+// ==========================================================
+
+final phonesProvider = FutureProvider.autoDispose<List<PhoneItem>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listPhones(),
+);
+
+final activePhonesProvider = FutureProvider.autoDispose<List<PhoneItem>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listPhones(onlyActive: true),
+);
+

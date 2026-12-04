@@ -12,6 +12,7 @@ import '../features/admin/central_stock_page.dart';
 import '../features/admin/exchange_rate_page.dart';
 import '../features/admin/live_map_page.dart';
 import '../features/admin/offers_page.dart';
+import '../features/admin/phones_page.dart';
 import '../features/admin/products_page.dart';
 import '../features/admin/whatsapp_settings_page.dart';
 import '../features/admin/stock_movements_page.dart';
@@ -134,6 +135,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // أدوات مشتركة / إدارة
       GoRoute(path: '/products', builder: (_, _) => const ProductsPage()),
+      GoRoute(path: '/phones', builder: (_, _) => const PhonesPage()),
       GoRoute(path: '/offers', builder: (_, _) => const OffersPage()),
       GoRoute(
         path: '/whatsapp-settings',

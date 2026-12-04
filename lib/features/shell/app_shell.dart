@@ -42,63 +42,67 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-
-  void _openDropdownMenu(BuildContext shellContext, String currentLocation) {
-    HapticFeedback.lightImpact();
-    showGeneralDialog(
-      context: shellContext,
-      barrierDismissible: true,
-      barrierLabel: 'إغلاق القائمة',
-      barrierColor: AppColors.scrim.withValues(alpha: 0.35),
-      transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return SafeArea(
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                top: kToolbarHeight + 4,
-                start: 8,
-                end: 8,
-                bottom: 12,
-              ),
-              child: Material(
-                color: AppColors.transparent,
-                child: AppDropdownMenuCard(
-                  currentLocation: currentLocation,
-                  onNavigate: (path, {bool push = false}) {
-                    Navigator.of(dialogContext).pop();
-                    if (shellContext.mounted) {
-                      if (push) {
-                        shellContext.push(path);
-                      } else {
-                        shellContext.go(path);
-                      }
+/// يفتح القائمة المنسدلة الذكية من أي صفحة داخل التطبيق.
+void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
+  HapticFeedback.lightImpact();
+  showGeneralDialog(
+    context: shellContext,
+    barrierDismissible: true,
+    barrierLabel: 'إغلاق القائمة',
+    barrierColor: AppColors.scrim.withValues(alpha: 0.35),
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      return SafeArea(
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              top: kToolbarHeight + 4,
+              start: 8,
+              end: 8,
+              bottom: 12,
+            ),
+            child: Material(
+              color: AppColors.transparent,
+              child: AppDropdownMenuCard(
+                currentLocation: currentLocation,
+                onNavigate: (path, {bool push = false}) {
+                  Navigator.of(dialogContext).pop();
+                  if (shellContext.mounted) {
+                    if (push) {
+                      shellContext.push(path);
+                    } else {
+                      shellContext.go(path);
                     }
-                  },
-                ),
+                  }
+                },
               ),
             ),
           ),
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, -0.06),
-            end: Offset.zero,
-          ).animate(curved),
-          child: FadeTransition(opacity: curved, child: child),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+    transitionBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, -0.06),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(opacity: curved, child: child),
+      );
+    },
+  );
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  void _openDropdownMenu(BuildContext shellContext, String currentLocation) =>
+      openAppDropdownMenu(shellContext, currentLocation);
 
   @override
   Widget build(BuildContext context) {
@@ -319,7 +323,8 @@ class _CustomerBottomBar extends ConsumerWidget {
     final isCart = location == '/customer-cart';
     final isWarranty = location == '/warranty-check';
 
-    final pendingCount = ref
+    final pendingCount =
+        ref
             .watch(invoiceRequestsProvider)
             .valueOrNull
             ?.where((r) => r.status == InvoiceRequestStatus.pending)
@@ -336,10 +341,7 @@ class _CustomerBottomBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: CustomerColors.card(context),
         border: Border(
-          top: BorderSide(
-            color: CustomerColors.border(context),
-            width: 0.9,
-          ),
+          top: BorderSide(color: CustomerColors.border(context), width: 0.9),
         ),
       ),
       child: SafeArea(
@@ -494,7 +496,9 @@ class _CustomerNavItem extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: CustomerText.fontFamily,
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: color,
                       height: 1.2,
                     ),
@@ -914,6 +918,15 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     final isCustomer = profile?.isCustomer ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    if (isCustomer) {
+      return _CustomerDropdownMenuCard(
+        profile: profile,
+        currentLocation: location,
+        unread: unread,
+        onNavigate: _navigate,
+      );
+    }
+
     final homeRoutes = isAdmin ? _adminHomeRoutes : _distributorHomeRoutes;
 
     return Container(
@@ -957,7 +970,8 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                         ? Icons.storefront_rounded
                         : Icons.dashboard_rounded,
                     title: isCustomer ? 'المتجر' : 'الرئيسية',
-                    isSelected: location == '/home' ||
+                    isSelected:
+                        location == '/home' ||
                         location == '/dashboard' ||
                         location == '/customer-home',
                     onTap: () => _navigate(
@@ -1001,6 +1015,12 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       onTap: () => _navigate('/printer', push: true),
                     ),
                   if (isAdmin) ...[
+                    _CompactDrawerTile(
+                      icon: Icons.smartphone_outlined,
+                      title: 'الجوالات',
+                      isSelected: location == '/phones',
+                      onTap: () => _navigate('/phones', push: true),
+                    ),
                     _CompactDrawerTile(
                       icon: Icons.local_offer_outlined,
                       title: 'العروض والتخفيضات',
@@ -1451,6 +1471,378 @@ class _DropdownMenuFooter extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// القائمة المنسدلة للعميل بنفس نمط المتجر العصري:
+/// تدرج برتقالي علوي مع شعار وهوية العميل + قائمة بيضاء نظيفة + زر خروج أنيق.
+class _CustomerDropdownMenuCard extends ConsumerWidget {
+  const _CustomerDropdownMenuCard({
+    required this.profile,
+    required this.currentLocation,
+    required this.unread,
+    required this.onNavigate,
+  });
+
+  final Profile? profile;
+  final String currentLocation;
+  final int unread;
+  final void Function(String path, {bool push}) onNavigate;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = CustomerColors.isDark(context);
+    final customerCtx = ref.watch(customerLineContextProvider).valueOrNull;
+    final shopName = customerCtx?.shop?.name.trim();
+    final name = profile?.displayName ?? 'العميل';
+    final initial = name.trim().isNotEmpty ? name.trim().characters.first : 'ع';
+
+    final pendingCount = ref
+            .watch(invoiceRequestsProvider)
+            .valueOrNull
+            ?.where((r) => r.status == InvoiceRequestStatus.pending)
+            .length ??
+        0;
+
+    final cartMap = ref.watch(customerCartProvider);
+    final cartCount = customerCtx != null
+        ? CustomerCartSummary.fromStock(cartMap, customerCtx.stock).totalUnits
+        : cartMap.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
+
+    return Container(
+      width: 240,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.68,
+      ),
+      decoration: BoxDecoration(
+        color: CustomerColors.card(context),
+        borderRadius: CustomerRadius.borderLg,
+        border: Border.all(color: CustomerColors.border(context), width: 0.9),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: CustomerRadius.borderLg,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // الترويسة البرتقالية المتدرجة المدمجة
+            Container(
+              padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: isDark
+                      ? const [Color(0xFF9A3412), Color(0xFF431407)]
+                      : const [Color(0xFFF97316), Color(0xFFFB923C)],
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      const Expanded(
+                        child: Text(
+                          'الجملاني للاتصالات',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: CustomerText.fontFamily,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.of(context).pop(),
+                        borderRadius: CustomerRadius.borderPill,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.22),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          initial,
+                          style: const TextStyle(
+                            fontFamily: CustomerText.fontFamily,
+                            color: CustomerColors.brandOrangeDark,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: CustomerText.fontFamily,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              (shopName != null && shopName.isNotEmpty)
+                                  ? shopName
+                                  : 'حساب عميل',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: CustomerText.fontFamily,
+                                fontSize: 10.5,
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // عناصر القائمة البيضاء النظيفة
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 6,
+                ),
+                children: [
+                  _CustomerMenuTile(
+                    icon: Icons.storefront_rounded,
+                    title: 'المتجر',
+                    isSelected: currentLocation == '/customer-home',
+                    onTap: () => onNavigate('/customer-home'),
+                  ),
+                  _CustomerMenuTile(
+                    icon: Icons.receipt_long_rounded,
+                    title: 'طلباتي',
+                    badgeText: pendingCount > 0 ? '$pendingCount' : null,
+                    badgeColor: CustomerColors.navyMid,
+                    isSelected: currentLocation == '/customer-requests',
+                    onTap: () => onNavigate('/customer-requests'),
+                  ),
+                  _CustomerMenuTile(
+                    icon: Icons.shopping_cart_rounded,
+                    title: 'سلة التسوق',
+                    badgeText: cartCount > 0 ? '$cartCount' : null,
+                    badgeColor: CustomerColors.brandOrange,
+                    isSelected: currentLocation == '/customer-cart',
+                    onTap: () => onNavigate('/customer-cart'),
+                  ),
+                  _CustomerMenuTile(
+                    icon: Icons.notifications_rounded,
+                    title: 'التنبيهات',
+                    badgeText: unread > 0 ? '$unread' : null,
+                    badgeColor: CustomerColors.danger,
+                    isSelected: currentLocation == '/notifications',
+                    onTap: () => onNavigate('/notifications', push: true),
+                  ),
+                  _CustomerMenuTile(
+                    icon: Icons.qr_code_scanner_rounded,
+                    title: 'فحص حالة الضمان',
+                    isSelected: currentLocation == '/warranty-check',
+                    onTap: () => onNavigate('/warranty-check'),
+                  ),
+                  _CustomerMenuTile(
+                    icon: isDark
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
+                    title: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
+                    isSelected: false,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref.read(themeModeProvider.notifier).toggle();
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            // تذييل القائمة وزر تسجيل الخروج
+            Container(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              decoration: BoxDecoration(
+                color: CustomerColors.canvas(context),
+                border: Border(
+                  top: BorderSide(color: CustomerColors.border(context)),
+                ),
+              ),
+              child: CustomerButton(
+                label: 'تسجيل الخروج',
+                icon: Icons.logout_rounded,
+                variant: CustomerButtonVariant.danger,
+                height: 34,
+                fontSize: 11.5,
+                isFullWidth: true,
+                onPressed: () async {
+                  final confirm = await AppFeedback.confirm(
+                    context,
+                    title: 'تسجيل الخروج',
+                    message: 'هل تريد تسجيل الخروج من حسابك؟',
+                    confirmLabel: 'تأكيد الخروج',
+                    destructive: true,
+                  );
+                  if (!confirm) return;
+                  final authNotifier = ref.read(
+                    authControllerProvider.notifier,
+                  );
+                  if (context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                  try {
+                    await authNotifier.signOut();
+                  } catch (e) {
+                    debugPrint('Sign out error: $e');
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerMenuTile extends StatelessWidget {
+  const _CustomerMenuTile({
+    required this.icon,
+    required this.title,
+    required this.isSelected,
+    required this.onTap,
+    this.badgeText,
+    this.badgeColor = CustomerColors.brandOrange,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final String? badgeText;
+  final Color badgeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = isSelected
+        ? CustomerColors.primaryText(context)
+        : CustomerColors.textPrimary(context);
+    final iconCol = isSelected
+        ? CustomerColors.brandOrange
+        : CustomerColors.textSecondary(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: isSelected
+            ? CustomerColors.primarySoft(context)
+            : Colors.transparent,
+        borderRadius: CustomerRadius.borderSm,
+        child: InkWell(
+          borderRadius: CustomerRadius.borderSm,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6.5),
+            child: Row(
+              children: [
+                Icon(icon, size: 17, color: iconCol),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: CustomerText.fontFamily,
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                ),
+                if (badgeText != null && badgeText!.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      borderRadius: CustomerRadius.borderPill,
+                    ),
+                    child: Text(
+                      badgeText!,
+                      style: const TextStyle(
+                        fontFamily: CustomerText.fontFamily,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

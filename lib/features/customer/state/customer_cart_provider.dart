@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/catalog_models.dart';
+import '../../../data/models/sales_models.dart';
 
 /// عنصر واحد داخل سلة التسوق مع ربطه ببيانات المخزون الفعلية.
 class CustomerCartLine {
@@ -131,4 +132,18 @@ class CustomerCartNotifier extends Notifier<Map<String, int>> {
 final customerCartProvider =
     NotifierProvider<CustomerCartNotifier, Map<String, int>>(
   CustomerCartNotifier.new,
+);
+
+/// يحمل آخر طلب فاتورة أرسله العميل لإتاحة طباعته مباشرة كـ PDF فور الإرسال.
+class RecentSubmittedRequestNotifier extends Notifier<InvoiceRequest?> {
+  @override
+  InvoiceRequest? build() => null;
+
+  void set(InvoiceRequest request) => state = request;
+  void clear() => state = null;
+}
+
+final recentSubmittedRequestProvider =
+    NotifierProvider<RecentSubmittedRequestNotifier, InvoiceRequest?>(
+  RecentSubmittedRequestNotifier.new,
 );

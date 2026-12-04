@@ -12,6 +12,7 @@ import 'package:masar/data/models/sales_models.dart';
 import 'package:masar/data/models/user_models.dart';
 import 'package:masar/data/repositories/catalog_repository.dart';
 import 'package:masar/data/repositories/sales_repository.dart';
+import 'package:masar/data/services/invoice_pdf_service.dart';
 import 'package:masar/features/customer/customer_cart_page.dart';
 import 'package:masar/features/customer/customer_home_page.dart';
 import 'package:masar/features/customer/customer_requests_page.dart';
@@ -61,11 +62,7 @@ const _customerProfile = Profile(
   isActive: true,
 );
 
-const _testShop = Shop(
-  id: 'shop-1',
-  name: 'متجر النور',
-  previousDebt: 0,
-);
+const _testShop = Shop(id: 'shop-1', name: 'متجر النور', previousDebt: 0);
 
 const _testLine = DistributionLine(
   id: 'line-1',
@@ -213,6 +210,26 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
         customerLineContextProvider.overrideWith((ref) async => ctx),
         invoiceRequestsProvider.overrideWith((ref) async => requests),
         activeOfferProvider.overrideWith((ref) async => null),
+        activePhonesProvider.overrideWith(
+          (ref) async => const [
+            PhoneItem(
+              id: 'ph-1',
+              brand: 'Samsung',
+              modelName: 'Galaxy A55',
+              price: 350,
+              ram: '8GB',
+              storage: '256GB',
+            ),
+            PhoneItem(
+              id: 'ph-2',
+              brand: 'Apple',
+              modelName: 'iPhone 15',
+              price: 820,
+              ram: '6GB',
+              storage: '128GB',
+            ),
+          ],
+        ),
         unreadNotificationsProvider.overrideWith((ref) async => 3),
         salesRepositoryProvider.overrideWithValue(fakeSales),
         catalogRepositoryProvider.overrideWithValue(fakeCatalog),
@@ -232,7 +249,9 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
   if (initialCart.isNotEmpty) {
     for (final entry in initialCart.entries) {
       final row = _sampleStock.firstWhere((r) => r.productId == entry.key);
-      container.read(customerCartProvider.notifier).setQuantity(row, entry.value);
+      container
+          .read(customerCartProvider.notifier)
+          .setQuantity(row, entry.value);
     }
     await tester.pumpAndSettle();
   }
@@ -271,13 +290,14 @@ void main() {
   testWidgets(
     'store page shows header, search, categories, 2-col cards and adds to cart',
     (tester) async {
-      await _pumpCustomerRouterApp(tester);
+      await _pumpCustomerRouterApp(tester, requests: _sampleRequests);
 
-      // الهيدر
+      // الهيدر وعدم وجود قسم الأكثر طلباً
       expect(find.text('الجملاني للاتصالات'), findsOneWidget);
       expect(find.text('متجر النور'), findsOneWidget);
       expect(find.text('+125.00'), findsOneWidget);
       expect(find.text('3'), findsOneWidget); // عداد الإشعارات
+      expect(find.text('الأكثر طلباً'), findsNothing);
 
       // التصنيفات (التمرير الأفقي لإظهار جميع التصنيفات)
       for (final cat in ['الكل', 'MB3', 'بور', 'حامل جوال']) {
@@ -323,19 +343,59 @@ void main() {
     },
   );
 
+  testWidgets('top header, search and categories remain pinned while scrolling', (
+    tester,
+  ) async {
+    await _pumpCustomerRouterApp(tester, requests: _sampleRequests);
+
+    final initialTitleTop = tester.getTopLeft(find.text('الجملاني للاتصالات')).dy;
+    final initialCatTop = tester.getTopLeft(find.text('الكل')).dy;
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -350));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الجملاني للاتصالات'), findsOneWidget);
+    expect(find.text('الكل'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('الجملاني للاتصالات')).dy, initialTitleTop);
+    expect(tester.getTopLeft(find.text('الكل')).dy, initialCatTop);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('store page fits narrow phone (320px) without overflow', (
     tester,
   ) async {
-    await _pumpCustomerRouterApp(
-      tester,
-      surfaceSize: const Size(320, 720),
-    );
+    await _pumpCustomerRouterApp(tester, surfaceSize: const Size(320, 720));
 
     expect(find.text('الجملاني للاتصالات'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tapping product card opens detail page and syncs cart', (
+  testWidgets('phones tab displays compact excel-like table', (tester) async {
+    await _pumpCustomerRouterApp(tester);
+
+    expect(find.byKey(const Key('customer-section-menu')), findsOneWidget);
+    expect(find.text('أكسسوارات'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('customer-section-menu')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('جوالات').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('الماركة'), findsOneWidget);
+    expect(find.text('اسم الجوال'), findsOneWidget);
+    expect(find.text('الرام'), findsOneWidget);
+    expect(find.text('الذاكرة'), findsOneWidget);
+    expect(find.text('السعر'), findsOneWidget);
+
+    expect(find.text('Samsung'), findsWidgets);
+    expect(find.text('Galaxy A55'), findsOneWidget);
+    expect(find.text('8GB'), findsOneWidget);
+    expect(find.text('256GB'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tapping product card opens transparent preview and syncs cart', (
     tester,
   ) async {
     await _pumpCustomerRouterApp(tester);
@@ -344,12 +404,49 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CustomerProductDetailPage), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(find.text('تفاصيل المنتج'), findsOneWidget);
     expect(find.text('شحن سريع PD'), findsOneWidget);
+    expect(find.text('عرض ثلاثي الأبعاد'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.zoom_in_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.zoom_out_rounded), findsOneWidget);
 
     await tester.tap(find.text('أضف إلى السلة'));
     await tester.pumpAndSettle();
     expect(find.text('1'), findsWidgets);
+
+    await tester.tap(find.byTooltip('إغلاق'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomerProductDetailPage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('product preview shows 3D button when model3dUrl exists', (
+    tester,
+  ) async {
+    await _pumpCustomerRouterApp(tester);
+    final ctx = tester.element(find.byType(CustomerHomePage));
+
+    const rowWith3d = VehicleStockRow(
+      id: 'vs-3d',
+      vehicleId: 'veh-1',
+      productId: 'prod-3d',
+      quantity: 4,
+      productName: 'حامل ثلاثي الأبعاد',
+      sku: 'SKU-3D',
+      minStock: 1,
+      model3dUrl: 'https://example.com/stand.glb',
+      defaultPrice: 25.0,
+    );
+
+    CustomerProductDetailPage.open(ctx, rowWith3d);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CustomerProductDetailPage), findsOneWidget);
+    expect(find.text('عرض ثلاثي الأبعاد'), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -401,6 +498,9 @@ void main() {
         {'product_id': 'prod-2', 'quantity': 2},
       ]);
       expect(find.byType(CustomerRequestsPage), findsOneWidget);
+      expect(find.textContaining('تم استلام طلب الفاتورة'), findsOneWidget);
+      expect(find.text('طباعة الفاتورة'), findsOneWidget);
+      expect(find.text('مشاركة PDF'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -427,6 +527,7 @@ void main() {
     expect(find.text('طلب #ABCDEF'), findsOneWidget);
     expect(find.text('قيد الانتظار'), findsWidgets);
     expect(find.text('1 أصناف · 2 قطعة'), findsOneWidget);
+    expect(find.text('طباعة PDF'), findsOneWidget);
 
     await tester.tap(find.text('طلب #ABCDEF'));
     await tester.pumpAndSettle();
@@ -434,66 +535,124 @@ void main() {
     expect(find.text('التوصيل صباحاً'), findsOneWidget);
     expect(find.text('تعديل الطلب'), findsOneWidget);
     expect(find.text('إلغاء الطلب'), findsOneWidget);
+    expect(find.text('مشاركة PDF'), findsOneWidget);
+    expect(find.text('طباعة الفاتورة'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('warranty check handles all four result states and invalid input', (
-    tester,
-  ) async {
-    final catalogRepo = _FakeCatalogRepository();
-    await _pumpCustomerRouterApp(
-      tester,
-      initialLocation: '/warranty-check',
-      catalogRepo: catalogRepo,
+  test('InvoicePdfService generates valid PDF bytes for customer invoice request', () async {
+    const req = InvoiceRequest(
+      id: 'req-pdf-01',
+      shopId: 'shop-1',
+      customerId: 'cust-1',
+      status: InvoiceRequestStatus.pending,
+      shopName: 'محل النور للاتصالات',
+      items: [
+        InvoiceRequestItem(
+          id: 'ri-pdf',
+          requestId: 'req-pdf-01',
+          productId: 'prod-2',
+          productName: 'باور بنك 20000mAh',
+          quantity: 2,
+          unitPrice: 30.0,
+        ),
+      ],
     );
 
-    expect(find.text('التحقق من ضمان المنتج'), findsOneWidget);
-    expect(find.text('تشغيل الكاميرا'), findsOneWidget);
-
-    // 1. بيانات غير صحيحة (حقل فارغ)
-    await tester.tap(find.text('فحص'));
-    await tester.pumpAndSettle();
-    expect(find.text('بيانات غير صحيحة'), findsOneWidget);
-
-    // 2. المنتج مشمول بالضمان
-    catalogRepo.nextWarrantyResult = WarrantyCheckResult(
-      found: true,
-      hasWarranty: true,
-      isValid: true,
-      productName: 'مشغل MB3 بلوتوث',
-      barcode: '111000111',
-      warrantyExpiresAt: DateTime.now().add(const Duration(days: 30)),
-      note: 'ضمان استبدال فوري',
+    final inv = Invoice(
+      id: req.id,
+      distributorId: '',
+      shopId: req.shopId,
+      status: InvoiceStatus.draft,
+      subtotal: req.estimatedTotal,
+      discount: 0,
+      total: req.estimatedTotal,
+      paymentStatus: PaymentStatus.unpaid,
+      paidAmount: 0,
+      remainingAmount: req.estimatedTotal,
+      shopName: req.shopName,
+      createdAt: DateTime(2026, 12, 4, 17, 50),
+      items: req.items
+          .map(
+            (e) => InvoiceItem(
+              id: e.id,
+              invoiceId: req.id,
+              productId: e.productId,
+              productName: e.productName,
+              quantity: e.quantity,
+              unitPrice: e.unitPrice,
+              lineTotal: e.lineTotal,
+            ),
+          )
+          .toList(),
     );
-    await tester.enterText(find.byType(TextField), '111000111');
-    await tester.tap(find.text('فحص'));
-    await tester.pumpAndSettle();
-    expect(find.text('المنتج مشمول بالضمان'), findsOneWidget);
-    expect(find.text('الضمان ساري المفعول'), findsOneWidget);
-    expect(find.text('ضمان استبدال فوري'), findsOneWidget);
 
-    // 3. المنتج غير مشمول بالضمان (منتهي)
-    catalogRepo.nextWarrantyResult = WarrantyCheckResult(
-      found: true,
-      hasWarranty: true,
-      isValid: false,
-      productName: 'مشغل MB3 بلوتوث',
-      barcode: '111000111',
-      warrantyExpiresAt: DateTime(2024, 1, 1),
+    final bytes = await InvoicePdfService.buildInvoicePdf(
+      invoice: inv,
+      usdSypRate: 15000,
     );
-    await tester.tap(find.text('فحص'));
-    await tester.pumpAndSettle();
-    expect(find.text('المنتج غير مشمول بالضمان'), findsOneWidget);
-    expect(find.text('انتهت مدة الضمان المسجلة لهذا المنتج'), findsOneWidget);
-
-    // 4. المنتج غير موجود
-    catalogRepo.nextWarrantyResult = const WarrantyCheckResult(found: false);
-    await tester.enterText(find.byType(TextField), 'UNKNOWN-999');
-    await tester.tap(find.text('فحص'));
-    await tester.pumpAndSettle();
-    expect(find.text('المنتج غير موجود'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(bytes.length, greaterThan(500));
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
   });
+
+  testWidgets(
+    'warranty check handles all four result states and invalid input',
+    (tester) async {
+      final catalogRepo = _FakeCatalogRepository();
+      await _pumpCustomerRouterApp(
+        tester,
+        initialLocation: '/warranty-check',
+        catalogRepo: catalogRepo,
+      );
+
+      expect(find.text('التحقق من ضمان المنتج'), findsOneWidget);
+      expect(find.text('تشغيل الكاميرا'), findsOneWidget);
+
+      // 1. بيانات غير صحيحة (حقل فارغ)
+      await tester.tap(find.text('فحص'));
+      await tester.pumpAndSettle();
+      expect(find.text('بيانات غير صحيحة'), findsOneWidget);
+
+      // 2. المنتج مشمول بالضمان
+      catalogRepo.nextWarrantyResult = WarrantyCheckResult(
+        found: true,
+        hasWarranty: true,
+        isValid: true,
+        productName: 'مشغل MB3 بلوتوث',
+        barcode: '111000111',
+        warrantyExpiresAt: DateTime.now().add(const Duration(days: 30)),
+        note: 'ضمان استبدال فوري',
+      );
+      await tester.enterText(find.byType(TextField), '111000111');
+      await tester.tap(find.text('فحص'));
+      await tester.pumpAndSettle();
+      expect(find.text('المنتج مشمول بالضمان'), findsOneWidget);
+      expect(find.text('الضمان ساري المفعول'), findsOneWidget);
+      expect(find.text('ضمان استبدال فوري'), findsOneWidget);
+
+      // 3. المنتج غير مشمول بالضمان (منتهي)
+      catalogRepo.nextWarrantyResult = WarrantyCheckResult(
+        found: true,
+        hasWarranty: true,
+        isValid: false,
+        productName: 'مشغل MB3 بلوتوث',
+        barcode: '111000111',
+        warrantyExpiresAt: DateTime(2024, 1, 1),
+      );
+      await tester.tap(find.text('فحص'));
+      await tester.pumpAndSettle();
+      expect(find.text('المنتج غير مشمول بالضمان'), findsOneWidget);
+      expect(find.text('انتهت مدة الضمان المسجلة لهذا المنتج'), findsOneWidget);
+
+      // 4. المنتج غير موجود
+      catalogRepo.nextWarrantyResult = const WarrantyCheckResult(found: false);
+      await tester.enterText(find.byType(TextField), 'UNKNOWN-999');
+      await tester.tap(find.text('فحص'));
+      await tester.pumpAndSettle();
+      expect(find.text('المنتج غير موجود'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('bottom navigation bar switches cleanly across all 4 tabs', (
     tester,
@@ -507,5 +666,26 @@ void main() {
     }
 
     expect(find.byType(CustomerHomePage), findsOneWidget);
+  });
+
+  testWidgets('customer dropdown menu uses matching orange-and-white style', (
+    tester,
+  ) async {
+    await _pumpCustomerRouterApp(
+      tester,
+      initialLocation: '/customer-home',
+      requests: _sampleRequests,
+      initialCart: {'prod-1': 2},
+    );
+
+    await tester.tap(find.byTooltip('فتح القائمة الجانبية'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('محل النور للاتصالات'), findsOneWidget);
+    expect(find.text('سلة التسوق'), findsOneWidget);
+    expect(find.text('التنبيهات'), findsOneWidget);
+    expect(find.text('فحص حالة الضمان'), findsOneWidget);
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

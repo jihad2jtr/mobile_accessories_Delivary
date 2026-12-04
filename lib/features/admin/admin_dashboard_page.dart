@@ -380,6 +380,13 @@ class _QuickGrid extends StatelessWidget {
         onTap: () => context.push('/products'),
       ),
       _QuickGridItemData(
+        icon: Icons.smartphone_outlined,
+        label: 'الجوالات',
+        color: AppColors.primary,
+        subtitle: 'الأسعار والمواصفات',
+        onTap: () => context.push('/phones'),
+      ),
+      _QuickGridItemData(
         icon: Icons.swap_vert_circle_outlined,
         label: 'حركات المخزون',
         color: AppColors.primary,

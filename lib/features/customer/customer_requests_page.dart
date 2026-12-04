@@ -7,11 +7,12 @@ import '../../core/errors/app_error.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
-import '../../data/services/invoice_pdf_service.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../shell/app_shell.dart';
 import 'design/customer_design_system.dart';
+import 'state/customer_cart_provider.dart';
+import 'widgets/customer_invoice_pdf_actions.dart';
 
 /// صفحة طلباتي للعميل:
 /// عرض جميع الطلبات في بطاقات منظمة مع تصفية حسب الحالة،
@@ -35,6 +36,7 @@ class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(invoiceRequestsProvider);
+    final recentSubmitted = ref.watch(recentSubmittedRequestProvider);
     final ctxVal = ref.watch(customerLineContextProvider).valueOrNull;
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
 
@@ -81,8 +83,18 @@ class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
+                    if (recentSubmitted != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                        child: _SubmittedInvoicePrintBanner(
+                          req: recentSubmitted,
+                          onDismiss: () => ref
+                              .read(recentSubmittedRequestProvider.notifier)
+                              .clear(),
+                        ),
+                      ),
                     SizedBox(
-                      height: MediaQuery.sizeOf(context).height * 0.68,
+                      height: MediaQuery.sizeOf(context).height * 0.62,
                       child: CustomerStateView.empty(
                         icon: Icons.receipt_long_outlined,
                         title: 'لا توجد طلبات حتى الآن',
@@ -104,6 +116,18 @@ class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
               return CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
+                  if (recentSubmitted != null)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                        child: _SubmittedInvoicePrintBanner(
+                          req: recentSubmitted,
+                          onDismiss: () => ref
+                              .read(recentSubmittedRequestProvider.notifier)
+                              .clear(),
+                        ),
+                      ),
+                    ),
                   // شريط تصفية الحالات
                   SliverToBoxAdapter(
                     child: Padding(
@@ -389,7 +413,7 @@ class _OrderCard extends StatelessWidget {
 
           const Divider(height: 18),
 
-          // الصف السفلي: عدد المنتجات + الإجمالي + زر التفاصيل
+          // الصف السفلي: عدد المنتجات + الإجمالي + زر طباعة PDF وزر التفاصيل
           Row(
             children: [
               Expanded(
@@ -413,30 +437,41 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: CustomerColors.surfaceSubtle(context),
-                  borderRadius: CustomerRadius.borderSm,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              Flexible(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.end,
                   children: [
-                    Text(
-                      'التفاصيل',
-                      style: CustomerText.caption(context).copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: CustomerColors.textPrimary(context),
+                    if (req.status != InvoiceRequestStatus.rejected)
+                      CustomerPdfQuickPrintButton(req: req),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_left_rounded,
-                      size: 16,
-                      color: CustomerColors.textPrimary(context),
+                      decoration: BoxDecoration(
+                        color: CustomerColors.surfaceSubtle(context),
+                        borderRadius: CustomerRadius.borderSm,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'التفاصيل',
+                            style: CustomerText.caption(context).copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: CustomerColors.textPrimary(context),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_left_rounded,
+                            size: 16,
+                            color: CustomerColors.textPrimary(context),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -674,10 +709,9 @@ class _OrderDetailsSheet extends StatelessWidget {
                   ],
                 ),
               ],
-              if (req.status == InvoiceRequestStatus.converted ||
-                  req.invoiceId != null) ...[
-                const SizedBox(height: 14),
-                _CustomerPdfActions(req: req),
+              if (req.status != InvoiceRequestStatus.rejected) ...[
+                const SizedBox(height: 12),
+                CustomerPdfActionsBar(req: req),
               ],
             ],
           ),
@@ -687,102 +721,77 @@ class _OrderDetailsSheet extends StatelessWidget {
   }
 }
 
-class _CustomerPdfActions extends ConsumerStatefulWidget {
-  const _CustomerPdfActions({required this.req});
+class _SubmittedInvoicePrintBanner extends StatelessWidget {
+  const _SubmittedInvoicePrintBanner({
+    required this.req,
+    required this.onDismiss,
+  });
 
   final InvoiceRequest req;
-
-  @override
-  ConsumerState<_CustomerPdfActions> createState() =>
-      _CustomerPdfActionsState();
-}
-
-class _CustomerPdfActionsState extends ConsumerState<_CustomerPdfActions> {
-  bool _busy = false;
-
-  Future<Invoice> _resolveInvoice() async {
-    if (widget.req.invoiceId != null) {
-      try {
-        final inv = await ref
-            .read(salesRepositoryProvider)
-            .getInvoice(widget.req.invoiceId!);
-        if (inv != null) return inv;
-      } catch (_) {
-        // نستخدم بيانات الطلب كبديل إذا تعذر جلب الفاتورة
-      }
-    }
-    return Invoice(
-      id: widget.req.invoiceId ?? widget.req.id,
-      distributorId: widget.req.distributorId ?? '',
-      shopId: widget.req.shopId,
-      status: InvoiceStatus.approved,
-      subtotal: widget.req.estimatedTotal,
-      discount: 0,
-      total: widget.req.estimatedTotal,
-      paymentStatus: PaymentStatus.unpaid,
-      paidAmount: 0,
-      remainingAmount: widget.req.estimatedTotal,
-      shopName: widget.req.shopName,
-      notes: widget.req.notes,
-      createdAt: widget.req.createdAt,
-      items: widget.req.items
-          .map(
-            (e) => InvoiceItem(
-              id: e.id,
-              invoiceId: widget.req.invoiceId ?? widget.req.id,
-              productId: e.productId,
-              productName: e.productName,
-              quantity: e.quantity,
-              unitPrice: e.unitPrice,
-              lineTotal: e.lineTotal,
-            ),
-          )
-          .toList(),
-    );
-  }
-
-  Future<void> _export({required bool share}) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final inv = await _resolveInvoice();
-      final rate = ref.read(usdSypRateProvider).valueOrNull ??
-          await ref.read(usdSypRateProvider.future);
-      if (share) {
-        await InvoicePdfService.shareInvoicePdf(inv, usdSypRate: rate);
-      } else {
-        await InvoicePdfService.printInvoice(inv, usdSypRate: rate);
-      }
-    } catch (e) {
-      if (mounted) AppFeedback.fromError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: CustomerButton(
-            label: 'مشاركة PDF',
-            icon: Icons.picture_as_pdf_outlined,
-            variant: CustomerButtonVariant.outline,
-            isLoading: _busy,
-            onPressed: _busy ? null : () => _export(share: true),
-          ),
+    final code = CustomerInvoicePdfHelper.shortCodeForId(req.id);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: CustomerColors.card(context),
+        borderRadius: CustomerRadius.borderLg,
+        border: Border.all(
+          color: CustomerColors.brandOrange.withValues(alpha: 0.45),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: CustomerButton(
-            label: 'طباعة الفاتورة',
-            icon: Icons.print_outlined,
-            isLoading: _busy,
-            onPressed: _busy ? null : () => _export(share: false),
+        boxShadow: CustomerShadows.card(context),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: CustomerColors.successBg(context),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: CustomerColors.successColor(context),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'تم استلام طلب الفاتورة #$code',
+                      style: CustomerText.cardTitle(context),
+                    ),
+                    Text(
+                      'بإجمالي ${Fmt.moneyWithCurrency(req.estimatedTotal)} · جاهزة للطباعة أو المشاركة بصيغة PDF',
+                      style: CustomerText.caption(context),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'إخفاء',
+                onPressed: onDismiss,
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: CustomerColors.textMuted(context),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          CustomerPdfActionsBar(req: req, compact: true),
+        ],
+      ),
     );
   }
 }

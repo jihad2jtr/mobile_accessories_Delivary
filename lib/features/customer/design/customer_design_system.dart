@@ -136,22 +136,14 @@ class CustomerShadows {
   static List<BoxShadow> card(BuildContext context) {
     if (CustomerColors.isDark(context)) return const [];
     return const [
-      BoxShadow(
-        color: Color(0x0A0F172A),
-        blurRadius: 10,
-        offset: Offset(0, 2),
-      ),
+      BoxShadow(color: Color(0x0A0F172A), blurRadius: 10, offset: Offset(0, 2)),
     ];
   }
 
   static List<BoxShadow> subtle(BuildContext context) {
     if (CustomerColors.isDark(context)) return const [];
     return const [
-      BoxShadow(
-        color: Color(0x060F172A),
-        blurRadius: 6,
-        offset: Offset(0, 1),
-      ),
+      BoxShadow(color: Color(0x060F172A), blurRadius: 6, offset: Offset(0, 1)),
     ];
   }
 }
@@ -257,10 +249,7 @@ class CustomerCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: resolvedColor,
         borderRadius: radius,
-        border: Border.all(
-          color: resolvedBorder,
-          width: selected ? 1.2 : 0.9,
-        ),
+        border: Border.all(color: resolvedBorder, width: selected ? 1.2 : 0.9),
         boxShadow: CustomerShadows.card(context),
       ),
       clipBehavior: Clip.antiAlias,
@@ -427,7 +416,7 @@ class CustomerButton extends StatelessWidget {
   }
 }
 
-/// شريط بحث احترافي بحواف ناعمة وأيقونة بحث واضحة.
+/// شريط بحث أبيض بارز بحواف دائرية ناعمة (أسلوب أمازون).
 class CustomerSearchBar extends StatelessWidget {
   const CustomerSearchBar({
     super.key,
@@ -435,12 +424,14 @@ class CustomerSearchBar extends StatelessWidget {
     required this.hintText,
     required this.onChanged,
     this.onClear,
+    this.trailing,
   });
 
   final TextEditingController controller;
   final String hintText;
   final ValueChanged<String> onChanged;
   final VoidCallback? onClear;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -449,72 +440,83 @@ class CustomerSearchBar extends StatelessWidget {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: CustomerColors.card(context),
-        borderRadius: CustomerRadius.borderMd,
-        border: Border.all(color: CustomerColors.border(context), width: 1),
-        boxShadow: CustomerShadows.subtle(context),
-      ),
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        textInputAction: TextInputAction.search,
-        style: TextStyle(
-          fontFamily: CustomerText.fontFamily,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-          color: CustomerColors.textPrimary(context),
+        color: CustomerColors.isDark(context)
+            ? CustomerColors.card(context)
+            : Colors.white,
+        borderRadius: CustomerRadius.borderPill,
+        border: Border.all(
+          color: CustomerColors.isDark(context)
+              ? CustomerColors.border(context)
+              : Colors.black.withValues(alpha: 0.08),
+          width: 0.8,
         ),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: TextStyle(
-            fontFamily: CustomerText.fontFamily,
-            fontSize: 13,
-            color: CustomerColors.textMuted(context),
-          ),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: OutlineInputBorder(
-            borderRadius: CustomerRadius.borderMd,
-            borderSide: const BorderSide(
-              color: CustomerColors.brandOrange,
-              width: 1.4,
+        boxShadow: CustomerShadows.card(context),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              textInputAction: TextInputAction.search,
+              style: TextStyle(
+                fontFamily: CustomerText.fontFamily,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                color: CustomerColors.textPrimary(context),
+              ),
+              decoration: InputDecoration(
+                hintText: hintText,
+                hintStyle: TextStyle(
+                  fontFamily: CustomerText.fontFamily,
+                  fontSize: 13,
+                  color: CustomerColors.textMuted(context),
+                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: CustomerColors.textPrimary(context),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 42,
+                  minHeight: 42,
+                ),
+                suffixIcon: hasText
+                    ? IconButton(
+                        tooltip: 'مسح البحث',
+                        onPressed: () {
+                          controller.clear();
+                          onChanged('');
+                          onClear?.call();
+                        },
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: CustomerColors.textMuted(context),
+                        ),
+                      )
+                    : null,
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 36,
+                ),
+              ),
             ),
           ),
-          filled: false,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 11,
-          ),
-          prefixIcon: Icon(
-            Icons.search_rounded,
-            size: 20,
-            color: CustomerColors.textMuted(context),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-          ),
-          suffixIcon: hasText
-              ? IconButton(
-                  tooltip: 'مسح البحث',
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                    onClear?.call();
-                  },
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 18,
-                    color: CustomerColors.textMuted(context),
-                  ),
-                )
-              : null,
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 38,
-            minHeight: 38,
-          ),
-        ),
+          if (trailing != null) ...[
+            trailing!,
+            const SizedBox(width: 6),
+          ],
+        ],
       ),
     );
   }
@@ -583,6 +585,7 @@ class CustomerProductImageBox extends StatelessWidget {
     this.size = 120,
     this.borderRadius = CustomerRadius.sm,
     this.padding = const EdgeInsets.all(8),
+    this.backgroundColor,
     this.onTap,
   });
 
@@ -590,13 +593,14 @@ class CustomerProductImageBox extends StatelessWidget {
   final double size;
   final double borderRadius;
   final EdgeInsetsGeometry padding;
+  final Color? backgroundColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final content = Container(
       decoration: BoxDecoration(
-        color: CustomerColors.imageWell(context),
+        color: backgroundColor ?? CustomerColors.imageWell(context),
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
           color: CustomerColors.borderSubtle(context),
@@ -738,11 +742,7 @@ class _StepperIconBtn extends StatelessWidget {
 
 /// عنوان الهيدر المدمج للعميل: اسم المتجر + اسم المحل.
 class CustomerStoreTitle extends StatelessWidget {
-  const CustomerStoreTitle({
-    super.key,
-    this.shopName,
-    this.pageTitle,
-  });
+  const CustomerStoreTitle({super.key, this.shopName, this.pageTitle});
 
   final String? shopName;
   final String? pageTitle;
@@ -899,19 +899,12 @@ class CustomerHeaderBalanceBadge extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: CustomerRadius.borderPill,
-            border: Border.all(
-              color: fg.withValues(alpha: 0.22),
-              width: 0.9,
-            ),
+            border: Border.all(color: fg.withValues(alpha: 0.22), width: 0.9),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                size: 14,
-                color: fg,
-              ),
+              Icon(Icons.account_balance_wallet_outlined, size: 14, color: fg),
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
@@ -960,9 +953,9 @@ class CustomerHeaderBalanceBadge extends StatelessWidget {
                 children: [
                   Text(
                     'الرصيد الحالي',
-                    style: CustomerText.body(dCtx).copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: CustomerText.body(
+                      dCtx,
+                    ).copyWith(fontWeight: FontWeight.w600),
                   ),
                   Text(
                     isDebt
@@ -1019,32 +1012,30 @@ class CustomerStateView extends StatelessWidget {
     String? actionLabel,
     IconData? actionIcon,
     VoidCallback? onAction,
-  }) =>
-      CustomerStateView._(
-        icon: icon,
-        iconColor: CustomerColors.brandOrange,
-        iconBg: CustomerColors.brandOrangeSoft,
-        title: title,
-        subtitle: subtitle,
-        actionLabel: actionLabel,
-        actionIcon: actionIcon,
-        onAction: onAction,
-      );
+  }) => CustomerStateView._(
+    icon: icon,
+    iconColor: CustomerColors.brandOrange,
+    iconBg: CustomerColors.brandOrangeSoft,
+    title: title,
+    subtitle: subtitle,
+    actionLabel: actionLabel,
+    actionIcon: actionIcon,
+    onAction: onAction,
+  );
 
   factory CustomerStateView.error({
     required String message,
     VoidCallback? onRetry,
-  }) =>
-      CustomerStateView._(
-        icon: Icons.cloud_off_rounded,
-        iconColor: CustomerColors.danger,
-        iconBg: AppColors.dangerSoft,
-        title: 'تعذر تحميل البيانات',
-        subtitle: message,
-        actionLabel: onRetry != null ? 'إعادة المحاولة' : null,
-        actionIcon: Icons.refresh_rounded,
-        onAction: onRetry,
-      );
+  }) => CustomerStateView._(
+    icon: Icons.cloud_off_rounded,
+    iconColor: CustomerColors.danger,
+    iconBg: AppColors.dangerSoft,
+    title: 'تعذر تحميل البيانات',
+    subtitle: message,
+    actionLabel: onRetry != null ? 'إعادة المحاولة' : null,
+    actionIcon: Icons.refresh_rounded,
+    onAction: onRetry,
+  );
 
   final IconData icon;
   final Color iconColor;

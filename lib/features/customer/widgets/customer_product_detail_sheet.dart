@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
@@ -9,17 +11,37 @@ import '../../../widgets/app_product_image.dart';
 import '../design/customer_design_system.dart';
 import '../state/customer_cart_provider.dart';
 
-/// صفحة تفاصيل وتكبير صورة المنتج (بصيغة متجر إلكتروني احترافية) مع دعم 3D عند توفره.
+/// نافذة منبثقة شفافة لمعاينة المنتج مع إمكانية تكبير الصورة،
+/// وزر عرض ثلاثي الأبعاد (عند توفره)، وبطاقة تفاصيل صغيرة ومختصرة في الأسفل.
 class CustomerProductDetailPage extends ConsumerStatefulWidget {
   const CustomerProductDetailPage({super.key, required this.row});
 
   final VehicleStockRow row;
 
   static Future<void> open(BuildContext context, VehicleStockRow row) {
-    return Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CustomerProductDetailPage(row: row),
-      ),
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'إغلاق معاينة المنتج',
+      barrierColor: Colors.black.withValues(alpha: 0.62),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return CustomerProductDetailPage(row: row);
+      },
+      transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
@@ -30,9 +52,49 @@ class CustomerProductDetailPage extends ConsumerStatefulWidget {
 
 class _CustomerProductDetailPageState
     extends ConsumerState<CustomerProductDetailPage> {
-  late bool _useReal3d = _hasModel3d;
+  final TransformationController _zoomController = TransformationController();
+  bool _useReal3d = false;
+  bool _detailsExpanded = false;
+  double _currentScale = 1.0;
 
   bool get _hasModel3d => (widget.row.model3dUrl?.trim().isNotEmpty ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    _zoomController.addListener(_handleZoomChanged);
+  }
+
+  @override
+  void dispose() {
+    _zoomController
+      ..removeListener(_handleZoomChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _handleZoomChanged() {
+    final scale = _zoomController.value.getMaxScaleOnAxis();
+    if ((scale - _currentScale).abs() > 0.04) {
+      setState(() => _currentScale = scale);
+    }
+  }
+
+  void _setScale(double targetScale) {
+    final clamped = targetScale.clamp(1.0, 4.5);
+    setState(() {
+      _currentScale = clamped;
+      _zoomController.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
+    });
+  }
+
+  void _toggleDoubleTapZoom() {
+    if (_currentScale > 1.25) {
+      _setScale(1.0);
+    } else {
+      _setScale(2.2);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,327 +106,600 @@ class _CustomerProductDetailPageState
     final barcode = row.barcode?.trim();
     final category = row.category?.trim();
 
-    return Scaffold(
-      backgroundColor: CustomerColors.canvas(context),
-      appBar: AppBar(
-        backgroundColor: CustomerColors.card(context),
-        elevation: 0,
-        title: Text(
-          'تفاصيل المنتج',
-          style: CustomerText.h2(context),
-        ),
-        actions: [
-          if (_hasModel3d)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 12),
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: true,
-                    icon: Icon(Icons.view_in_ar_rounded, size: 15),
-                    label: Text('3D', style: TextStyle(fontSize: 11)),
-                  ),
-                  ButtonSegment(
-                    value: false,
-                    icon: Icon(Icons.photo_outlined, size: 15),
-                    label: Text('صورة', style: TextStyle(fontSize: 11)),
-                  ),
-                ],
-                selected: {_useReal3d},
-                onSelectionChanged: (v) => setState(() => _useReal3d = v.first),
-              ),
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+    return Material(
+      type: MaterialType.transparency,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.18),
+          child: SafeArea(
+            child: Column(
               children: [
-                // مساحة عرض الصورة / المجسم على خلفية بيضاء واضحة
-                Container(
-                  height: 310,
-                  decoration: BoxDecoration(
-                    color: CustomerColors.imageWell(context),
-                    borderRadius: CustomerRadius.borderLg,
-                    border: Border.all(color: CustomerColors.border(context)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
+                // شريط التحكم العلوي العائم
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                  child: Row(
                     children: [
-                      if (_useReal3d && _hasModel3d)
-                        ModelViewer(
-                          src: row.model3dUrl!.trim(),
-                          alt: row.productName,
-                          ar: true,
-                          autoRotate: true,
-                          cameraControls: true,
-                          backgroundColor: Colors.white,
-                        )
-                      else
-                        InteractiveViewer(
-                          minScale: 1.0,
-                          maxScale: 4.5,
-                          boundaryMargin: const EdgeInsets.all(48),
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: AppProductThumbnail(
-                                imageUrl: row.imageUrl,
-                                size: 260,
-                                borderRadius: 12,
-                                fit: BoxFit.contain,
-                                transparent: true,
-                              ),
-                            ),
-                          ),
-                        ),
+                      _TranslucentCircleButton(
+                        icon: Icons.close_rounded,
+                        tooltip: 'إغلاق',
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
+                      const SizedBox(width: 8),
                       if (row.hasDiscount)
-                        PositionedDirectional(
-                          top: 12,
-                          start: 12,
-                          child: CustomerStatusBadge(
-                            label: 'وفر ${row.discountPercent}%',
-                            color: Colors.white,
-                            backgroundColor: CustomerColors.brandOrange,
-                          ),
+                        CustomerStatusBadge(
+                          label: 'وفر ${row.discountPercent}%',
+                          color: Colors.white,
+                          backgroundColor: CustomerColors.brandOrange,
                         ),
-                      if (!_useReal3d || !_hasModel3d)
-                        PositionedDirectional(
-                          bottom: 10,
-                          end: 10,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: CustomerColors.navy.withValues(alpha: 0.72),
-                              borderRadius: CustomerRadius.borderPill,
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.zoom_in_rounded,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'قرّب للتكبير',
-                                  style: TextStyle(
-                                    fontFamily: CustomerText.fontFamily,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                      const Spacer(),
+                      if (_hasModel3d)
+                        _ThreeDToggleButton(
+                          is3dActive: _useReal3d,
+                          onTap: () {
+                            setState(() {
+                              _useReal3d = !_useReal3d;
+                              if (_useReal3d) {
+                                _zoomController.value = Matrix4.identity();
+                                _currentScale = 1.0;
+                              }
+                            });
+                          },
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
 
-                // بطاقة المعلومات
-                CustomerCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          if (category != null && category.isNotEmpty)
-                            CustomerStatusBadge(
-                              label: category,
-                              color: CustomerColors.navyMid,
-                              backgroundColor:
-                                  CustomerColors.surfaceSubtle(context),
-                            ),
-                          CustomerStatusBadge(
-                            label: 'متوفر: ${Fmt.qty(row.quantity)} قطعة',
-                            icon: Icons.check_circle_outline_rounded,
-                            color: row.isLow
-                                ? CustomerColors.warningColor(context)
-                                : CustomerColors.successColor(context),
-                            backgroundColor: row.isLow
-                                ? CustomerColors.warningBg(context)
-                                : CustomerColors.successBg(context),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        row.productName,
-                        style: CustomerText.h1(context).copyWith(fontSize: 18.5),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            Fmt.moneyWithCurrency(row.effectivePrice),
-                            style: CustomerText.price(context, size: 21),
-                          ),
-                          if (row.hasDiscount) ...[
-                            const SizedBox(width: 10),
-                            Text(
-                              Fmt.moneyWithCurrency(row.defaultPrice),
-                              style: CustomerText.oldPrice(context).copyWith(
-                                fontSize: 14,
+                // منطقة المعاينة الشفافة الكبيرة مع التكبير أو العرض ثلاثي الأبعاد
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (_useReal3d && _hasModel3d)
+                          GestureDetector(
+                            onTap: () {},
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                borderRadius: CustomerRadius.borderLg,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: ModelViewer(
+                                src: row.model3dUrl!.trim(),
+                                alt: row.productName,
+                                ar: true,
+                                autoRotate: true,
+                                cameraControls: true,
+                                backgroundColor: Colors.transparent,
                               ),
                             ),
-                          ],
-                        ],
-                      ),
-                      if (desc != null && desc.isNotEmpty) ...[
-                        const Divider(height: 24),
-                        Text(
-                          'الوصف',
-                          style: CustomerText.cardTitle(context),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          desc,
-                          style: CustomerText.body(context),
-                        ),
-                      ],
-                      if ((sku != null && sku.isNotEmpty) ||
-                          (barcode != null && barcode.isNotEmpty)) ...[
-                        const Divider(height: 24),
-                        if (sku != null && sku.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'رمز المنتج (SKU)',
-                                  style: CustomerText.caption(context),
+                          )
+                        else
+                          GestureDetector(
+                            onTap: () {},
+                            onDoubleTap: _toggleDoubleTapZoom,
+                            child: InteractiveViewer(
+                              transformationController: _zoomController,
+                              minScale: 1.0,
+                              maxScale: 5.0,
+                              boundaryMargin: const EdgeInsets.all(80),
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 16,
+                                  ),
+                                  child: Hero(
+                                    tag: 'customer-product-${row.productId}',
+                                    child: AppProductThumbnail(
+                                      imageUrl: row.imageUrl,
+                                      size: 310,
+                                      borderRadius: 18,
+                                      fit: BoxFit.contain,
+                                      transparent: true,
+                                    ),
+                                  ),
                                 ),
-                                Text(
-                                  sku,
-                                  textDirection: TextDirection.ltr,
-                                  style: CustomerText.cardTitle(context),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                        if (barcode != null && barcode.isNotEmpty)
+
+                        // أزرار وتلميح التكبير العائمة (تظهر في وضع الصورة)
+                        if (!_useReal3d || !_hasModel3d)
+                          PositionedDirectional(
+                            bottom: 10,
+                            end: 16,
+                            child: GestureDetector(
+                              onTap: () {},
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.44),
+                                  borderRadius: CustomerRadius.borderPill,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    InkWell(
+                                      onTap: () =>
+                                          _setScale(_currentScale + 0.6),
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.zoom_in_rounded,
+                                          size: 17,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_currentScale > 1.08) ...[
+                                      InkWell(
+                                        onTap: () => _setScale(1.0),
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          child: Text(
+                                            '${_currentScale.toStringAsFixed(1)}x',
+                                            style: const TextStyle(
+                                              fontFamily: CustomerText.fontFamily,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () =>
+                                            _setScale(_currentScale - 0.6),
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(4),
+                                          child: Icon(
+                                            Icons.zoom_out_rounded,
+                                            size: 17,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ] else
+                                      const Padding(
+                                        padding: EdgeInsetsDirectional.only(
+                                          start: 2,
+                                          end: 4,
+                                        ),
+                                        child: Text(
+                                          'انقر مرتين للتكبير',
+                                          style: TextStyle(
+                                            fontFamily: CustomerText.fontFamily,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // بطاقة تفاصيل المنتج الصغيرة والمختصرة في الأسفل
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Container(
+                      margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                      decoration: BoxDecoration(
+                        color: CustomerColors.card(
+                          context,
+                        ).withValues(alpha: 0.93),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.65),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            blurRadius: 22,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // سطر الشارات الصغيرة (تفاصيل المنتج + التصنيف + الكمية)
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'الباركود',
-                                style: CustomerText.caption(context),
+                                'تفاصيل المنتج',
+                                style: CustomerText.caption(context).copyWith(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: CustomerColors.brandOrangeDark,
+                                ),
                               ),
-                              Text(
-                                barcode,
-                                textDirection: TextDirection.ltr,
-                                style: CustomerText.cardTitle(context),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 5,
+                                  runSpacing: 4,
+                                  alignment: WrapAlignment.end,
+                                  children: [
+                                    if (category != null && category.isNotEmpty)
+                                      _MicroTag(
+                                        label: category,
+                                        color: CustomerColors.navyMid,
+                                        backgroundColor:
+                                            CustomerColors.surfaceSubtle(
+                                              context,
+                                            ),
+                                      ),
+                                    _MicroTag(
+                                      label:
+                                          'متوفر: ${Fmt.qty(row.quantity)}',
+                                      color: row.isLow
+                                          ? CustomerColors.warningColor(context)
+                                          : CustomerColors.successColor(
+                                              context,
+                                            ),
+                                      backgroundColor: row.isLow
+                                          ? CustomerColors.warningBg(context)
+                                          : CustomerColors.successBg(context),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
-                      ],
-                    ],
+                          const SizedBox(height: 5),
+
+                          // اسم المنتج بشكل مضغوط
+                          Text(
+                            row.productName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: CustomerText.cardTitle(context).copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              height: 1.25,
+                            ),
+                          ),
+
+                          // الوصف والرمز بشكل صغير في الأسفل
+                          if ((desc != null && desc.isNotEmpty) ||
+                              (sku != null && sku.isNotEmpty) ||
+                              (barcode != null && barcode.isNotEmpty)) ...[
+                            const SizedBox(height: 4),
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 180),
+                              alignment: AlignmentDirectional.topStart,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (desc != null && desc.isNotEmpty)
+                                    Text(
+                                      desc,
+                                      maxLines: _detailsExpanded ? 6 : 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: CustomerText.caption(context)
+                                          .copyWith(
+                                            fontSize: 11,
+                                            height: 1.35,
+                                            color: CustomerColors.textSecondary(
+                                              context,
+                                            ),
+                                          ),
+                                    ),
+                                  if ((sku != null && sku.isNotEmpty) ||
+                                      (barcode != null && barcode.isNotEmpty))
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Wrap(
+                                        spacing: 10,
+                                        runSpacing: 2,
+                                        children: [
+                                          if (sku != null && sku.isNotEmpty)
+                                            Text(
+                                              'SKU: $sku',
+                                              textDirection: TextDirection.ltr,
+                                              style: CustomerText.caption(
+                                                context,
+                                              ).copyWith(fontSize: 10),
+                                            ),
+                                          if (_detailsExpanded &&
+                                              barcode != null &&
+                                              barcode.isNotEmpty)
+                                            Text(
+                                              'باركود: $barcode',
+                                              textDirection: TextDirection.ltr,
+                                              style: CustomerText.caption(
+                                                context,
+                                              ).copyWith(fontSize: 10),
+                                            ),
+                                          if ((desc != null &&
+                                                  desc.length > 65) ||
+                                              (barcode != null &&
+                                                  barcode.isNotEmpty))
+                                            InkWell(
+                                              onTap: () => setState(
+                                                () => _detailsExpanded =
+                                                    !_detailsExpanded,
+                                              ),
+                                              child: Text(
+                                                _detailsExpanded
+                                                    ? 'أقل'
+                                                    : 'المزيد',
+                                                style:
+                                                    CustomerText.caption(
+                                                      context,
+                                                    ).copyWith(
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: CustomerColors
+                                                          .brandOrangeDark,
+                                                    ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          Divider(
+                            height: 14,
+                            thickness: 0.7,
+                            color: CustomerColors.border(context),
+                          ),
+
+                          // السعر وزر الإضافة للسلة بشكل مدمج
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      qty > 0
+                                          ? 'الإجمالي ($qty)'
+                                          : 'سعر القطعة',
+                                      style: CustomerText.caption(
+                                        context,
+                                      ).copyWith(fontSize: 10),
+                                    ),
+                                    Wrap(
+                                      spacing: 6,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Text(
+                                          Fmt.moneyWithCurrency(
+                                            qty > 0
+                                                ? qty * row.effectivePrice
+                                                : row.effectivePrice,
+                                          ),
+                                          style: CustomerText.price(
+                                            context,
+                                            size: 16.5,
+                                          ),
+                                        ),
+                                        if (row.hasDiscount)
+                                          Text(
+                                            Fmt.moneyWithCurrency(
+                                              row.defaultPrice,
+                                            ),
+                                            style: CustomerText.oldPrice(
+                                              context,
+                                            ).copyWith(fontSize: 11),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              if (qty == 0)
+                                CustomerButton(
+                                  label: 'أضف إلى السلة',
+                                  icon: Icons.add_shopping_cart_rounded,
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  onPressed: () {
+                                    final ok = ref
+                                        .read(customerCartProvider.notifier)
+                                        .increment(row);
+                                    if (!ok && context.mounted) {
+                                      AppFeedback.info(
+                                        context,
+                                        'الكمية المتوفرة: ${row.quantity}',
+                                      );
+                                    }
+                                  },
+                                )
+                              else
+                                CustomerQtyStepper(
+                                  quantity: qty,
+                                  maxQuantity: row.quantity,
+                                  height: 38,
+                                  onIncrement: () {
+                                    final ok = ref
+                                        .read(customerCartProvider.notifier)
+                                        .increment(row);
+                                    if (!ok && context.mounted) {
+                                      AppFeedback.info(
+                                        context,
+                                        'الكمية المتوفرة: ${row.quantity}',
+                                      );
+                                    }
+                                  },
+                                  onDecrement: () => ref
+                                      .read(customerCartProvider.notifier)
+                                      .decrement(row.productId),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
 
-          // شريط الإجراء السفلي الثابت
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            decoration: BoxDecoration(
-              color: CustomerColors.card(context),
-              border: Border(
-                top: BorderSide(color: CustomerColors.border(context)),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          qty > 0 ? 'الإجمالي لهذا الصنف' : 'سعر الوحدة',
-                          style: CustomerText.caption(context),
-                        ),
-                        Text(
-                          Fmt.moneyWithCurrency(
-                            qty > 0
-                                ? qty * row.effectivePrice
-                                : row.effectivePrice,
-                          ),
-                          style: CustomerText.price(context, size: 17),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  if (qty == 0)
-                    Expanded(
-                      flex: 2,
-                      child: CustomerButton(
-                        label: 'أضف إلى السلة',
-                        icon: Icons.add_shopping_cart_rounded,
-                        height: 44,
-                        isFullWidth: true,
-                        onPressed: () {
-                          final ok = ref
-                              .read(customerCartProvider.notifier)
-                              .increment(row);
-                          if (!ok && context.mounted) {
-                            AppFeedback.info(
-                              context,
-                              'الكمية المتوفرة: ${row.quantity}',
-                            );
-                          }
-                        },
-                      ),
-                    )
-                  else
-                    Expanded(
-                      flex: 2,
-                      child: CustomerQtyStepper(
-                        quantity: qty,
-                        maxQuantity: row.quantity,
-                        height: 44,
-                        expanded: true,
-                        onIncrement: () {
-                          final ok = ref
-                              .read(customerCartProvider.notifier)
-                              .increment(row);
-                          if (!ok && context.mounted) {
-                            AppFeedback.info(
-                              context,
-                              'الكمية المتوفرة: ${row.quantity}',
-                            );
-                          }
-                        },
-                        onDecrement: () => ref
-                            .read(customerCartProvider.notifier)
-                            .decrement(row.productId),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+class _TranslucentCircleButton extends StatelessWidget {
+  const _TranslucentCircleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.42),
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, color: Colors.white, size: 20),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThreeDToggleButton extends StatelessWidget {
+  const _ThreeDToggleButton({
+    required this.is3dActive,
+    required this.onTap,
+  });
+
+  final bool is3dActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: is3dActive
+          ? Colors.white.withValues(alpha: 0.92)
+          : CustomerColors.brandOrange,
+      borderRadius: CustomerRadius.borderPill,
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.28),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: CustomerRadius.borderPill,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                is3dActive
+                    ? Icons.photo_library_outlined
+                    : Icons.view_in_ar_rounded,
+                size: 16,
+                color: is3dActive ? CustomerColors.navy : Colors.white,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                is3dActive ? 'عرض الصورة' : 'عرض ثلاثي الأبعاد',
+                style: TextStyle(
+                  fontFamily: CustomerText.fontFamily,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: is3dActive ? CustomerColors.navy : Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MicroTag extends StatelessWidget {
+  const _MicroTag({
+    required this.label,
+    required this.color,
+    required this.backgroundColor,
+  });
+
+  final String label;
+  final Color color;
+  final Color backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: CustomerRadius.borderPill,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: CustomerText.fontFamily,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
   }
