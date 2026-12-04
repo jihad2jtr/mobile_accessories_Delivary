@@ -1419,11 +1419,11 @@ class _PhonesExcelTabBody extends StatelessWidget {
                   child: CustomerStateView.empty(
                     icon: Icons.smartphone_outlined,
                     title: allPhones.isEmpty
-                        ? 'لا توجد جوالات مضافة حالياً'
+                        ? 'غير متوفر حالياً'
                         : 'لا توجد جوالات مطابقة',
                     subtitle: query.isNotEmpty || selectedBrand != null
                         ? 'جرّب تغيير كلمة البحث أو اختيار ماركة أخرى.'
-                        : 'سيتم عرض أسعار الجوالات هنا فور إضافتها من الإدارة.',
+                        : 'لا تتوفر جوالات للعرض حالياً.',
                     actionLabel: (query.isNotEmpty || selectedBrand != null)
                         ? 'عرض جميع الجوالات'
                         : null,
