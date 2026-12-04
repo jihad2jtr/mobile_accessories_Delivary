@@ -74,6 +74,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   Future<void> _refresh() async {
     ref.invalidate(customerLineContextProvider);
     ref.invalidate(activePhonesProvider);
+    ref.invalidate(usdSypRateProvider);
     ref.invalidate(unreadNotificationsProvider);
     ref.invalidate(activeOfferProvider);
     if (_activeTab == 1) {
@@ -1367,7 +1368,7 @@ class _SectionTabButton extends StatelessWidget {
 
 /// تبويب الجوالات للعميل: يعرض قائمة مصغرة شبيهة بجدول الإكسيل
 /// (الماركة - اسم الجوال - الرام - الذاكرة - السعر).
-class _PhonesExcelTabBody extends StatelessWidget {
+class _PhonesExcelTabBody extends ConsumerWidget {
   const _PhonesExcelTabBody({
     required this.phonesAsync,
     required this.filteredPhones,
@@ -1385,7 +1386,8 @@ class _PhonesExcelTabBody extends StatelessWidget {
   final VoidCallback onClearFilters;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     return phonesAsync.when(
       loading: () => CustomerStateView.loading(
         message: 'جاري تحميل قائمة الجوالات...',
@@ -1569,11 +1571,9 @@ class _PhonesExcelTabBody extends StatelessWidget {
                               grouped[brandNames[g]]![i].storage,
                               center: true,
                             ),
-                            _ExcelBodyCell(
-                              '${Fmt.formatClean(grouped[brandNames[g]]![i].price)} ${AppEnv.currency}',
-                              bold: true,
-                              color: CustomerColors.successColor(context),
-                              center: true,
+                            _ExcelPriceCell(
+                              usdPrice: grouped[brandNames[g]]![i].price,
+                              usdSypRate: usdSypRate,
                             ),
                           ],
                         ),
@@ -1679,6 +1679,55 @@ class _ExcelBodyCell extends StatelessWidget {
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
           color: color ?? CustomerColors.textPrimary(context),
         ),
+      ),
+    );
+  }
+}
+
+class _ExcelPriceCell extends StatelessWidget {
+  const _ExcelPriceCell({
+    required this.usdPrice,
+    required this.usdSypRate,
+  });
+
+  final double usdPrice;
+  final double? usdSypRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final sypText = (usdSypRate != null && usdSypRate! > 0)
+        ? Fmt.moneySyp(usdPrice, usdSypRate)
+        : '';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${Fmt.formatClean(usdPrice)} ${AppEnv.currency}',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: CustomerText.fontFamily,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: CustomerColors.successColor(context),
+            ),
+          ),
+          if (sypText.isNotEmpty) ...[
+            const SizedBox(height: 1),
+            Text(
+              sypText,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: CustomerText.fontFamily,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: CustomerColors.textSecondary(context),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

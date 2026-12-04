@@ -210,6 +210,7 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
         customerLineContextProvider.overrideWith((ref) async => ctx),
         invoiceRequestsProvider.overrideWith((ref) async => requests),
         activeOfferProvider.overrideWith((ref) async => null),
+        usdSypRateProvider.overrideWith((ref) async => 15000.0),
         activePhonesProvider.overrideWith(
           (ref) async => [
             PhoneItem(
@@ -386,6 +387,7 @@ void main() {
     expect(find.text('Galaxy A55'), findsOneWidget);
     expect(find.text('8GB'), findsOneWidget);
     expect(find.text('256GB'), findsOneWidget);
+    expect(find.text('5,250,000 ل.س'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
