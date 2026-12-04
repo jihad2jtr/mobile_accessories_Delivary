@@ -10,6 +10,7 @@ import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_product_image.dart';
+import '../../widgets/phone_brand_badge.dart';
 import '../shell/app_shell.dart';
 import 'design/customer_design_system.dart';
 import 'state/customer_cart_provider.dart';
@@ -1608,12 +1609,8 @@ class _BrandGroupHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        const Icon(
-          Icons.smartphone_rounded,
-          size: 16,
-          color: CustomerColors.brandOrange,
-        ),
-        const SizedBox(width: 6),
+        PhoneBrandBadge(brand: brand, size: 24),
+        const SizedBox(width: 7),
         Text(
           brand,
           style: CustomerText.h2(context).copyWith(fontSize: 14.5),
@@ -1658,13 +1655,11 @@ class _ExcelBodyCell extends StatelessWidget {
     this.text, {
     this.bold = false,
     this.center = false,
-    this.color,
   });
 
   final String text;
   final bool bold;
   final bool center;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -1677,7 +1672,7 @@ class _ExcelBodyCell extends StatelessWidget {
           fontFamily: CustomerText.fontFamily,
           fontSize: 11.5,
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-          color: color ?? CustomerColors.textPrimary(context),
+          color: CustomerColors.textPrimary(context),
         ),
       ),
     );

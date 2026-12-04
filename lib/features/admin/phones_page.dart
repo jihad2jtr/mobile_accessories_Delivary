@@ -15,6 +15,7 @@ import '../../data/models/catalog_models.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/phone_brand_badge.dart';
 
 /// صفحة إدارة الجوالات (للإدارة فقط):
 /// إضافة، تعديل، وحذف الجوالات (الماركة، اسم الجوال، السعر، الرام، الذاكرة).
@@ -638,19 +639,7 @@ class _PhoneAdminCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.smartphone_rounded,
-              color: AppColors.primary,
-              size: 24,
-            ),
-          ),
+          PhoneBrandBadge(brand: phone.brand, size: 46),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
