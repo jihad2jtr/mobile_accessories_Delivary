@@ -363,18 +363,6 @@ class _CustomerProductDetailPageState
                                               context,
                                             ),
                                       ),
-                                    _MicroTag(
-                                      label:
-                                          'متوفر: ${Fmt.qty(row.quantity)}',
-                                      color: row.isLow
-                                          ? CustomerColors.warningColor(context)
-                                          : CustomerColors.successColor(
-                                              context,
-                                            ),
-                                      backgroundColor: row.isLow
-                                          ? CustomerColors.warningBg(context)
-                                          : CustomerColors.successBg(context),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -547,7 +535,7 @@ class _CustomerProductDetailPageState
                                     if (!ok && context.mounted) {
                                       AppFeedback.info(
                                         context,
-                                        'الكمية المتوفرة: ${row.quantity}',
+                                        'وصلت إلى الحد الأقصى المتاح للطلب حالياً',
                                       );
                                     }
                                   },
@@ -564,7 +552,7 @@ class _CustomerProductDetailPageState
                                     if (!ok && context.mounted) {
                                       AppFeedback.info(
                                         context,
-                                        'الكمية المتوفرة: ${row.quantity}',
+                                        'وصلت إلى الحد الأقصى المتاح للطلب حالياً',
                                       );
                                     }
                                   },

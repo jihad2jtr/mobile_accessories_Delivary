@@ -157,7 +157,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   void _addProduct(VehicleStockRow row) {
     final added = ref.read(customerCartProvider.notifier).increment(row);
     if (!added && mounted) {
-      AppFeedback.info(context, 'الكمية المتوفرة: ${row.quantity}');
+      AppFeedback.info(context, 'وصلت إلى الحد الأقصى المتاح للطلب حالياً');
     }
   }
 

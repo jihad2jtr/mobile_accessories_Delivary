@@ -258,6 +258,7 @@ class OfflineInvoiceService {
             'latitude': s.latitude,
             'longitude': s.longitude,
             'previous_debt': s.previousDebt,
+            'line_id': s.lineId,
           },
         )
         .toList();

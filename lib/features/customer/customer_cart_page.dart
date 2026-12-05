@@ -291,7 +291,7 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
                               if (!ok && context.mounted) {
                                 AppFeedback.info(
                                   context,
-                                  'الكمية المتوفرة: ${summary.lines[i].row.quantity}',
+                                  'وصلت إلى الحد الأقصى المتاح للطلب حالياً',
                                 );
                               }
                             },
