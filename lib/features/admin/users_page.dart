@@ -82,6 +82,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             }
 
             final adminsCount = allUsers.where((u) => u.isAdmin).length;
+            final customersCount = allUsers.where((u) => u.isCustomer).length;
             final distsCount = allUsers.where((u) => u.isDistributor).length;
             final activeCount = allUsers.where((u) => u.isActive).length;
             final inactiveCount = allUsers.length - activeCount;
@@ -105,9 +106,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
 
             return Column(
               children: [
-                // شريط الإحصائيات والبحث والتصفية
+                // شريط الإحصائيات والبحث والتصفية (مضغوط)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                   child: Column(
                     children: [
                       Row(
@@ -123,7 +124,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                   setState(() => _filter = _UserFilter.all),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: CompactStatChip(
                               label: 'مندوبون',
@@ -136,7 +137,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: CompactStatChip(
                               label: 'نشطون',
@@ -150,7 +151,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       AppSearchField(
                         controller: _searchCtrl,
                         hintText: 'ابحث بالاسم أو رقم الهاتف...',
@@ -161,7 +162,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                           setState(() => _query = '');
                         },
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -172,7 +173,15 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                               onSelected: (_) =>
                                   setState(() => _filter = _UserFilter.all),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
+                            AppFilterChip(
+                              label: 'عملاء ($customersCount)',
+                              selected: _filter == _UserFilter.customers,
+                              onSelected: (_) => setState(
+                                () => _filter = _UserFilter.customers,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
                             AppFilterChip(
                               label: 'مندوبون ($distsCount)',
                               selected: _filter == _UserFilter.distributors,
@@ -180,14 +189,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                 () => _filter = _UserFilter.distributors,
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                             AppFilterChip(
                               label: 'إدارة ($adminsCount)',
                               selected: _filter == _UserFilter.admins,
                               onSelected: (_) =>
                                   setState(() => _filter = _UserFilter.admins),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                             AppFilterChip(
                               label: 'نشط ($activeCount)',
                               selected: _filter == _UserFilter.active,
@@ -195,7 +204,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                   setState(() => _filter = _UserFilter.active),
                             ),
                             if (inactiveCount > 0) ...[
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               AppFilterChip(
                                 label: 'معطّل ($inactiveCount)',
                                 selected: _filter == _UserFilter.inactive,
@@ -221,10 +230,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                       : ListView.separated(
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 76),
                           itemCount: filtered.length,
                           separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 6),
                           itemBuilder: (context, index) {
                             final u = filtered[index];
                             final isSelf = u.id == currentUserId;
@@ -392,66 +401,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     WidgetRef ref,
     Profile user,
   ) async {
-    final titleCtrl = TextEditingController();
-    final bodyCtrl = TextEditingController();
     final sent = await showDialog<bool>(
       context: context,
-      builder: (dCtx) => AlertDialog(
-        title: Text('إشعار خاص إلى ${user.displayName}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'عنوان الإشعار *',
-                hintText: 'مثال: تنبيه هام',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: bodyCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'نص الرسالة *',
-                hintText: 'اكتب نص الإشعار هنا...',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dCtx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              if (titleCtrl.text.trim().isEmpty ||
-                  bodyCtrl.text.trim().isEmpty) {
-                AppFeedback.info(dCtx, 'أدخل عنوان ونص الإشعار');
-                return;
-              }
-              try {
-                await ref
-                    .read(authRepositoryProvider)
-                    .adminSendUserNotification(
-                      recipientId: user.id,
-                      title: titleCtrl.text,
-                      body: bodyCtrl.text,
-                    );
-                if (dCtx.mounted) Navigator.of(dCtx).pop(true);
-              } catch (e) {
-                if (dCtx.mounted) AppFeedback.fromError(dCtx, e);
-              }
-            },
-            icon: const Icon(Icons.send_rounded, size: 17),
-            label: const Text('إرسال'),
-          ),
-        ],
-      ),
+      builder: (_) => _PrivateNotificationDialog(user: user),
     );
-    titleCtrl.dispose();
-    bodyCtrl.dispose();
     if (sent == true && context.mounted) {
       AppFeedback.success(
         context,
@@ -661,19 +614,19 @@ class _UserCard extends StatelessWidget {
     final roleColor = profile.isAdmin ? AppColors.primary : AppColors.info;
 
     return AppCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              // أفاتار المستخدم مع نقطة الحالة
+              // أفاتار المستخدم المصغر مع نقطة الحالة
               Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
                       color: profile.isActive
                           ? roleColor.withValues(alpha: 0.14)
@@ -689,7 +642,7 @@ class _UserCard extends StatelessWidget {
                     child: Text(
                       initial,
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: profile.isActive
                             ? roleColor
@@ -701,8 +654,8 @@ class _UserCard extends StatelessWidget {
                     bottom: 0,
                     end: 0,
                     child: Container(
-                      width: 12,
-                      height: 12,
+                      width: 9,
+                      height: 9,
                       decoration: BoxDecoration(
                         color: profile.isActive
                             ? AppColors.success
@@ -710,14 +663,14 @@ class _UserCard extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: AppColors.ofSurface(context),
-                          width: 2,
+                          width: 1.5,
                         ),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
 
               // الاسم والدور والبيانات
               Expanded(
@@ -732,14 +685,14 @@ class _UserCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 15,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w700,
                               color: AppColors.ofTextPrimary(context),
                             ),
                           ),
                         ),
                         if (isSelf) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 4),
                           const StatusChip(
                             label: 'أنت',
                             color: AppColors.primary,
@@ -748,10 +701,10 @@ class _UserCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                      spacing: 4,
+                      runSpacing: 3,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusChip(
@@ -818,15 +771,24 @@ class _UserCard extends StatelessWidget {
                 ),
               ),
 
-              // مفتاح التنشيط + قائمة الخيارات
-              Switch(
-                value: profile.isActive,
-                onChanged: isSelf ? null : onActiveChanged,
+              // مفتاح التنشيط المصغر + قائمة الخيارات
+              Transform.scale(
+                scale: 0.78,
+                child: Switch(
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  value: profile.isActive,
+                  onChanged: isSelf ? null : onActiveChanged,
+                ),
               ),
               PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 30,
+                  height: 30,
+                ),
                 icon: Icon(
                   Icons.more_vert_rounded,
-                  size: 20,
+                  size: 18,
                   color: AppColors.ofMuted(context),
                 ),
                 onSelected: (value) {
@@ -1413,6 +1375,100 @@ class _EditUserCredentialsDialogState
                   ),
                 )
               : const Text('حفظ التعديلات'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PrivateNotificationDialog extends ConsumerStatefulWidget {
+  const _PrivateNotificationDialog({required this.user});
+
+  final Profile user;
+
+  @override
+  ConsumerState<_PrivateNotificationDialog> createState() =>
+      _PrivateNotificationDialogState();
+}
+
+class _PrivateNotificationDialogState
+    extends ConsumerState<_PrivateNotificationDialog> {
+  final _titleCtrl = TextEditingController();
+  final _bodyCtrl = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _bodyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_titleCtrl.text.trim().isEmpty || _bodyCtrl.text.trim().isEmpty) {
+      AppFeedback.info(context, 'أدخل عنوان ونص الإشعار');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await ref.read(authRepositoryProvider).adminSendUserNotification(
+            recipientId: widget.user.id,
+            title: _titleCtrl.text,
+            body: _bodyCtrl.text,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('إشعار خاص إلى ${widget.user.displayName}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _titleCtrl,
+            enabled: !_sending,
+            decoration: const InputDecoration(
+              labelText: 'عنوان الإشعار *',
+              hintText: 'مثال: تنبيه هام',
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _bodyCtrl,
+            enabled: !_sending,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'نص الرسالة *',
+              hintText: 'اكتب نص الإشعار هنا...',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _sending ? null : () => Navigator.of(context).pop(false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton.icon(
+          onPressed: _sending ? null : _send,
+          icon: _sending
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.send_rounded, size: 17),
+          label: const Text('إرسال'),
         ),
       ],
     );
