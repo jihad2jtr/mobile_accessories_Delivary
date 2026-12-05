@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/enums.dart';
+import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/user_models.dart';
+import '../../data/services/app_update_service.dart';
 import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../state/theme_controller.dart';
 import '../../widgets/app_widgets.dart';
@@ -1832,6 +1835,19 @@ class _CustomerDropdownMenuCard extends ConsumerWidget {
                     onTap: () => onNavigate('/warranty-check'),
                   ),
                   _CustomerMenuTile(
+                    icon: Icons.system_update_rounded,
+                    title: 'البحث عن تحديثات',
+                    isSelected: false,
+                    onTap: () {
+                      final rootCtx = Navigator.of(context, rootNavigator: true).context;
+                      Navigator.of(context).pop();
+                      showDialog<void>(
+                        context: rootCtx,
+                        builder: (_) => const _CustomerUpdateCheckDialog(),
+                      );
+                    },
+                  ),
+                  _CustomerMenuTile(
                     icon: isDark
                         ? Icons.light_mode_rounded
                         : Icons.dark_mode_rounded,
@@ -2061,6 +2077,201 @@ class PlaceholderPage extends StatelessWidget {
     return AppShell(
       title: title,
       body: EmptyState(message: message),
+    );
+  }
+}
+
+class _CustomerUpdateCheckDialog extends ConsumerStatefulWidget {
+  const _CustomerUpdateCheckDialog();
+
+  @override
+  ConsumerState<_CustomerUpdateCheckDialog> createState() =>
+      _CustomerUpdateCheckDialogState();
+}
+
+class _CustomerUpdateCheckDialogState
+    extends ConsumerState<_CustomerUpdateCheckDialog> {
+  static const _updater = AppUpdateService();
+
+  bool _checking = true;
+  bool _downloading = false;
+  double? _progress;
+  String _currentVersion = '1.0.0';
+  AppUpdateConfig? _config;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    try {
+      final current = await _updater.getCurrentVersion();
+      final cfg = await ref.read(authRepositoryProvider).getAppUpdateConfig();
+      if (!mounted) return;
+      setState(() {
+        _currentVersion = current;
+        _config = cfg;
+        _checking = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = describeError(e);
+        _checking = false;
+      });
+    }
+  }
+
+  Future<void> _downloadAndInstall() async {
+    final cfg = _config;
+    if (cfg == null || _downloading) return;
+    setState(() {
+      _downloading = true;
+      _progress = 0;
+      _error = null;
+    });
+
+    final path = await _updater.downloadUpdateIfAvailable(
+      cfg,
+      onProgress: (p) {
+        if (mounted) setState(() => _progress = p);
+      },
+    );
+
+    if (!mounted) return;
+    setState(() => _downloading = false);
+
+    if (path == null) {
+      setState(() => _error = 'تعذّر تحميل التحديث، تحقق من الإنترنت أو الرابط.');
+      return;
+    }
+
+    Navigator.of(context).pop();
+    await _updater.installApk(path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasNew = _config?.isNewerThan(_currentVersion) ?? false;
+
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(Icons.system_update_rounded, color: CustomerColors.brandOrange),
+          SizedBox(width: 8),
+          Expanded(child: Text('تحديثات التطبيق')),
+        ],
+      ),
+      content: _checking
+          ? const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: CustomerColors.brandOrange),
+                SizedBox(height: 12),
+                Text('جاري البحث عن تحديثات...'),
+              ],
+            )
+          : _error != null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 40,
+                  color: CustomerColors.dangerColor(context),
+                ),
+                const SizedBox(height: 10),
+                Text(_error!, textAlign: TextAlign.center),
+              ],
+            )
+          : !hasNew
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 44,
+                  color: CustomerColors.successColor(context),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'أنت تستخدم أحدث إصدار ($_currentVersion)',
+                  textAlign: TextAlign.center,
+                  style: CustomerText.body(context).copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'لا توجد تحديثات جديدة حالياً.',
+                  textAlign: TextAlign.center,
+                  style: CustomerText.caption(context),
+                ),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'يتوفر إصدار جديد: ${_config!.version}',
+                  style: CustomerText.body(context).copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'الإصدار الحالي: $_currentVersion',
+                  style: CustomerText.caption(context),
+                ),
+                if (_config!.notes.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _config!.notes.trim(),
+                    style: CustomerText.body(context),
+                  ),
+                ],
+                if (_downloading) ...[
+                  const SizedBox(height: 14),
+                  LinearProgressIndicator(
+                    value: _progress,
+                    color: CustomerColors.brandOrange,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _progress == null
+                        ? 'جاري تحميل التحديث...'
+                        : 'جاري التحميل: ${(_progress! * 100).round()}%',
+                    style: CustomerText.caption(context),
+                  ),
+                ],
+              ],
+            ),
+      actions: [
+        if (!_downloading)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إغلاق'),
+          ),
+        if (!_checking && _error != null)
+          FilledButton(
+            onPressed: _check,
+            child: const Text('إعادة المحاولة'),
+          ),
+        if (!_checking && hasNew && !_downloading)
+          FilledButton.icon(
+            onPressed: _downloadAndInstall,
+            icon: const Icon(Icons.download_rounded, size: 18),
+            label: const Text('تحميل التحديث'),
+          ),
+      ],
     );
   }
 }

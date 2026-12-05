@@ -24,7 +24,10 @@ class AppUpdateService {
   }
 
   /// يتحقق من وجود إصدار أحدث، وإن وُجد ينزّله بصمت ويعيد مسار الملف المحلي الجاهز للتثبيت.
-  Future<String?> downloadUpdateIfAvailable(AppUpdateConfig config) async {
+  Future<String?> downloadUpdateIfAvailable(
+    AppUpdateConfig config, {
+    void Function(double? progress)? onProgress,
+  }) async {
     if (kIsWeb || !Platform.isAndroid) return null;
     if (!config.isConfigured) return null;
 
@@ -36,6 +39,7 @@ class AppUpdateService {
     final file = File('${dir.path}/update_$safeVersion.apk');
 
     if (await file.exists() && await file.length() > 100 * 1024) {
+      onProgress?.call(1.0);
       return file.path;
     }
 
@@ -46,11 +50,22 @@ class AppUpdateService {
       final res = await req.close();
       if (res.statusCode != 200) return null;
 
+      final totalBytes = res.contentLength;
+      var received = 0;
       final sink = file.openWrite();
-      await res.pipe(sink);
+      await for (final chunk in res) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (totalBytes > 0) {
+          onProgress?.call((received / totalBytes).clamp(0.0, 1.0));
+        } else {
+          onProgress?.call(null);
+        }
+      }
       await sink.close();
 
       if (await file.exists() && await file.length() > 100 * 1024) {
+        onProgress?.call(1.0);
         return file.path;
       }
       return null;
