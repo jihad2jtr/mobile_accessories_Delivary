@@ -144,39 +144,19 @@ class CustomerProductGridCard extends StatelessWidget {
           ),
           const SizedBox(height: 3),
 
-          // التوفر ورمز المنتج
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'متوفر: ${Fmt.qty(row.quantity)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: CustomerText.caption(context).copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: row.isLow
-                        ? CustomerColors.warningColor(context)
-                        : CustomerColors.successColor(context),
-                  ),
-                ),
+          // رمز المنتج (بدون إظهار كمية المخزون للعميل)
+          if (hasSku) ...[
+            const SizedBox(height: 3),
+            Text(
+              sku,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.ltr,
+              style: CustomerText.caption(context).copyWith(
+                fontSize: 10,
               ),
-              if (hasSku) ...[
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    sku,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: TextDirection.ltr,
-                    style: CustomerText.caption(context).copyWith(
-                      fontSize: 10,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
           const SizedBox(height: 5),
 
           // السعر البارز
@@ -323,28 +303,13 @@ class CustomerProductListCard extends StatelessWidget {
                     style: CustomerText.caption(context),
                   ),
                 ],
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'متوفر: ${Fmt.qty(row.quantity)}',
-                      style: CustomerText.caption(context).copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: row.isLow
-                            ? CustomerColors.warningColor(context)
-                            : CustomerColors.successColor(context),
-                      ),
-                    ),
-                    if (sku != null && sku.isNotEmpty)
-                      Text(
-                        'رمز: $sku',
-                        style: CustomerText.caption(context),
-                      ),
-                  ],
-                ),
+                if (sku != null && sku.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'رمز: $sku',
+                    style: CustomerText.caption(context),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [
