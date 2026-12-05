@@ -10,7 +10,7 @@ import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 
 /// صفحة إدارة التحديثات (للإدارة فقط):
-/// تحديد رقم الإصدار الأحدث ورابط التحميل المباشر لتطبيق الأندرويد.
+/// تحديد رقم الإصدار الأحدث، والحد الأدنى للإصدار المسموح (لإيقاف الإصدارات القديمة)، ورابط التحميل.
 class AppUpdatesPage extends ConsumerStatefulWidget {
   const AppUpdatesPage({super.key});
 
@@ -21,6 +21,7 @@ class AppUpdatesPage extends ConsumerStatefulWidget {
 class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
   final _formKey = GlobalKey<FormState>();
   final _versionCtrl = TextEditingController();
+  final _minVersionCtrl = TextEditingController();
   final _urlCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   bool _isActive = true;
@@ -30,6 +31,7 @@ class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
   @override
   void dispose() {
     _versionCtrl.dispose();
+    _minVersionCtrl.dispose();
     _urlCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
@@ -39,9 +41,24 @@ class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
     if (_prefilled) return;
     _prefilled = true;
     _versionCtrl.text = cfg.version;
+    _minVersionCtrl.text = cfg.minVersion;
     _urlCtrl.text = cfg.downloadUrl;
     _notesCtrl.text = cfg.notes;
     _isActive = cfg.isActive;
+  }
+
+  /// زيادة أو إنقاص رقم الإصدار (مثلاً 1.2.3 ← 1.2.4 أو 1.2.2)
+  void _stepVersion(TextEditingController ctrl, int delta) {
+    final raw = ctrl.text.trim();
+    if (raw.isEmpty) {
+      ctrl.text = delta > 0 ? '1.2.4' : '1.2.3';
+      return;
+    }
+    final parts = raw.split('.');
+    final last = int.tryParse(parts.last.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final nextLast = (last + delta).clamp(0, 9999);
+    parts[parts.length - 1] = '$nextLast';
+    ctrl.text = parts.join('.');
   }
 
   Future<void> _save() async {
@@ -50,6 +67,7 @@ class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
     try {
       final cfg = AppUpdateConfig(
         version: _versionCtrl.text.trim(),
+        minVersion: _minVersionCtrl.text.trim(),
         downloadUrl: _urlCtrl.text.trim(),
         notes: _notesCtrl.text.trim(),
         isActive: _isActive,
@@ -135,7 +153,7 @@ class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'عند رفع رقم الإصدار وتفعيل التحديث، يتم تنزيل ملف APK بالخلفية عند العميل ثم يظهر إشعار التثبيت.',
+                                    'عدّل رقم الإصدار الأحدث، أو حدّد الإصدار الأدنى المسموح لإيقاف الإصدارات القديمة تلقائياً.',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: AppColors.ofTextSecondary(context),
@@ -147,19 +165,31 @@ class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        TextFormField(
+
+                        // رقم الإصدار الأحدث مع أزرار + / -
+                        _VersionStepperField(
                           controller: _versionCtrl,
-                          textDirection: TextDirection.ltr,
-                          decoration: const InputDecoration(
-                            labelText: 'رقم الإصدار الأحدث *',
-                            hintText: '1.0.1',
-                            prefixIcon: Icon(Icons.tag_rounded),
-                          ),
+                          labelText: 'رقم الإصدار الأحدث *',
+                          hintText: '1.2.4',
+                          onDecrement: () => _stepVersion(_versionCtrl, -1),
+                          onIncrement: () => _stepVersion(_versionCtrl, 1),
                           validator: (v) => (v == null || v.trim().isEmpty)
                               ? 'أدخل رقم الإصدار'
                               : null,
                         ),
                         const SizedBox(height: 12),
+
+                        // الإصدار الأدنى المسموح (لإيقاف الإصدارات القديمة) مع أزرار + / -
+                        _VersionStepperField(
+                          controller: _minVersionCtrl,
+                          labelText: 'الإصدار الأدنى المسموح (إيقاف الأقدم)',
+                          hintText: 'اتركه فارغاً للسماح للجميع، أو مثلاً 1.2.3',
+                          icon: Icons.gpp_maybe_outlined,
+                          onDecrement: () => _stepVersion(_minVersionCtrl, -1),
+                          onIncrement: () => _stepVersion(_minVersionCtrl, 1),
+                        ),
+                        const SizedBox(height: 12),
+
                         TextFormField(
                           controller: _urlCtrl,
                           textDirection: TextDirection.ltr,
@@ -221,6 +251,65 @@ class _AppUpdatesPageState extends ConsumerState<AppUpdatesPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _VersionStepperField extends StatelessWidget {
+  const _VersionStepperField({
+    required this.controller,
+    required this.labelText,
+    required this.hintText,
+    required this.onDecrement,
+    required this.onIncrement,
+    this.icon = Icons.tag_rounded,
+    this.validator,
+  });
+
+  final TextEditingController controller;
+  final String labelText;
+  final String hintText;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+  final IconData icon;
+  final String? Function(String?)? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextFormField(
+            controller: controller,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(
+              labelText: labelText,
+              hintText: hintText,
+              prefixIcon: Icon(icon),
+            ),
+            validator: validator,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: IconButton.filledTonal(
+            tooltip: 'إنقاص الإصدار',
+            onPressed: onDecrement,
+            icon: const Icon(Icons.remove_rounded, size: 20),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: IconButton.filledTonal(
+            tooltip: 'زيادة الإصدار',
+            onPressed: onIncrement,
+            icon: const Icon(Icons.add_rounded, size: 20),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -103,6 +103,24 @@ void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
 
 class _AppShellState extends ConsumerState<AppShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  String? _installedVersion;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInstalledVersion();
+  }
+
+  Future<void> _loadInstalledVersion() async {
+    try {
+      final v = await AppUpdateService().getCurrentVersion();
+      if (mounted && v.trim().isNotEmpty) {
+        setState(() => _installedVersion = v.trim());
+      }
+    } catch (_) {
+      // Ignore version lookup failures on unsupported platforms/tests.
+    }
+  }
 
   void _openDropdownMenu(BuildContext shellContext, String currentLocation) =>
       openAppDropdownMenu(shellContext, currentLocation);
@@ -160,6 +178,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
 
     final isAdmin = profile?.isAdmin ?? false;
+    final updateCfg = ref.watch(appUpdateConfigProvider).valueOrNull;
+    if (!isAdmin &&
+        updateCfg != null &&
+        _installedVersion != null &&
+        updateCfg.isForceUpdateRequired(_installedVersion!)) {
+      return PopScope(
+        canPop: false,
+        child: _ForceUpdateBlockedView(
+          config: updateCfg,
+          currentVersion: _installedVersion!,
+        ),
+      );
+    }
+
     final isCustomer = profile?.isCustomer ?? false;
     final location = GoRouterState.of(context).matchedLocation;
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
@@ -2272,6 +2304,218 @@ class _CustomerUpdateCheckDialogState
             label: const Text('تحميل التحديث'),
           ),
       ],
+    );
+  }
+}
+
+/// شاشة حظر إلزامية عندما يكون إصدار التطبيق أقل من الإصدار الأدنى المسموح.
+class _ForceUpdateBlockedView extends StatefulWidget {
+  const _ForceUpdateBlockedView({
+    required this.config,
+    required this.currentVersion,
+  });
+
+  final AppUpdateConfig config;
+  final String currentVersion;
+
+  @override
+  State<_ForceUpdateBlockedView> createState() =>
+      _ForceUpdateBlockedViewState();
+}
+
+class _ForceUpdateBlockedViewState extends State<_ForceUpdateBlockedView> {
+  bool _downloading = false;
+  double? _progress;
+  String? _error;
+
+  Future<void> _downloadAndInstall() async {
+    if (_downloading) return;
+    setState(() {
+      _downloading = true;
+      _progress = null;
+      _error = null;
+    });
+    try {
+      final service = AppUpdateService();
+      final path = await service.downloadUpdateIfAvailable(
+        widget.config,
+        force: true,
+        onProgress: (p) {
+          if (mounted) setState(() => _progress = p);
+        },
+      );
+      if (path == null) {
+        if (mounted) {
+          setState(() {
+            _downloading = false;
+            _error = widget.config.downloadUrl.trim().isEmpty
+                ? 'رابط التحديث غير متوفر حالياً. تواصل مع الإدارة.'
+                : 'تعذر تحميل التحديث. تحقق من الاتصال وحاول مجدداً.';
+          });
+        }
+        return;
+      }
+      final installed = await service.installApk(path);
+      if (mounted) {
+        setState(() {
+          _downloading = false;
+          if (!installed) {
+            _error = 'تعذر فتح مثبت التطبيق. يرجى المحاولة مرة أخرى.';
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _downloading = false;
+          _error = 'حدث خطأ أثناء تحميل التحديث. حاول مجدداً.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final targetVersion = widget.config.version.trim().isNotEmpty
+        ? widget.config.version.trim()
+        : widget.config.minVersion.trim();
+    final hasDownloadUrl = widget.config.downloadUrl.trim().isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: AppColors.ofBg(context),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppColors.ofSurface(context),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: AppColors.warning.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.system_update_rounded,
+                        size: 46,
+                        color: AppColors.warning,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'يلزم تحديث التطبيق',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ofTextPrimary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'تم إيقاف الإصدار القديم (${widget.currentVersion}). '
+                      'يرجى التحديث إلى الإصدار ${targetVersion.isEmpty ? 'الأحدث' : targetVersion} '
+                      '(الحد الأدنى المسموح: ${widget.config.minVersion.trim()}) للمتابعة.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: AppColors.ofTextSecondary(context),
+                      ),
+                    ),
+                    if (widget.config.notes.trim().isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.ofBg(context),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          widget.config.notes.trim(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.ofTextSecondary(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (_downloading) ...[
+                      const SizedBox(height: 18),
+                      LinearProgressIndicator(
+                        value: _progress,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _progress == null
+                            ? 'جاري تحميل التحديث...'
+                            : 'جاري التحميل: ${(_progress! * 100).round()}%',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.ofTextSecondary(context),
+                        ),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.danger,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: (_downloading || !hasDownloadUrl)
+                            ? null
+                            : _downloadAndInstall,
+                        icon: _downloading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.download_rounded),
+                        label: Text(
+                          _downloading
+                              ? 'جاري التحميل...'
+                              : hasDownloadUrl
+                                  ? 'تحميل وتثبيت التحديث'
+                                  : 'رابط التحديث غير متوفر حالياً',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

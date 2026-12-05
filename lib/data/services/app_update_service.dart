@@ -27,15 +27,22 @@ class AppUpdateService {
   Future<String?> downloadUpdateIfAvailable(
     AppUpdateConfig config, {
     void Function(double? progress)? onProgress,
+    bool force = false,
   }) async {
     if (kIsWeb || !Platform.isAndroid) return null;
-    if (!config.isConfigured) return null;
+    if (config.downloadUrl.trim().isEmpty) return null;
 
     final currentVersion = await getCurrentVersion();
-    if (!config.isNewerThan(currentVersion)) return null;
+    final needsForce = config.isForceUpdateRequired(currentVersion);
+    if (!force && !needsForce && !config.isNewerThan(currentVersion)) {
+      return null;
+    }
 
     final dir = await getTemporaryDirectory();
-    final safeVersion = config.version.replaceAll(RegExp(r'[^0-9a-zA-Z._-]'), '_');
+    final targetVer = config.version.trim().isNotEmpty
+        ? config.version.trim()
+        : config.minVersion.trim();
+    final safeVersion = targetVer.replaceAll(RegExp(r'[^0-9a-zA-Z._-]'), '_');
     final file = File('${dir.path}/update_$safeVersion.apk');
 
     if (await file.exists() && await file.length() > 100 * 1024) {

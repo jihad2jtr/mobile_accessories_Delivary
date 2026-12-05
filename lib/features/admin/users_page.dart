@@ -780,18 +780,18 @@ class _UserCard extends StatelessWidget {
                   onChanged: isSelf ? null : onActiveChanged,
                 ),
               ),
-              PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 30,
-                  height: 30,
-                ),
-                icon: Icon(
-                  Icons.more_vert_rounded,
-                  size: 18,
-                  color: AppColors.ofMuted(context),
-                ),
-                onSelected: (value) {
+              SizedBox(
+                width: 32,
+                height: 32,
+                child: PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  iconSize: 18,
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 18,
+                    color: AppColors.ofMuted(context),
+                  ),
+                  onSelected: (value) {
                   HapticFeedback.selectionClick();
                   if (value == 'role_admin') {
                     onRoleChanged(UserRole.admin);
@@ -986,6 +986,7 @@ class _UserCard extends StatelessWidget {
                       ),
                   ],
                 ],
+                ),
               ),
             ],
           ),

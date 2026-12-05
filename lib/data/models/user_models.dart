@@ -183,12 +183,14 @@ class ShopAccount {
 class AppUpdateConfig {
   const AppUpdateConfig({
     this.version = '',
+    this.minVersion = '',
     this.downloadUrl = '',
     this.notes = '',
     this.isActive = false,
   });
 
   final String version;
+  final String minVersion;
   final String downloadUrl;
   final String notes;
   final bool isActive;
@@ -199,18 +201,26 @@ class AppUpdateConfig {
   /// يقارن رقم الإصدار المخزّن (`1.0.2`) برقم الإصدار المثبّت (`1.0.0`).
   bool isNewerThan(String currentVersion) {
     if (!isConfigured) return false;
-    final remoteParts = _parseVersionParts(version);
-    final localParts = _parseVersionParts(currentVersion);
-    final maxLen = remoteParts.length > localParts.length
-        ? remoteParts.length
-        : localParts.length;
+    return _compareVersions(version, currentVersion) > 0;
+  }
+
+  /// يعيد true إذا كان الإصدار المثبّت أقدم من الحد الأدنى المسموح (إيقاف الإصدارات القديمة).
+  bool isForceUpdateRequired(String currentVersion) {
+    if (minVersion.trim().isEmpty || downloadUrl.trim().isEmpty) return false;
+    return _compareVersions(minVersion, currentVersion) > 0;
+  }
+
+  static int _compareVersions(String a, String b) {
+    final aParts = _parseVersionParts(a);
+    final bParts = _parseVersionParts(b);
+    final maxLen = aParts.length > bParts.length ? aParts.length : bParts.length;
     for (var i = 0; i < maxLen; i++) {
-      final r = i < remoteParts.length ? remoteParts[i] : 0;
-      final l = i < localParts.length ? localParts[i] : 0;
-      if (r > l) return true;
-      if (r < l) return false;
+      final av = i < aParts.length ? aParts[i] : 0;
+      final bv = i < bParts.length ? bParts[i] : 0;
+      if (av > bv) return 1;
+      if (av < bv) return -1;
     }
-    return false;
+    return 0;
   }
 
   static List<int> _parseVersionParts(String v) {
@@ -223,6 +233,7 @@ class AppUpdateConfig {
 
   factory AppUpdateConfig.fromJson(Map<String, dynamic> json) => AppUpdateConfig(
         version: (json['version'] as String?) ?? '',
+        minVersion: (json['min_version'] as String?) ?? '',
         downloadUrl: (json['download_url'] as String?) ?? '',
         notes: (json['notes'] as String?) ?? '',
         isActive: (json['is_active'] as bool?) ?? false,
@@ -230,6 +241,7 @@ class AppUpdateConfig {
 
   Map<String, dynamic> toJson() => {
         'version': version.trim(),
+        'min_version': minVersion.trim(),
         'download_url': downloadUrl.trim(),
         'notes': notes.trim(),
         'is_active': isActive,
