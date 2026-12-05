@@ -15,7 +15,7 @@ import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import 'user_balance_page.dart';
 
-enum _UserFilter { all, distributors, admins, active, inactive }
+enum _UserFilter { all, customers, distributors, admins, active, inactive }
 
 /// إدارة المستخدمين: البحث، التصفية، الدور، التنشيط، والحذف.
 class UsersPage extends ConsumerStatefulWidget {
@@ -90,6 +90,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             final filtered = allUsers.where((u) {
               final matchesFilter = switch (_filter) {
                 _UserFilter.all => true,
+                _UserFilter.customers => u.isCustomer,
                 _UserFilter.distributors => u.isDistributor,
                 _UserFilter.admins => u.isAdmin,
                 _UserFilter.active => u.isActive,
@@ -238,6 +239,16 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                   _editCredentials(context, ref, u),
                               onEditBalance: () =>
                                   _editBalance(context, ref, u),
+                              onManageRestrictions: isSelf
+                                  ? null
+                                  : () => _manageRestrictions(context, ref, u),
+                              onSendNotification: isSelf
+                                  ? null
+                                  : () => _sendPrivateNotification(
+                                        context,
+                                        ref,
+                                        u,
+                                      ),
                               onActiveChanged: (active) =>
                                   _setActive(context, ref, u, active),
                               onDelete: isSelf
@@ -266,6 +277,187 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       ),
     );
     ref.invalidate(usersProvider);
+  }
+
+  Future<void> _manageRestrictions(
+    BuildContext context,
+    WidgetRef ref,
+    Profile user,
+  ) async {
+    var blockOrders = user.blockOrders;
+    var blockPhones = user.blockPhones;
+    var isBanned = user.isBanned;
+    var saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'التحكم والقيود — ${user.displayName}',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ofTextPrimary(ctx),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('حظر من الطلب (إنشاء فاتورة)'),
+                subtitle: const Text(
+                  'منع العميل من إرسال طلبات أو إنشاء فواتير جديدة',
+                ),
+                value: blockOrders,
+                onChanged: (v) => setSheetState(() => blockOrders = v),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('حظر من نشرة الجوالات'),
+                subtitle: const Text(
+                  'إخفاء نشرة الجوالات وإظهار «غير متوفر حالياً» فقط',
+                ),
+                value: blockPhones,
+                onChanged: (v) => setSheetState(() => blockPhones = v),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: AppColors.danger,
+                title: Text(
+                  'حظر نهائي من التطبيق',
+                  style: TextStyle(
+                    color: AppColors.ofDanger(ctx),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: const Text(
+                  'منع المستخدم من الدخول للتطبيق نهائياً',
+                ),
+                value: isBanned,
+                onChanged: (v) => setSheetState(() => isBanned = v),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        setSheetState(() => saving = true);
+                        try {
+                          await ref
+                              .read(authRepositoryProvider)
+                              .adminSetUserRestrictions(
+                                userId: user.id,
+                                blockOrders: blockOrders,
+                                blockPhones: blockPhones,
+                                isBanned: isBanned,
+                              );
+                          ref.invalidate(usersProvider);
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                          if (context.mounted) {
+                            AppFeedback.success(
+                              context,
+                              'تم تحديث قيود «${user.displayName}»',
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            AppFeedback.fromError(context, e);
+                          }
+                        } finally {
+                          if (ctx.mounted) setSheetState(() => saving = false);
+                        }
+                      },
+                icon: const Icon(Icons.save_rounded),
+                label: const Text('حفظ الإعدادات'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendPrivateNotification(
+    BuildContext context,
+    WidgetRef ref,
+    Profile user,
+  ) async {
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: Text('إشعار خاص إلى ${user.displayName}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'عنوان الإشعار *',
+                hintText: 'مثال: تنبيه هام',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: bodyCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'نص الرسالة *',
+                hintText: 'اكتب نص الإشعار هنا...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              if (titleCtrl.text.trim().isEmpty ||
+                  bodyCtrl.text.trim().isEmpty) {
+                AppFeedback.info(dCtx, 'أدخل عنوان ونص الإشعار');
+                return;
+              }
+              try {
+                await ref
+                    .read(authRepositoryProvider)
+                    .adminSendUserNotification(
+                      recipientId: user.id,
+                      title: titleCtrl.text,
+                      body: bodyCtrl.text,
+                    );
+                if (dCtx.mounted) Navigator.of(dCtx).pop(true);
+              } catch (e) {
+                if (dCtx.mounted) AppFeedback.fromError(dCtx, e);
+              }
+            },
+            icon: const Icon(Icons.send_rounded, size: 17),
+            label: const Text('إرسال'),
+          ),
+        ],
+      ),
+    );
+    titleCtrl.dispose();
+    bodyCtrl.dispose();
+    if (sent == true && context.mounted) {
+      AppFeedback.success(
+        context,
+        'تم إرسال الإشعار الخاص إلى «${user.displayName}»',
+      );
+    }
   }
 
   Future<void> _setRole(
@@ -445,6 +637,8 @@ class _UserCard extends StatelessWidget {
     this.onAssignShop,
     this.onEditCredentials,
     this.onEditBalance,
+    this.onManageRestrictions,
+    this.onSendNotification,
     this.onDelete,
   });
 
@@ -455,6 +649,8 @@ class _UserCard extends StatelessWidget {
   final VoidCallback? onAssignShop;
   final VoidCallback? onEditCredentials;
   final VoidCallback? onEditBalance;
+  final VoidCallback? onManageRestrictions;
+  final VoidCallback? onSendNotification;
   final VoidCallback? onDelete;
 
   @override
@@ -596,12 +792,26 @@ class _UserCard extends StatelessWidget {
                             compact: true,
                           ),
                         StatusChip(
-                          label: profile.isActive ? 'نشط' : 'معطّل',
-                          color: profile.isActive
-                              ? AppColors.success
-                              : AppColors.danger,
+                          label: profile.isBanned
+                              ? 'محظور نهائياً'
+                              : (profile.isActive ? 'نشط' : 'معطّل'),
+                          color: profile.isPermanentlyBanned
+                              ? AppColors.danger
+                              : AppColors.success,
                           compact: true,
                         ),
+                        if (profile.blockOrders)
+                          StatusChip(
+                            label: 'محظور من الطلب',
+                            color: AppColors.warning,
+                            compact: true,
+                          ),
+                        if (profile.blockPhones)
+                          StatusChip(
+                            label: 'محظور من الجوالات',
+                            color: AppColors.warning,
+                            compact: true,
+                          ),
                       ],
                     ),
                   ],
@@ -633,6 +843,10 @@ class _UserCard extends StatelessWidget {
                     onEditCredentials?.call();
                   } else if (value == 'edit_balance') {
                     onEditBalance?.call();
+                  } else if (value == 'restrictions') {
+                    onManageRestrictions?.call();
+                  } else if (value == 'send_notification') {
+                    onSendNotification?.call();
                   } else if (value == 'toggle_active') {
                     onActiveChanged(!profile.isActive);
                   } else if (value == 'delete') {
@@ -715,6 +929,36 @@ class _UserCard extends StatelessWidget {
                           ),
                           SizedBox(width: 8),
                           Text('تعديل الرصيد'),
+                        ],
+                      ),
+                    ),
+                  if (onManageRestrictions != null)
+                    const PopupMenuItem(
+                      value: 'restrictions',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 18,
+                            color: AppColors.warning,
+                          ),
+                          SizedBox(width: 8),
+                          Text('التحكم والحظر'),
+                        ],
+                      ),
+                    ),
+                  if (onSendNotification != null)
+                    const PopupMenuItem(
+                      value: 'send_notification',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_active_outlined,
+                            size: 18,
+                            color: AppColors.info,
+                          ),
+                          SizedBox(width: 8),
+                          Text('إرسال إشعار خاص'),
                         ],
                       ),
                     ),

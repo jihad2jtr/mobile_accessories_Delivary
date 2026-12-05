@@ -8,6 +8,8 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
+import '../../data/services/app_update_service.dart';
+import '../../state/auth_controller.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_product_image.dart';
 import '../../widgets/phone_brand_badge.dart';
@@ -29,6 +31,7 @@ class CustomerHomePage extends ConsumerStatefulWidget {
 
 class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   static final Set<String> _shownOfferIds = {};
+  static String? _promptedUpdateVersion;
   static const List<String> _preferredCategoryOrder = [
     'MB3',
     'بور',
@@ -46,7 +49,73 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkActiveOffer());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkActiveOffer();
+      _checkAppUpdate();
+    });
+  }
+
+  Future<void> _checkAppUpdate() async {
+    try {
+      final cfg = await ref.read(appUpdateConfigProvider.future);
+      if (!mounted || !cfg.isConfigured) return;
+      if (_promptedUpdateVersion == cfg.version) return;
+
+      const updater = AppUpdateService();
+      final apkPath = await updater.downloadUpdateIfAvailable(cfg);
+      if (!mounted || apkPath == null) return;
+      if (_promptedUpdateVersion == cfg.version) return;
+      _promptedUpdateVersion = cfg.version;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dCtx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.system_update_rounded, color: CustomerColors.brandOrange),
+              SizedBox(width: 8),
+              Expanded(child: Text('تحديث جديد متوفر')),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'يوجد إصدار جديد متوفر (${cfg.version}). هل تريد التحديث الآن؟',
+                style: CustomerText.body(dCtx).copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (cfg.notes.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  cfg.notes.trim(),
+                  style: CustomerText.caption(dCtx),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dCtx).pop(),
+              child: const Text('لاحقاً'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.of(dCtx).pop();
+                await updater.installApk(apkPath);
+              },
+              icon: const Icon(Icons.install_mobile_rounded, size: 18),
+              label: const Text('تحديث الآن'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      // تجاهل بصمت في حال عدم توفر تحديث أو عدم الاتصال
+    }
   }
 
   @override
@@ -1388,6 +1457,28 @@ class _PhonesExcelTabBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final blockPhones =
+        ref.watch(currentProfileProvider)?.blockPhones ?? false;
+    if (blockPhones) {
+      return RefreshIndicator(
+        color: CustomerColors.brandOrange,
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: CustomerStateView.empty(
+                icon: Icons.smartphone_outlined,
+                title: 'غير متوفر حالياً',
+                subtitle: 'لا تتوفر جوالات للعرض حالياً.',
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     return phonesAsync.when(
       loading: () => CustomerStateView.loading(

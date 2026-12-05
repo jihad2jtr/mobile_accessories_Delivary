@@ -132,6 +132,9 @@ class OfflineInvoiceService {
       'is_active': profile.isActive,
       'shop_id': profile.shopId,
       'customer_balance': profile.customerBalance,
+      'block_orders': profile.blockOrders,
+      'block_phones': profile.blockPhones,
+      'is_banned': profile.isBanned,
     };
     await prefs.setString(_profileCacheKey, jsonEncode(data));
   }

@@ -261,6 +261,10 @@ final usdSypRateProvider = FutureProvider.autoDispose<double>(
   (ref) => ref.watch(authRepositoryProvider).getUsdSypRate(),
 );
 
+final appUpdateConfigProvider = FutureProvider.autoDispose<AppUpdateConfig>(
+  (ref) => ref.watch(authRepositoryProvider).getAppUpdateConfig(),
+);
+
 // ==========================================================
 //  العروض والتخفيضات
 // ==========================================================

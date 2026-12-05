@@ -289,4 +289,76 @@ class AuthRepository {
       httpClient.close();
     }
   }
+
+  /// تعديل قيود وحظر المستخدم (حظر الطلب، حظر الجوالات، الحظر النهائي)
+  Future<Profile> adminSetUserRestrictions({
+    required String userId,
+    bool? blockOrders,
+    bool? blockPhones,
+    bool? isBanned,
+  }) async {
+    final data = await _client.rpc('admin_set_user_restrictions', params: {
+      'p_user_id': userId,
+      if (blockOrders != null) 'p_block_orders': blockOrders,
+      if (blockPhones != null) 'p_block_phones': blockPhones,
+      if (isBanned != null) 'p_is_banned': isBanned,
+    });
+    return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// إرسال إشعار خاص لمستخدم محدد (إشعار داخلي + Push)
+  Future<void> adminSendUserNotification({
+    required String recipientId,
+    required String title,
+    required String body,
+  }) async {
+    await _client.rpc('admin_send_user_notification', params: {
+      'p_recipient_id': recipientId,
+      'p_title': title.trim(),
+      'p_body': body.trim(),
+    });
+    try {
+      await _client.functions.invoke(
+        'send-push-notification',
+        body: {
+          'record': {
+            'recipient_id': recipientId,
+            'type': 'admin_message',
+            'title': title.trim(),
+            'body': body.trim(),
+          },
+        },
+      );
+    } catch (_) {
+      // لا نفشل العملية إذا لم تكن دالة Edge متاحة
+    }
+  }
+
+  /// جلب إعدادات التحديث الداخلي للتطبيق
+  Future<AppUpdateConfig> getAppUpdateConfig() async {
+    try {
+      final row = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'app_update')
+          .maybeSingle();
+      final raw = (row?['value'] as String?)?.trim() ?? '';
+      if (raw.isEmpty) return const AppUpdateConfig();
+      final map = jsonDecode(raw);
+      if (map is Map) {
+        return AppUpdateConfig.fromJson(Map<String, dynamic>.from(map));
+      }
+      return const AppUpdateConfig();
+    } catch (_) {
+      return const AppUpdateConfig();
+    }
+  }
+
+  /// حفظ إعدادات التحديث الداخلي للتطبيق (الإدارة فقط)
+  Future<void> adminSetAppUpdateConfig(AppUpdateConfig config) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'app_update',
+      'p_value': jsonEncode(config.toJson()),
+    });
+  }
 }

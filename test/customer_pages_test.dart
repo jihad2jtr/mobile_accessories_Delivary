@@ -210,6 +210,7 @@ Future<ProviderContainer> _pumpCustomerRouterApp(
         customerLineContextProvider.overrideWith((ref) async => ctx),
         invoiceRequestsProvider.overrideWith((ref) async => requests),
         activeOfferProvider.overrideWith((ref) async => null),
+        appUpdateConfigProvider.overrideWith((ref) async => const AppUpdateConfig()),
         usdSypRateProvider.overrideWith((ref) async => 15000.0),
         activePhonesProvider.overrideWith(
           (ref) async => [

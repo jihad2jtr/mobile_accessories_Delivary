@@ -7,6 +7,7 @@ import '../../core/errors/app_error.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
+import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../shell/app_shell.dart';
@@ -55,6 +56,13 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
     CustomerCartSummary summary,
   ) async {
     if (summary.isEmpty || _submitting) return;
+    if (ref.read(currentProfileProvider)?.blockOrders == true) {
+      AppFeedback.error(
+        context,
+        'تم حظرك من إرسال الطلبات، يرجى التواصل مع الإدارة',
+      );
+      return;
+    }
     final targetLabel = ctx.isLineActive ? 'الموزع' : 'الإدارة';
 
     final confirmed = await AppFeedback.confirm(

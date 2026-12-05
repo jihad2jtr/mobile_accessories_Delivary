@@ -12,6 +12,9 @@ class Profile {
     this.phone,
     this.shopId,
     this.customerBalance = 0,
+    this.blockOrders = false,
+    this.blockPhones = false,
+    this.isBanned = false,
     this.lastSeenAt,
     this.createdAt,
     this.updatedAt,
@@ -24,6 +27,9 @@ class Profile {
   final bool isActive;
   final String? shopId;
   final double customerBalance;
+  final bool blockOrders;
+  final bool blockPhones;
+  final bool isBanned;
   final DateTime? lastSeenAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -31,6 +37,7 @@ class Profile {
   bool get isAdmin => role.isAdmin;
   bool get isDistributor => role == UserRole.distributor;
   bool get isCustomer => role == UserRole.customer;
+  bool get isPermanentlyBanned => isBanned || !isActive;
 
   String get displayName => fullName.trim().isEmpty ? 'مستخدم' : fullName;
 
@@ -42,6 +49,9 @@ class Profile {
         isActive: (json['is_active'] as bool?) ?? true,
         shopId: json['shop_id'] as String?,
         customerBalance: Fmt.toDouble(json['customer_balance']) ?? 0,
+        blockOrders: (json['block_orders'] as bool?) ?? false,
+        blockPhones: (json['block_phones'] as bool?) ?? false,
+        isBanned: (json['is_banned'] as bool?) ?? false,
         lastSeenAt: Fmt.parse(json['last_seen_at']),
         createdAt: Fmt.parse(json['created_at']),
         updatedAt: Fmt.parse(json['updated_at']),
@@ -167,4 +177,61 @@ class ShopAccount {
   int get invoicesCount => _int('invoices_count');
 
   bool get hasDebt => currentDebt > 0;
+}
+
+/// إعدادات التحديث الداخلي للتطبيق (تُدار من الأدمن عبر app_settings)
+class AppUpdateConfig {
+  const AppUpdateConfig({
+    this.version = '',
+    this.downloadUrl = '',
+    this.notes = '',
+    this.isActive = false,
+  });
+
+  final String version;
+  final String downloadUrl;
+  final String notes;
+  final bool isActive;
+
+  bool get isConfigured =>
+      isActive && version.trim().isNotEmpty && downloadUrl.trim().isNotEmpty;
+
+  /// يقارن رقم الإصدار المخزّن (`1.0.2`) برقم الإصدار المثبّت (`1.0.0`).
+  bool isNewerThan(String currentVersion) {
+    if (!isConfigured) return false;
+    final remoteParts = _parseVersionParts(version);
+    final localParts = _parseVersionParts(currentVersion);
+    final maxLen = remoteParts.length > localParts.length
+        ? remoteParts.length
+        : localParts.length;
+    for (var i = 0; i < maxLen; i++) {
+      final r = i < remoteParts.length ? remoteParts[i] : 0;
+      final l = i < localParts.length ? localParts[i] : 0;
+      if (r > l) return true;
+      if (r < l) return false;
+    }
+    return false;
+  }
+
+  static List<int> _parseVersionParts(String v) {
+    final clean = v.split('+').first.trim();
+    return clean
+        .split('.')
+        .map((e) => int.tryParse(e.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+        .toList();
+  }
+
+  factory AppUpdateConfig.fromJson(Map<String, dynamic> json) => AppUpdateConfig(
+        version: (json['version'] as String?) ?? '',
+        downloadUrl: (json['download_url'] as String?) ?? '',
+        notes: (json['notes'] as String?) ?? '',
+        isActive: (json['is_active'] as bool?) ?? false,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'version': version.trim(),
+        'download_url': downloadUrl.trim(),
+        'notes': notes.trim(),
+        'is_active': isActive,
+      };
 }

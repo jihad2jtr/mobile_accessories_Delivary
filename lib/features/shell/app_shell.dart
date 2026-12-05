@@ -107,6 +107,55 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(currentProfileProvider);
+    if (profile != null && profile.isPermanentlyBanned) {
+      return Scaffold(
+        backgroundColor: AppColors.ofBg(context),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.block_rounded,
+                    size: 64,
+                    color: AppColors.ofDanger(context),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'تم حظر هذا الحساب نهائياً',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ofTextPrimary(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'يرجى التواصل مع الإدارة للمزيد من التفاصيل.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: AppColors.ofTextSecondary(context),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () =>
+                        ref.read(authControllerProvider.notifier).signOut(),
+                    icon: const Icon(Icons.logout_rounded),
+                    label: const Text('تسجيل الخروج'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final isAdmin = profile?.isAdmin ?? false;
     final isCustomer = profile?.isCustomer ?? false;
     final location = GoRouterState.of(context).matchedLocation;

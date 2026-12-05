@@ -443,6 +443,13 @@ class _QuickGrid extends StatelessWidget {
         subtitle: 'ضمان المنتجات',
         onTap: () => context.push('/warranties'),
       ),
+      _QuickGridItemData(
+        icon: Icons.system_update_rounded,
+        label: 'إدارة التحديثات',
+        color: AppColors.primary,
+        subtitle: 'تحديث التطبيق',
+        onTap: () => context.push('/app-updates'),
+      ),
     ];
 
     return GridView.builder(
