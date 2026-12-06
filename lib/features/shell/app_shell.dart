@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
@@ -2341,17 +2342,42 @@ class _ForceUpdateBlockedView extends StatefulWidget {
 class _ForceUpdateBlockedViewState extends State<_ForceUpdateBlockedView> {
   bool _downloading = false;
   double? _progress;
+  String? _downloadedPath;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.config.downloadUrl.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _downloadAndInstall();
+      });
+    }
+  }
 
   Future<void> _downloadAndInstall() async {
     if (_downloading) return;
+    final service = AppUpdateService();
+
+    // إذا تم تحميل الملف مسبقاً، نفتح المثبت مباشرة دون إعادة التحميل
+    if (_downloadedPath != null) {
+      setState(() => _error = null);
+      final installed = await service.installApk(_downloadedPath!);
+      if (mounted && !installed) {
+        setState(() {
+          _error =
+              'تعذر فتح مثبت التطبيق. يرجى السماح بتثبيت التطبيقات ثم المحاولة مجدداً.';
+        });
+      }
+      return;
+    }
+
     setState(() {
       _downloading = true;
       _progress = null;
       _error = null;
     });
     try {
-      final service = AppUpdateService();
       final path = await service.downloadUpdateIfAvailable(
         widget.config,
         force: true,
@@ -2365,28 +2391,40 @@ class _ForceUpdateBlockedViewState extends State<_ForceUpdateBlockedView> {
             _downloading = false;
             _error = widget.config.downloadUrl.trim().isEmpty
                 ? 'رابط التحديث غير متوفر حالياً. تواصل مع الإدارة.'
-                : 'تعذر تحميل التحديث. تحقق من الاتصال وحاول مجدداً.';
+                : 'تعذر تحميل التحديث تلقائياً. يمكنك إعادة المحاولة أو التحميل عبر المتصفح.';
           });
         }
         return;
       }
-      final installed = await service.installApk(path);
       if (mounted) {
         setState(() {
           _downloading = false;
-          if (!installed) {
-            _error = 'تعذر فتح مثبت التطبيق. يرجى المحاولة مرة أخرى.';
-          }
+          _downloadedPath = path;
+        });
+      }
+      final installed = await service.installApk(path);
+      if (mounted && !installed) {
+        setState(() {
+          _error =
+              'تم تحميل التحديث. اضغط على «تثبيت التحديث الآن» للمتابعة.';
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _downloading = false;
-          _error = 'حدث خطأ أثناء تحميل التحديث. حاول مجدداً.';
+          _error = 'حدث خطأ أثناء تحميل التحديث. حاول مجدداً أو حمّل عبر المتصفح.';
         });
       }
     }
+  }
+
+  Future<void> _openInBrowser() async {
+    final rawUrl = widget.config.downloadUrl.trim();
+    if (rawUrl.isEmpty) return;
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -2514,16 +2552,33 @@ class _ForceUpdateBlockedViewState extends State<_ForceUpdateBlockedView> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Icon(Icons.download_rounded),
+                            : Icon(
+                                _downloadedPath != null
+                                    ? Icons.install_mobile_rounded
+                                    : Icons.download_rounded,
+                              ),
                         label: Text(
                           _downloading
-                              ? 'جاري التحميل...'
-                              : hasDownloadUrl
-                                  ? 'تحميل وتثبيت التحديث'
-                                  : 'رابط التحديث غير متوفر حالياً',
+                              ? 'جاري تحميل التحديث...'
+                              : !hasDownloadUrl
+                                  ? 'رابط التحديث غير متوفر حالياً'
+                                  : _downloadedPath != null
+                                      ? 'تثبيت التحديث الآن'
+                                      : 'تحميل وتثبيت التحديث',
                         ),
                       ),
                     ),
+                    if (hasDownloadUrl) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _openInBrowser,
+                          icon: const Icon(Icons.open_in_browser_rounded),
+                          label: const Text('تحميل التحديث عبر المتصفح'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
