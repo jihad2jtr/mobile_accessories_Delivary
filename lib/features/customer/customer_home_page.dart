@@ -230,9 +230,12 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   @override
   Widget build(BuildContext context) {
     final ctxAsync = ref.watch(customerLineContextProvider);
-    final pagesCfg = ref.watch(customerPagesConfigProvider).valueOrNull ??
-        const CustomerPagesConfig();
-    final visibleTabs = _visibleTabs(pagesCfg);
+    final pagesCfgAsync = ref.watch(customerPagesConfigProvider);
+    final pagesCfg = pagesCfgAsync.valueOrNull ?? const CustomerPagesConfig();
+    final isInitialConfigLoading =
+        pagesCfgAsync.valueOrNull == null && pagesCfgAsync.isLoading;
+    final visibleTabs =
+        isInitialConfigLoading ? const <CustomerStoreTab>[] : _visibleTabs(pagesCfg);
     final CustomerStoreTab? effectiveTab = visibleTabs.isEmpty
         ? null
         : (visibleTabs.contains(_activeTab) ? _activeTab : visibleTabs.first);
@@ -320,6 +323,30 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     ],
                   ),
                   data: (ctx) {
+                    if (isInitialConfigLoading) {
+                      return Column(
+                        children: [
+                          _AmazonHeroTopShell(
+                            ctx: ctx,
+                            unread: unread,
+                            searchCtrl: _searchCtrl,
+                            isGrid: _isGrid,
+                            visibleTabs: const [],
+                            activeTab: CustomerStoreTab.accessories,
+                            categories: const [],
+                            selectedCategory: null,
+                            onSearchChanged: (_) {},
+                            onToggleView: () {},
+                            onCategorySelected: (_) {},
+                          ),
+                          Expanded(
+                            child: CustomerStateView.loading(
+                              message: 'جاري تحميل منتجات المتجر...',
+                            ),
+                          ),
+                        ],
+                      );
+                    }
                     if (effectiveTab == null) {
                       return Column(
                         children: [
