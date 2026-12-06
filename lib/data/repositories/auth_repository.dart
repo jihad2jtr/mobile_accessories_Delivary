@@ -361,4 +361,32 @@ class AuthRepository {
       'p_value': jsonEncode(config.toJson()),
     });
   }
+
+  /// جلب إعدادات إظهار وإخفاء صفحات العميل
+  Future<CustomerPagesConfig> getCustomerPagesConfig() async {
+    try {
+      final row = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'customer_pages_visibility')
+          .maybeSingle();
+      final raw = (row?['value'] as String?)?.trim() ?? '';
+      if (raw.isEmpty) return const CustomerPagesConfig();
+      final map = jsonDecode(raw);
+      if (map is Map) {
+        return CustomerPagesConfig.fromJson(Map<String, dynamic>.from(map));
+      }
+      return const CustomerPagesConfig();
+    } catch (_) {
+      return const CustomerPagesConfig();
+    }
+  }
+
+  /// حفظ إعدادات إظهار وإخفاء صفحات العميل (الإدارة فقط)
+  Future<void> adminSetCustomerPagesConfig(CustomerPagesConfig config) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'customer_pages_visibility',
+      'p_value': jsonEncode(config.toJson()),
+    });
+  }
 }

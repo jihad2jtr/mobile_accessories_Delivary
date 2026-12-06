@@ -10,6 +10,7 @@ import '../features/admin/admin_more_page.dart';
 import '../features/admin/admin_orders_page.dart';
 import '../features/admin/app_updates_page.dart';
 import '../features/admin/central_stock_page.dart';
+import '../features/admin/customer_pages_settings_page.dart';
 import '../features/admin/exchange_rate_page.dart';
 import '../features/admin/live_map_page.dart';
 import '../features/admin/offers_page.dart';
@@ -153,6 +154,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/warranties', builder: (_, _) => const WarrantiesPage()),
       GoRoute(path: '/app-updates', builder: (_, _) => const AppUpdatesPage()),
+      GoRoute(
+        path: '/customer-pages-settings',
+        builder: (_, _) => const CustomerPagesSettingsPage(),
+      ),
       GoRoute(path: '/users', builder: (_, _) => const UsersPage()),
       GoRoute(path: '/printer', builder: (_, _) => const PrinterSettingsPage()),
       GoRoute(path: '/live-map', builder: (_, _) => const LiveMapPage()),

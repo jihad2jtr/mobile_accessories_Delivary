@@ -450,6 +450,13 @@ class _QuickGrid extends StatelessWidget {
         subtitle: 'تحديث التطبيق',
         onTap: () => context.push('/app-updates'),
       ),
+      _QuickGridItemData(
+        icon: Icons.view_carousel_outlined,
+        label: 'صفحات العميل',
+        color: AppColors.info,
+        subtitle: 'إظهار / إخفاء',
+        onTap: () => context.push('/customer-pages-settings'),
+      ),
     ];
 
     return GridView.builder(

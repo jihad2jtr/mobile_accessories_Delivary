@@ -14,6 +14,8 @@ class CustomerProductGridCard extends StatelessWidget {
     required this.onOpenDetails,
     required this.onAdd,
     required this.onRemove,
+    this.onQuantityTap,
+    this.unlimited = false,
     this.featuredTag,
   });
 
@@ -22,6 +24,8 @@ class CustomerProductGridCard extends StatelessWidget {
   final VoidCallback onOpenDetails;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final VoidCallback? onQuantityTap;
+  final bool unlimited;
   final String? featuredTag;
 
   @override
@@ -202,9 +206,10 @@ class CustomerProductGridCard extends StatelessWidget {
           else
             CustomerQtyStepper(
               quantity: selectedQty,
-              maxQuantity: row.quantity,
+              maxQuantity: unlimited ? null : row.quantity,
               onIncrement: onAdd,
               onDecrement: onRemove,
+              onQuantityTap: onQuantityTap,
               height: 36,
               expanded: true,
             ),
@@ -223,6 +228,8 @@ class CustomerProductListCard extends StatelessWidget {
     required this.onOpenDetails,
     required this.onAdd,
     required this.onRemove,
+    this.onQuantityTap,
+    this.unlimited = false,
   });
 
   final VehicleStockRow row;
@@ -230,6 +237,8 @@ class CustomerProductListCard extends StatelessWidget {
   final VoidCallback onOpenDetails;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final VoidCallback? onQuantityTap;
+  final bool unlimited;
 
   @override
   Widget build(BuildContext context) {
@@ -344,9 +353,10 @@ class CustomerProductListCard extends StatelessWidget {
                     else
                       CustomerQtyStepper(
                         quantity: selectedQty,
-                        maxQuantity: row.quantity,
+                        maxQuantity: unlimited ? null : row.quantity,
                         onIncrement: onAdd,
                         onDecrement: onRemove,
+                        onQuantityTap: onQuantityTap,
                         height: 36,
                       ),
                   ],

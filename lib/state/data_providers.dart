@@ -265,6 +265,11 @@ final appUpdateConfigProvider = FutureProvider.autoDispose<AppUpdateConfig>(
   (ref) => ref.watch(authRepositoryProvider).getAppUpdateConfig(),
 );
 
+final customerPagesConfigProvider =
+    FutureProvider.autoDispose<CustomerPagesConfig>(
+  (ref) => ref.watch(authRepositoryProvider).getCustomerPagesConfig(),
+);
+
 // ==========================================================
 //  العروض والتخفيضات
 // ==========================================================

@@ -14,11 +14,20 @@ import '../state/customer_cart_provider.dart';
 /// نافذة منبثقة شفافة لمعاينة المنتج مع إمكانية تكبير الصورة،
 /// وزر عرض ثلاثي الأبعاد (عند توفره)، وبطاقة تفاصيل صغيرة ومختصرة في الأسفل.
 class CustomerProductDetailPage extends ConsumerStatefulWidget {
-  const CustomerProductDetailPage({super.key, required this.row});
+  const CustomerProductDetailPage({
+    super.key,
+    required this.row,
+    this.unlimited = false,
+  });
 
   final VehicleStockRow row;
+  final bool unlimited;
 
-  static Future<void> open(BuildContext context, VehicleStockRow row) {
+  static Future<void> open(
+    BuildContext context,
+    VehicleStockRow row, {
+    bool unlimited = false,
+  }) {
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -26,7 +35,7 @@ class CustomerProductDetailPage extends ConsumerStatefulWidget {
       barrierColor: Colors.black.withValues(alpha: 0.62),
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return CustomerProductDetailPage(row: row);
+        return CustomerProductDetailPage(row: row, unlimited: unlimited);
       },
       transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
@@ -100,7 +109,8 @@ class _CustomerProductDetailPageState
   Widget build(BuildContext context) {
     final row = widget.row;
     final cart = ref.watch(customerCartProvider);
-    final qty = cart[row.productId] ?? 0;
+    final qty = cart.qtyOf(row.productId);
+    final isUnlimited = widget.unlimited || cart.isUnlimited(row.productId);
     final desc = row.description?.trim();
     final sku = row.sku?.trim();
     final barcode = row.barcode?.trim();
@@ -531,7 +541,7 @@ class _CustomerProductDetailPageState
                                   onPressed: () {
                                     final ok = ref
                                         .read(customerCartProvider.notifier)
-                                        .increment(row);
+                                        .increment(row, unlimited: isUnlimited);
                                     if (!ok && context.mounted) {
                                       AppFeedback.info(
                                         context,
@@ -543,12 +553,38 @@ class _CustomerProductDetailPageState
                               else
                                 CustomerQtyStepper(
                                   quantity: qty,
-                                  maxQuantity: row.quantity,
+                                  maxQuantity: isUnlimited ? null : row.quantity,
                                   height: 38,
+                                  onQuantityTap: () async {
+                                    final entered =
+                                        await showCustomerQuantityInputDialog(
+                                      context,
+                                      productName: row.productName,
+                                      currentQuantity: qty,
+                                      maxQuantity:
+                                          isUnlimited ? null : row.quantity,
+                                    );
+                                    if (entered == null || !context.mounted) {
+                                      return;
+                                    }
+                                    final ok = ref
+                                        .read(customerCartProvider.notifier)
+                                        .setQuantity(
+                                          row,
+                                          entered,
+                                          unlimited: isUnlimited,
+                                        );
+                                    if (!ok && context.mounted) {
+                                      AppFeedback.info(
+                                        context,
+                                        'الكمية المطلوبة تتجاوز المتاح حالياً (${row.quantity})',
+                                      );
+                                    }
+                                  },
                                   onIncrement: () {
                                     final ok = ref
                                         .read(customerCartProvider.notifier)
-                                        .increment(row);
+                                        .increment(row, unlimited: isUnlimited);
                                     if (!ok && context.mounted) {
                                       AppFeedback.info(
                                         context,

@@ -131,6 +131,9 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
     final ctxAsync = ref.watch(customerLineContextProvider);
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final cart = ref.watch(customerCartProvider);
+    final allProducts = cart.unlimitedIds.isNotEmpty
+        ? ref.watch(activeProductsProvider).valueOrNull
+        : null;
 
     final ctxVal = ctxAsync.valueOrNull;
     final summary = ctxVal == null
@@ -140,7 +143,11 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
             subtotal: 0,
             total: 0,
           )
-        : CustomerCartSummary.fromStock(cart, ctxVal.stock);
+        : CustomerCartSummary.fromStock(
+            cart,
+            ctxVal.stock,
+            allProducts: allProducts,
+          );
 
     return AppShell(
       titleWidget: CustomerStoreTitle(
@@ -283,11 +290,15 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
                                 CustomerProductDetailPage.open(
                               context,
                               summary.lines[i].row,
+                              unlimited: summary.lines[i].isUnlimited,
                             ),
                             onIncrement: () {
                               final ok = ref
                                   .read(customerCartProvider.notifier)
-                                  .increment(summary.lines[i].row);
+                                  .increment(
+                                    summary.lines[i].row,
+                                    unlimited: summary.lines[i].isUnlimited,
+                                  );
                               if (!ok && context.mounted) {
                                 AppFeedback.info(
                                   context,
@@ -298,6 +309,31 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
                             onDecrement: () => ref
                                 .read(customerCartProvider.notifier)
                                 .decrement(summary.lines[i].row.productId),
+                            onQuantityTap: () async {
+                              final line = summary.lines[i];
+                              final entered =
+                                  await showCustomerQuantityInputDialog(
+                                context,
+                                productName: line.row.productName,
+                                currentQuantity: line.quantity,
+                                maxQuantity:
+                                    line.isUnlimited ? null : line.row.quantity,
+                              );
+                              if (entered == null || !context.mounted) return;
+                              final ok = ref
+                                  .read(customerCartProvider.notifier)
+                                  .setQuantity(
+                                    line.row,
+                                    entered,
+                                    unlimited: line.isUnlimited,
+                                  );
+                              if (!ok && context.mounted) {
+                                AppFeedback.info(
+                                  context,
+                                  'الكمية المطلوبة تتجاوز المتاح حالياً (${line.row.quantity})',
+                                );
+                              }
+                            },
                             onDelete: () => ref
                                 .read(customerCartProvider.notifier)
                                 .remove(summary.lines[i].row.productId),
@@ -404,6 +440,7 @@ class _CartItemCard extends StatelessWidget {
     required this.onOpenDetails,
     required this.onIncrement,
     required this.onDecrement,
+    required this.onQuantityTap,
     required this.onDelete,
   });
 
@@ -411,6 +448,7 @@ class _CartItemCard extends StatelessWidget {
   final VoidCallback onOpenDetails;
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
+  final VoidCallback onQuantityTap;
   final VoidCallback onDelete;
 
   @override
@@ -494,9 +532,10 @@ class _CartItemCard extends StatelessWidget {
                   children: [
                     CustomerQtyStepper(
                       quantity: line.quantity,
-                      maxQuantity: row.quantity,
+                      maxQuantity: line.isUnlimited ? null : row.quantity,
                       onIncrement: onIncrement,
                       onDecrement: onDecrement,
+                      onQuantityTap: onQuantityTap,
                       height: 34,
                     ),
                     const Spacer(),

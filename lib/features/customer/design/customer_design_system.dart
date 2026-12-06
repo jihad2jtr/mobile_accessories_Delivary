@@ -637,6 +637,7 @@ class CustomerQtyStepper extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     this.maxQuantity,
+    this.onQuantityTap,
     this.height = 36,
     this.expanded = false,
   });
@@ -645,6 +646,7 @@ class CustomerQtyStepper extends StatelessWidget {
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
   final int? maxQuantity;
+  final VoidCallback? onQuantityTap;
   final double height;
   final bool expanded;
 
@@ -677,16 +679,20 @@ class CustomerQtyStepper extends StatelessWidget {
             size: height,
             onTap: onDecrement,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              '$quantity',
-              style: TextStyle(
-                fontFamily: CustomerText.fontFamily,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: CustomerColors.textPrimary(context),
-                fontFeatures: AppTypography.tabularFigures,
+          InkWell(
+            onTap: onQuantityTap,
+            borderRadius: CustomerRadius.borderSm,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Text(
+                '$quantity',
+                style: TextStyle(
+                  fontFamily: CustomerText.fontFamily,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: CustomerColors.textPrimary(context),
+                  fontFeatures: AppTypography.tabularFigures,
+                ),
               ),
             ),
           ),
@@ -703,6 +709,72 @@ class CustomerQtyStepper extends StatelessWidget {
       ),
     );
   }
+}
+
+/// حوار سريع لإدخال الكمية المطلوبة مباشرة بالرقم.
+Future<int?> showCustomerQuantityInputDialog(
+  BuildContext context, {
+  required String productName,
+  required int currentQuantity,
+  int? maxQuantity,
+}) async {
+  final ctrl = TextEditingController(
+    text: currentQuantity > 0 ? '$currentQuantity' : '1',
+  );
+  final result = await showDialog<int>(
+    context: context,
+    builder: (dCtx) => AlertDialog(
+      title: Text(
+        'تحديد الكمية',
+        style: CustomerText.h2(dCtx),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            productName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: CustomerText.caption(dCtx),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+            decoration: InputDecoration(
+              labelText: maxQuantity != null
+                  ? 'الكمية (الحد الأقصى: $maxQuantity)'
+                  : 'الكمية المطلوبة (بدون حدود)',
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) {
+              final parsed = int.tryParse(ctrl.text.trim());
+              Navigator.of(dCtx).pop(parsed);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dCtx).pop(),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final parsed = int.tryParse(ctrl.text.trim());
+            Navigator.of(dCtx).pop(parsed);
+          },
+          child: const Text('تأكيد'),
+        ),
+      ],
+    ),
+  );
+  ctrl.dispose();
+  return result;
 }
 
 class _StepperIconBtn extends StatelessWidget {

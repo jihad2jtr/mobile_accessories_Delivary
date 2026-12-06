@@ -108,6 +108,14 @@ class AdminMorePage extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           NavCard(
+            icon: Icons.view_carousel_outlined,
+            title: 'إدارة صفحات العميل',
+            subtitle: 'إظهار أو إخفاء الإكسسوارات والهواتف وكل المنتجات',
+            color: AppColors.primary,
+            onTap: () => context.push('/customer-pages-settings'),
+          ),
+          const SizedBox(height: 10),
+          NavCard(
             icon: Icons.chat_outlined,
             title: 'رقم واتساب لطلب الحساب',
             subtitle: ref.watch(whatsappSignupPhoneProvider).when(

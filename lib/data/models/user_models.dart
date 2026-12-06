@@ -247,3 +247,42 @@ class AppUpdateConfig {
         'is_active': isActive,
       };
 }
+
+/// إعدادات إظهار وإخفاء صفحات العميل (أكسسوارات، جوالات، كل المنتجات)
+class CustomerPagesConfig {
+  const CustomerPagesConfig({
+    this.showAccessories = true,
+    this.showPhones = true,
+    this.showAllProducts = true,
+  });
+
+  final bool showAccessories;
+  final bool showPhones;
+  final bool showAllProducts;
+
+  bool get hasAnyVisible => showAccessories || showPhones || showAllProducts;
+
+  CustomerPagesConfig copyWith({
+    bool? showAccessories,
+    bool? showPhones,
+    bool? showAllProducts,
+  }) =>
+      CustomerPagesConfig(
+        showAccessories: showAccessories ?? this.showAccessories,
+        showPhones: showPhones ?? this.showPhones,
+        showAllProducts: showAllProducts ?? this.showAllProducts,
+      );
+
+  factory CustomerPagesConfig.fromJson(Map<String, dynamic> json) =>
+      CustomerPagesConfig(
+        showAccessories: (json['show_accessories'] as bool?) ?? true,
+        showPhones: (json['show_phones'] as bool?) ?? true,
+        showAllProducts: (json['show_all_products'] as bool?) ?? true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'show_accessories': showAccessories,
+        'show_phones': showPhones,
+        'show_all_products': showAllProducts,
+      };
+}

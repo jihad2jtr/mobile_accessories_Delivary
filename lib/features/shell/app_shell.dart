@@ -412,11 +412,18 @@ class _CustomerBottomBar extends ConsumerWidget {
             .length ??
         0;
 
-    final cartMap = ref.watch(customerCartProvider);
+    final cartState = ref.watch(customerCartProvider);
     final stock = ref.watch(customerLineContextProvider).valueOrNull?.stock;
+    final allProducts = cartState.unlimitedIds.isNotEmpty
+        ? ref.watch(activeProductsProvider).valueOrNull
+        : null;
     final cartCount = stock != null
-        ? CustomerCartSummary.fromStock(cartMap, stock).totalUnits
-        : cartMap.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
+        ? CustomerCartSummary.fromStock(
+            cartState,
+            stock,
+            allProducts: allProducts,
+          ).totalUnits
+        : cartState.totalRawUnits;
 
     return Container(
       decoration: BoxDecoration(
@@ -1073,6 +1080,7 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
     '/whatsapp-settings',
     '/exchange-rate',
     '/warranties',
+    '/customer-pages-settings',
   };
   static const _distributorHomeRoutes = <String>{
     '/invoice/new',
@@ -1672,10 +1680,17 @@ class _CustomerDropdownMenuCard extends ConsumerWidget {
             .length ??
         0;
 
-    final cartMap = ref.watch(customerCartProvider);
+    final cartState = ref.watch(customerCartProvider);
+    final allProducts = cartState.unlimitedIds.isNotEmpty
+        ? ref.watch(activeProductsProvider).valueOrNull
+        : null;
     final cartCount = customerCtx != null
-        ? CustomerCartSummary.fromStock(cartMap, customerCtx.stock).totalUnits
-        : cartMap.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
+        ? CustomerCartSummary.fromStock(
+            cartState,
+            customerCtx.stock,
+            allProducts: allProducts,
+          ).totalUnits
+        : cartState.totalRawUnits;
 
     return Container(
       width: 240,
