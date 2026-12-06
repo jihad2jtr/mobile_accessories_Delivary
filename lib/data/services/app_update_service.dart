@@ -7,24 +7,65 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/user_models.dart';
 
+/// حالة تحميل التحديث المشتركة على مستوى التطبيق بالكامل.
+class AppUpdateDownloadState {
+  const AppUpdateDownloadState({
+    this.isDownloading = false,
+    this.progress,
+    this.targetVersion,
+    this.downloadedPath,
+    this.error,
+  });
+
+  final bool isDownloading;
+  final double? progress;
+  final String? targetVersion;
+  final String? downloadedPath;
+  final String? error;
+
+  AppUpdateDownloadState copyWith({
+    bool? isDownloading,
+    double? Function()? progress,
+    String? Function()? targetVersion,
+    String? Function()? downloadedPath,
+    String? Function()? error,
+  }) =>
+      AppUpdateDownloadState(
+        isDownloading: isDownloading ?? this.isDownloading,
+        progress: progress != null ? progress() : this.progress,
+        targetVersion:
+            targetVersion != null ? targetVersion() : this.targetVersion,
+        downloadedPath:
+            downloadedPath != null ? downloadedPath() : this.downloadedPath,
+        error: error != null ? error() : this.error,
+      );
+}
+
 /// خدمة التحديث الداخلي للتطبيق:
-/// تتحقق من رقم الإصدار، وتنزّل ملف APK في ملف مؤقت (.part) مع التحقق من اكتماله
-/// وصلاحية ترويسة الحزمة (PK) قبل اعتماده وفتح شاشة التثبيت.
+/// - تبدأ التحميل بالخلفية تلقائياً بمجرد توفر إصدار جديد.
+/// - تحفظ الحالة بشكل مشترك ليظهر التقدم عند فتح «البحث عن تحديثات» في أي وقت.
+/// - تتحقق من أن حجم الملف المحمّل يتجاوز 60 ميجابايت وأنه APK صالح قبل اعتماده.
 class AppUpdateService {
   const AppUpdateService();
 
   static const _channel = MethodChannel('com.masar.masar/app_updater');
 
+  /// الحد الأدنى لحجم ملف APK الصالح: 60 ميجابايت.
+  static const int minValidApkBytes = 60 * 1024 * 1024;
+
+  /// حالة التحميل الحية المشتركة بين شاشة الحظر، نافذة البحث عن تحديثات، والخلفية.
+  static final ValueNotifier<AppUpdateDownloadState> downloadState =
+      ValueNotifier<AppUpdateDownloadState>(const AppUpdateDownloadState());
+
   /// قفل لمنع تداخل أكثر من عملية تحميل لنفس الملف في نفس الوقت.
   static final Map<String, Future<String?>> _inFlightDownloads = {};
 
-  /// التحقق من أن الملف يبدأ بترويسة ZIP/APK الصالحة (`PK\x03\x04`) وحجمه معقول.
+  /// التحقق من أن الملف يتجاوز 60 ميجابايت ويبدأ بترويسة ZIP/APK الصالحة (`PK\x03\x04`).
   static Future<bool> _isValidApkFile(File file) async {
     try {
       if (!await file.exists()) return false;
       final len = await file.length();
-      // أي ملف APK حقيقي أكبر من 1 ميجابايت
-      if (len < 1024 * 1024) return false;
+      if (len < minValidApkBytes) return false;
       final raf = await file.open(mode: FileMode.read);
       try {
         final header = await raf.read(4);
@@ -41,6 +82,14 @@ class AppUpdateService {
     }
   }
 
+  static String _targetVersionOf(AppUpdateConfig config) =>
+      config.version.trim().isNotEmpty
+          ? config.version.trim()
+          : config.minVersion.trim();
+
+  static String _safeVersionOf(AppUpdateConfig config) =>
+      _targetVersionOf(config).replaceAll(RegExp(r'[^0-9a-zA-Z._-]'), '_');
+
   Future<String> getCurrentVersion() async {
     if (kIsWeb || !Platform.isAndroid) return '1.0.0';
     try {
@@ -49,6 +98,24 @@ class AppUpdateService {
     } catch (_) {
       return '1.0.0';
     }
+  }
+
+  /// يعيد مسار ملف التحديث إذا كان محمّلاً ومكتملاً وصالحاً (> 60MB)، وإلا null.
+  Future<String?> getReadyApkPath(AppUpdateConfig config) async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    final safeVersion = _safeVersionOf(config);
+    if (safeVersion.isEmpty) return null;
+    final dir = await getTemporaryDirectory();
+    final finalFile = File('${dir.path}/update_$safeVersion.apk');
+    if (await _isValidApkFile(finalFile)) {
+      return finalFile.path;
+    }
+    if (await finalFile.exists()) {
+      try {
+        await finalFile.delete();
+      } catch (_) {}
+    }
+    return null;
   }
 
   /// يتحقق من وجود إصدار أحدث، وإن وُجد ينزّله بالكامل ويعيد مسار الملف الجاهز للتثبيت.
@@ -68,15 +135,19 @@ class AppUpdateService {
     }
 
     final dir = await getTemporaryDirectory();
-    final targetVer = config.version.trim().isNotEmpty
-        ? config.version.trim()
-        : config.minVersion.trim();
-    final safeVersion = targetVer.replaceAll(RegExp(r'[^0-9a-zA-Z._-]'), '_');
+    final targetVer = _targetVersionOf(config);
+    final safeVersion = _safeVersionOf(config);
     final finalFile = File('${dir.path}/update_$safeVersion.apk');
     final partFile = File('${dir.path}/update_$safeVersion.apk.part');
 
-    // إذا وُجدت نسخة مكتملة وصالحة مسبقاً نعيدها مباشرة
+    // إذا وُجدت نسخة مكتملة وصالحة (> 60MB) نعيدها مباشرة
     if (await _isValidApkFile(finalFile)) {
+      downloadState.value = AppUpdateDownloadState(
+        isDownloading: false,
+        progress: 1.0,
+        targetVersion: targetVer,
+        downloadedPath: finalFile.path,
+      );
       onProgress?.call(1.0);
       return finalFile.path;
     } else if (await finalFile.exists()) {
@@ -93,6 +164,7 @@ class AppUpdateService {
 
     final future = _performDownload(
       rawUrl: rawUrl,
+      targetVersion: targetVer,
       finalFile: finalFile,
       partFile: partFile,
       onProgress: onProgress,
@@ -107,6 +179,7 @@ class AppUpdateService {
 
   Future<String?> _performDownload({
     required String rawUrl,
+    required String targetVersion,
     required File finalFile,
     required File partFile,
     void Function(double? progress)? onProgress,
@@ -117,46 +190,84 @@ class AppUpdateService {
       } catch (_) {}
     }
 
+    downloadState.value = AppUpdateDownloadState(
+      isDownloading: true,
+      progress: 0.0,
+      targetVersion: targetVersion,
+    );
+    onProgress?.call(0.0);
+
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);
     try {
       final req = await client.getUrl(Uri.parse(rawUrl));
       final res = await req.close();
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) {
+        downloadState.value = AppUpdateDownloadState(
+          isDownloading: false,
+          targetVersion: targetVersion,
+          error: 'فشل تحميل التحديث (رمز الاستجابة ${res.statusCode}).',
+        );
+        return null;
+      }
 
-      // تجنب حفظ صفحات HTML (مثل صفحات التأكيد أو الأخطاء) كملف APK
       final contentType = res.headers.contentType?.mimeType.toLowerCase() ?? '';
       if (contentType.contains('text/html')) {
+        downloadState.value = AppUpdateDownloadState(
+          isDownloading: false,
+          targetVersion: targetVersion,
+          error: 'رابط التحديث لا يشير إلى ملف APK مباشر.',
+        );
         return null;
       }
 
       final totalBytes = res.contentLength;
+      if (totalBytes > 0 && totalBytes < minValidApkBytes) {
+        downloadState.value = AppUpdateDownloadState(
+          isDownloading: false,
+          targetVersion: targetVersion,
+          error: 'حجم ملف التحديث أقل من الحد الأدنى المسموح (60 ميجابايت).',
+        );
+        return null;
+      }
+
       var received = 0;
       final sink = partFile.openWrite();
       try {
         await for (final chunk in res) {
           sink.add(chunk);
           received += chunk.length;
-          if (totalBytes > 0) {
-            onProgress?.call((received / totalBytes).clamp(0.0, 0.99));
-          } else {
-            onProgress?.call(null);
-          }
+          final p = totalBytes > 0
+              ? (received / totalBytes).clamp(0.0, 0.99)
+              : null;
+          downloadState.value = downloadState.value.copyWith(
+            isDownloading: true,
+            progress: () => p,
+          );
+          onProgress?.call(p);
         }
         await sink.flush();
       } finally {
         await sink.close();
       }
 
-      // التحقق من اكتمال الحجم بالكامل عند معرفة contentLength
       if (totalBytes > 0 && received < totalBytes) {
         if (await partFile.exists()) await partFile.delete();
+        downloadState.value = AppUpdateDownloadState(
+          isDownloading: false,
+          targetVersion: targetVersion,
+          error: 'انقطع التحميل قبل اكتمال الملف.',
+        );
         return null;
       }
 
-      // التحقق من أن الملف المحمّل هو APK صالح قبل نقله للاسم النهائي
       if (!await _isValidApkFile(partFile)) {
         if (await partFile.exists()) await partFile.delete();
+        downloadState.value = AppUpdateDownloadState(
+          isDownloading: false,
+          targetVersion: targetVersion,
+          error: 'الملف المحمّل غير مكتمل أو أقل من 60 ميجابايت.',
+        );
         return null;
       }
 
@@ -164,6 +275,12 @@ class AppUpdateService {
         await finalFile.delete();
       }
       final moved = await partFile.rename(finalFile.path);
+      downloadState.value = AppUpdateDownloadState(
+        isDownloading: false,
+        progress: 1.0,
+        targetVersion: targetVersion,
+        downloadedPath: moved.path,
+      );
       onProgress?.call(1.0);
       return moved.path;
     } catch (_) {
@@ -172,6 +289,11 @@ class AppUpdateService {
           await partFile.delete();
         } catch (_) {}
       }
+      downloadState.value = AppUpdateDownloadState(
+        isDownloading: false,
+        targetVersion: targetVersion,
+        error: 'تعذر تحميل التحديث. تحقق من الاتصال وحاول مجدداً.',
+      );
       return null;
     } finally {
       client.close();
@@ -187,6 +309,10 @@ class AppUpdateService {
           await file.delete();
         } catch (_) {}
       }
+      downloadState.value = downloadState.value.copyWith(
+        downloadedPath: () => null,
+        error: () => 'ملف التحديث غير صالح أو غير مكتمل، يرجى إعادة التحميل.',
+      );
       return false;
     }
     try {
