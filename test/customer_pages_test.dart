@@ -295,6 +295,8 @@ void main() {
     'store page shows header, search, categories, 2-col cards and adds to cart',
     (tester) async {
       await _pumpCustomerRouterApp(tester, requests: _sampleRequests);
+      await tester.tap(find.text('أكسسوارات'));
+      await tester.pumpAndSettle();
 
       // الهيدر وعدم وجود قسم الأكثر طلباً
       expect(find.text('الجملاني للاتصالات'), findsOneWidget);
@@ -345,6 +347,8 @@ void main() {
     tester,
   ) async {
     await _pumpCustomerRouterApp(tester, requests: _sampleRequests);
+    await tester.tap(find.text('أكسسوارات'));
+    await tester.pumpAndSettle();
 
     final initialTitleTop = tester.getTopLeft(find.text('الجملاني للاتصالات')).dy;
     final initialCatTop = tester.getTopLeft(find.text('الكل')).dy;
@@ -372,9 +376,9 @@ void main() {
     await _pumpCustomerRouterApp(tester);
 
     expect(find.text('أكسسوارات'), findsOneWidget);
-    expect(find.text('جوالات'), findsOneWidget);
+    expect(find.text('أسعار الجوالات'), findsOneWidget);
 
-    await tester.tap(find.text('جوالات'));
+    await tester.tap(find.text('أسعار الجوالات'));
     await tester.pumpAndSettle();
 
     expect(find.text('آخر تحديث للنشرة بتاريخ 2026/12/04'), findsOneWidget);
@@ -396,6 +400,8 @@ void main() {
     tester,
   ) async {
     await _pumpCustomerRouterApp(tester);
+    await tester.tap(find.text('أكسسوارات'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('باور بنك 20000mAh').first);
     await tester.pumpAndSettle();

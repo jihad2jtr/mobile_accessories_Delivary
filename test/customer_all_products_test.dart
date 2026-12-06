@@ -137,8 +137,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('أكسسوارات'), findsOneWidget);
-    expect(find.text('جوالات'), findsNothing);
-    expect(find.text('كل المنتجات'), findsOneWidget);
+    expect(find.text('أسعار الجوالات'), findsNothing);
+    expect(find.text('كل المنتجات'), findsWidgets);
   });
 
   testWidgets('CustomerPagesSettingsPage renders all three page switches',
@@ -159,7 +159,7 @@ void main() {
 
     expect(find.text('إدارة صفحات العميل'), findsOneWidget);
     expect(find.text('صفحة الإكسسوارات (أكسسوارات)'), findsOneWidget);
-    expect(find.text('صفحة الهواتف (جوالات)'), findsOneWidget);
+    expect(find.text('صفحة الهواتف (أسعار الجوالات)'), findsOneWidget);
     expect(find.text('صفحة كل المنتجات'), findsOneWidget);
     expect(find.text('حفظ الإعدادات'), findsOneWidget);
   });

@@ -47,7 +47,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   String _query = '';
   String? _selectedCategory;
   String? _selectedBrand;
-  CustomerStoreTab _activeTab = CustomerStoreTab.accessories;
+  CustomerStoreTab _activeTab = CustomerStoreTab.allProducts;
   bool _isGrid = true;
 
   @override
@@ -146,9 +146,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   }
 
   List<CustomerStoreTab> _visibleTabs(CustomerPagesConfig cfg) => [
+        if (cfg.showAllProducts) CustomerStoreTab.allProducts,
         if (cfg.showAccessories) CustomerStoreTab.accessories,
         if (cfg.showPhones) CustomerStoreTab.phones,
-        if (cfg.showAllProducts) CustomerStoreTab.allProducts,
       ];
 
   Future<void> _refresh() async {
@@ -1633,7 +1633,10 @@ class _CustomerSectionTabs extends StatelessWidget {
             Icons.headphones_outlined,
             'أكسسوارات',
           ),
-        CustomerStoreTab.phones => (Icons.smartphone_rounded, 'جوالات'),
+        CustomerStoreTab.phones => (
+            Icons.smartphone_rounded,
+            'أسعار الجوالات',
+          ),
         CustomerStoreTab.allProducts => (
             Icons.inventory_2_outlined,
             'كل المنتجات',

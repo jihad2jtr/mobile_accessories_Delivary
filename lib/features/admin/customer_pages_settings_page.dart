@@ -134,7 +134,7 @@ class _CustomerPagesSettingsPageState
                     _PageToggleTile(
                       icon: Icons.smartphone_rounded,
                       color: AppColors.info,
-                      title: 'صفحة الهواتف (جوالات)',
+                      title: 'صفحة الهواتف (أسعار الجوالات)',
                       subtitle:
                           'عرض قائمة الجوالات والمواصفات والأسعار للعملاء.',
                       value: _showPhones,
