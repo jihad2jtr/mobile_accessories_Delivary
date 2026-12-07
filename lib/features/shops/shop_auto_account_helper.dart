@@ -29,19 +29,39 @@ class CreatedShopAccount {
   final String email;
   final String password;
 
-  String get shareMessage => [
-        'مرحباً بكم في تطبيق الجملاني (مسار)',
-        'تم إنشاء حساب خاص بالمحل: ${shop.name}',
-        'البريد الإلكتروني: $email',
-        'كلمة المرور: $password',
-      ].join('\n');
+  String get shareMessage {
+    final contact = shop.contactName?.trim() ?? '';
+    final greeting = contact.isNotEmpty
+        ? 'أهلاً بك أستاذ $contact، معك شركة الجملاني لكافة خدمات الجوال 🤝'
+        : 'أهلاً بكم، معك شركة الجملاني لكافة خدمات الجوال 🤝';
+
+    return [
+      'السلام عليكم ورحمة الله وبركاته',
+      greeting,
+      'يسرّنا انضمامكم إلينا، ونود إعلامكم بأنه تم إنشاء وتفعيل حساب الجملة الخاص بمتجركم (${shop.name}) على تطبيقنا، لتسهيل طلبياتكم ومتابعة أحدث العروض بكل مرونة.',
+      '🔐 بيانات الدخول الخاصة بالمحل:',
+      'اسم المحل: ${shop.name}',
+      'البريد الإلكتروني: $email',
+      'كلمة المرور: $password',
+      '✨ أبرز مزايا التطبيق لعملاء الجملة:',
+      'طلب الفواتير بسهولة',
+      'حسومات وعروض حصرية متاحة لمستخدمي التطبيق فقط',
+      'تحديثات فورية للإكسسوار',
+      '',
+      'الاطلاع على الأسعار: معرفة أسعار الجملة المحدثة أولاً بأول لتسهيل تسعير بضاعتك.',
+      '',
+      'متابعة سجل الطلبات: مراجعة فواتيرك السابقة وحالة طلبياتك الحالية بكل وضوح.',
+      '',
+      'نتمنى لكم عملاً موفقاً ورزقاً وفيراً، وفي حال واجهتكم أي صعوبة في تسجيل الدخول أو احتجتم لأي مساعدة، فريقنا جاهز لخدمتكم دائماً.',
+      'مع تحيات فريق الجملاني لكافة خدمات الجوال 🧡',
+    ].join('\n');
+  }
 }
 
-/// توليد كلمة مرور عشوائية واضحة من 8 محارف (أحرف وأرقام).
+/// توليد كلمة مرور رقمية واضحة من 8 أرقام سهلة القراءة والكتابة.
 String _generatePassword() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   final rng = Random.secure();
-  return List.generate(8, (_) => chars[rng.nextInt(chars.length)]).join();
+  return List.generate(8, (_) => rng.nextInt(10).toString()).join();
 }
 
 const _kLastGuestNumKey = 'last_auto_guest_number';
@@ -291,25 +311,41 @@ class _CredRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            color: AppColors.ofTextSecondary(context),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.ofTextSecondary(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              SelectableText(
+                value,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ofTextPrimary(context),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 2),
-        SelectableText(
-          value,
-          textDirection: TextDirection.ltr,
-          style: TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w800,
-            color: AppColors.ofTextPrimary(context),
-          ),
+        IconButton(
+          tooltip: 'نسخ $label',
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: value));
+            if (context.mounted) {
+              AppFeedback.success(context, 'تم نسخ $label');
+            }
+          },
         ),
       ],
     );

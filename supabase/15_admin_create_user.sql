@@ -66,14 +66,20 @@ begin
     confirmation_token,
     email_change,
     email_change_token_new,
-    recovery_token
+    email_change_token_current,
+    recovery_token,
+    reauthentication_token,
+    phone_change,
+    phone_change_token,
+    is_sso_user,
+    email_change_confirm_status
   ) values (
     '00000000-0000-0000-0000-000000000000',
     v_user_id,
     'authenticated',
     'authenticated',
     v_email,
-    crypt(p_password, gen_salt('bf')),
+    crypt(p_password, gen_salt('bf', 10)),
     now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
     jsonb_build_object('full_name', v_name, 'phone', v_phone),
@@ -82,7 +88,13 @@ begin
     '',
     '',
     '',
-    ''
+    '',
+    '',
+    '',
+    '',
+    '',
+    false,
+    0
   );
 
   insert into auth.identities (
@@ -97,7 +109,12 @@ begin
   ) values (
     gen_random_uuid(),
     v_user_id,
-    jsonb_build_object('sub', v_user_id::text, 'email', v_email),
+    jsonb_build_object(
+      'sub', v_user_id::text,
+      'email', v_email,
+      'email_verified', true,
+      'phone_verified', false
+    ),
     'email',
     v_user_id::text,
     now(),
