@@ -15,6 +15,7 @@ import '../../widgets/app_widgets.dart';
 import '../invoices/invoice_preview_dialog.dart';
 import '../invoices/invoice_widgets.dart';
 import 'map_location_picker.dart';
+import 'shop_auto_account_helper.dart';
 
 /// تفاصيل محل + حساب الديون + فواتيره.
 class ShopDetailPage extends ConsumerWidget {
@@ -33,6 +34,15 @@ class ShopDetailPage extends ConsumerWidget {
       appBar: AppBar(
         title: Text(shop?.name ?? 'المحل'),
         actions: [
+          if (isAdmin && shop != null)
+            IconButton(
+              tooltip: 'إنشاء حساب تلقائي للمحل',
+              onPressed: () => createAutoAccountForShop(context, ref, shop),
+              icon: const Icon(
+                Icons.person_add_alt_1_outlined,
+                color: AppColors.success,
+              ),
+            ),
           if (isAdmin && shop != null)
             IconButton(
               tooltip: 'تعديل الدين',

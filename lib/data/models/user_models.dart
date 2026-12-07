@@ -38,6 +38,9 @@ class Profile {
   bool get isDistributor => role == UserRole.distributor;
   bool get isCustomer => role == UserRole.customer;
   bool get isPermanentlyBanned => isBanned || !isActive;
+  bool get isOnline =>
+      lastSeenAt != null &&
+      DateTime.now().difference(lastSeenAt!).inMinutes < 4;
 
   String get displayName => fullName.trim().isEmpty ? 'مستخدم' : fullName;
 

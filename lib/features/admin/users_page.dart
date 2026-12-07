@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +17,7 @@ import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import 'user_balance_page.dart';
 
-enum _UserFilter { all, customers, distributors, admins, active, inactive }
+enum _UserFilter { all, online, customers, distributors, admins, active, inactive }
 
 /// إدارة المستخدمين: البحث، التصفية، الدور، التنشيط، والحذف.
 class UsersPage extends ConsumerStatefulWidget {
@@ -29,9 +31,19 @@ class _UsersPageState extends ConsumerState<UsersPage> {
   final _searchCtrl = TextEditingController();
   String _query = '';
   _UserFilter _filter = _UserFilter.all;
+  Timer? _autoRefreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) ref.invalidate(usersProvider);
+    });
+  }
 
   @override
   void dispose() {
+    _autoRefreshTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -85,12 +97,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             final customersCount = allUsers.where((u) => u.isCustomer).length;
             final distsCount = allUsers.where((u) => u.isDistributor).length;
             final activeCount = allUsers.where((u) => u.isActive).length;
+            final onlineCount = allUsers.where((u) => u.isOnline).length;
             final inactiveCount = allUsers.length - activeCount;
 
             final q = _query.trim().toLowerCase();
             final filtered = allUsers.where((u) {
               final matchesFilter = switch (_filter) {
                 _UserFilter.all => true,
+                _UserFilter.online => u.isOnline,
                 _UserFilter.customers => u.isCustomer,
                 _UserFilter.distributors => u.isDistributor,
                 _UserFilter.admins => u.isAdmin,
@@ -172,6 +186,13 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                               selected: _filter == _UserFilter.all,
                               onSelected: (_) =>
                                   setState(() => _filter = _UserFilter.all),
+                            ),
+                            const SizedBox(width: 5),
+                            AppFilterChip(
+                              label: 'متصل الآن ($onlineCount)',
+                              selected: _filter == _UserFilter.online,
+                              onSelected: (_) =>
+                                  setState(() => _filter = _UserFilter.online),
                             ),
                             const SizedBox(width: 5),
                             AppFilterChip(
@@ -716,17 +737,17 @@ class _UserCard extends StatelessWidget {
                           compact: true,
                         ),
                         StatusChip(
-                          label: profile.lastSeenAt == null
-                              ? 'لم يظهر بعد'
-                              : 'آخر ظهور: ${Fmt.since(profile.lastSeenAt)}',
-                          color: profile.lastSeenAt != null &&
-                                  DateTime.now()
-                                          .difference(profile.lastSeenAt!)
-                                          .inMinutes <
-                                      5
+                          label: profile.isOnline
+                              ? 'متصل الآن'
+                              : (profile.lastSeenAt == null
+                                    ? 'لم يظهر بعد'
+                                    : 'آخر ظهور: ${Fmt.since(profile.lastSeenAt)}'),
+                          color: profile.isOnline
                               ? AppColors.ofSuccess(context)
                               : AppColors.ofMuted(context),
-                          icon: Icons.access_time_rounded,
+                          icon: profile.isOnline
+                              ? Icons.circle
+                              : Icons.access_time_rounded,
                           compact: true,
                         ),
                         if (profile.isCustomer || profile.customerBalance != 0)

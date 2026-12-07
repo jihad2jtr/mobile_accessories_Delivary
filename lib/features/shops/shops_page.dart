@@ -14,6 +14,7 @@ import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import 'map_location_picker.dart';
+import 'shop_auto_account_helper.dart';
 
 /// قائمة المحلات — للمندوب والإدارة.
 class ShopsPage extends ConsumerStatefulWidget {
@@ -29,6 +30,7 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(shopsProvider);
+    final isAdmin = ref.watch(currentProfileProvider)?.isAdmin ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -92,6 +94,13 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
                           for (final shop in shops)
                             _ShopTile(
                               shop: shop,
+                              onCreateAccount: isAdmin
+                                  ? () => createAutoAccountForShop(
+                                        context,
+                                        ref,
+                                        shop,
+                                      )
+                                  : null,
                               onEditLocation: () => _editShopLocation(shop),
                               onDelete: () => _deleteShop(shop),
                             ),
@@ -183,11 +192,13 @@ class _ShopsPageState extends ConsumerState<ShopsPage> {
 class _ShopTile extends StatelessWidget {
   const _ShopTile({
     required this.shop,
+    this.onCreateAccount,
     this.onEditLocation,
     this.onDelete,
   });
 
   final Shop shop;
+  final VoidCallback? onCreateAccount;
   final VoidCallback? onEditLocation;
   final VoidCallback? onDelete;
 
@@ -279,6 +290,8 @@ class _ShopTile extends StatelessWidget {
               onSelected: (val) {
                 if (val == 'details') {
                   context.push('/shop/${shop.id}');
+                } else if (val == 'create_account') {
+                  onCreateAccount?.call();
                 } else if (val == 'edit_location') {
                   onEditLocation?.call();
                 } else if (val == 'delete') {
@@ -300,6 +313,21 @@ class _ShopTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onCreateAccount != null)
+                  const PopupMenuItem(
+                    value: 'create_account',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 18,
+                          color: AppColors.success,
+                        ),
+                        SizedBox(width: 8),
+                        Text('إنشاء حساب تلقائي'),
+                      ],
+                    ),
+                  ),
                 const PopupMenuItem(
                   value: 'edit_location',
                   child: Row(

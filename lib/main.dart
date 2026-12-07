@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -61,11 +63,13 @@ class MasarApp extends ConsumerStatefulWidget {
 class _MasarAppState extends ConsumerState<MasarApp>
     with WidgetsBindingObserver {
   Future<void> _startupQueue = Future<void>.value();
+  Timer? _lastSeenTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _startLastSeenHeartbeat();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _queueStartupAutomation();
     });
@@ -73,16 +77,32 @@ class _MasarAppState extends ConsumerState<MasarApp>
 
   @override
   void dispose() {
+    _lastSeenTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  void _startLastSeenHeartbeat() {
+    _lastSeenTimer?.cancel();
+    _lastSeenTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (!mounted || !AppEnv.isConfigured) return;
+      if (ref.read(currentProfileProvider) != null) {
+        ref.read(authRepositoryProvider).updateLastSeen();
+      }
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        AppEnv.isConfigured &&
-        ref.read(currentProfileProvider) != null) {
-      ref.read(authRepositoryProvider).updateLastSeen();
+    if (state == AppLifecycleState.resumed) {
+      _startLastSeenHeartbeat();
+      if (AppEnv.isConfigured && ref.read(currentProfileProvider) != null) {
+        ref.read(authRepositoryProvider).updateLastSeen();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      _lastSeenTimer?.cancel();
     }
   }
 
