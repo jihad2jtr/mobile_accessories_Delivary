@@ -111,8 +111,9 @@ enum InvoiceStatus {
         InvoiceStatus.sentToAdmin,
       }.contains(this);
 
-  /// الفاتورة المعتمدة لا يمكن تعديل سعرها أو كميتها.
-  bool get isEditable => this == InvoiceStatus.draft;
+  /// الفاتورة قابلة للتعديل إذا كانت مسودة أو معتمدة (قبل المراجعة النهائية أو الإلغاء).
+  bool get isEditable =>
+      this == InvoiceStatus.draft || this == InvoiceStatus.approved;
 
   static InvoiceStatus fromDb(String? value) => InvoiceStatus.values
       .firstWhere((e) => e.db == value, orElse: () => InvoiceStatus.draft);

@@ -136,6 +136,7 @@ class Invoice {
     this.routeId,
     this.vehicleId,
     this.notes,
+    this.adminNote,
     this.reviewNote,
     this.approvedAt,
     this.printedAt,
@@ -170,6 +171,7 @@ class Invoice {
   final double paidAmount;
   final double remainingAmount;
   final String? notes;
+  final String? adminNote;
   final String? reviewNote;
   final DateTime? approvedAt;
   final DateTime? printedAt;
@@ -194,7 +196,7 @@ class Invoice {
   bool get isDraft => status.isDraft;
   bool get isCancelled => status.isCancelled;
   bool get canEdit => status.isEditable;
-  bool get canApprove => status.isEditable;
+  bool get canApprove => status.isDraft;
   bool get canPrint => status.isApprovedLike;
 
   String get numberLabel =>
@@ -215,6 +217,7 @@ class Invoice {
         paidAmount: paidAmount,
         remainingAmount: remainingAmount,
         notes: notes,
+        adminNote: adminNote,
         reviewNote: reviewNote,
         approvedAt: approvedAt,
         printedAt: printedAt,
@@ -268,6 +271,7 @@ class Invoice {
       paidAmount: Fmt.toDouble(json['paid_amount']) ?? 0,
       remainingAmount: Fmt.toDouble(json['remaining_amount']) ?? 0,
       notes: json['notes'] as String?,
+      adminNote: json['admin_note'] as String?,
       reviewNote: json['review_note'] as String?,
       approvedAt: Fmt.parse(json['approved_at']),
       printedAt: Fmt.parse(json['printed_at']),

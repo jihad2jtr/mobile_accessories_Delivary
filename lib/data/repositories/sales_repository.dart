@@ -145,7 +145,7 @@ class SalesRepository {
     return invoice.copyWith(items: sorted);
   }
 
-  /// حفظ/تعديل مسودة الفاتورة (RPC ذرية) — تعيد معرّف الفاتورة
+  /// حفظ/تعديل الفاتورة (مسودة أو معتمدة) عبر RPC ذرية — تعيد معرّف الفاتورة
   Future<String> saveInvoice({
     String? invoiceId,
     required String shopId,
@@ -154,6 +154,7 @@ class SalesRepository {
     required String paymentStatus,
     required double paidAmount,
     String? notes,
+    String? adminNote,
     required List<Map<String, dynamic>> items,
   }) async {
     final res = await _client.rpc('save_invoice', params: {
@@ -165,6 +166,7 @@ class SalesRepository {
       'p_paid_amount': paidAmount,
       'p_notes': notes,
       'p_items': items,
+      'p_admin_note': adminNote,
     });
     return res.toString();
   }

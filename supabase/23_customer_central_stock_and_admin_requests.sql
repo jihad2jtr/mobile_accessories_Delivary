@@ -270,21 +270,17 @@ begin
     total,
     payment_status,
     paid_amount,
-    remaining_amount,
-    notes,
-    approved_at
+    notes
   ) values (
     v_req.shop_id,
     auth.uid(),
-    'approved',
+    'draft',
     v_subtotal,
     0,
     v_subtotal,
     'unpaid',
     0,
-    v_subtotal,
-    v_req.notes,
-    now()
+    v_req.notes
   )
   returning id into v_invoice_id;
 
@@ -292,14 +288,13 @@ begin
     select * from public.invoice_request_items where request_id = v_req.id
   loop
     insert into public.invoice_items (
-      invoice_id, product_id, product_name, quantity, unit_price, line_total
+      invoice_id, product_id, product_name, quantity, unit_price
     ) values (
       v_invoice_id,
       v_item.product_id,
       v_item.product_name,
       v_item.quantity,
-      v_item.unit_price,
-      v_item.quantity * v_item.unit_price
+      v_item.unit_price
     );
 
     update public.central_stock
@@ -311,10 +306,16 @@ begin
     insert into public.stock_movements (
       movement_type, product_id, quantity, invoice_id, central_stock_after, note, created_by
     ) values (
-      'sale_out', v_item.product_id, -v_item.quantity, v_invoice_id, v_cs_qty,
+      'sale', v_item.product_id, -v_item.quantity, v_invoice_id, v_cs_qty,
       'اعتماد طلب عميل من المخزون العام', auth.uid()
     );
   end loop;
+
+  update public.invoices
+     set status = 'approved',
+         approved_at = now(),
+         updated_at = now()
+   where id = v_invoice_id;
 
   update public.invoice_requests
      set status = 'converted',

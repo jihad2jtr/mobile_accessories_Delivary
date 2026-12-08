@@ -228,6 +228,10 @@ class _Body extends ConsumerWidget {
                 ],
               ),
               if ((invoice.notes ?? '').isNotEmpty ||
+                  ((isAdmin ||
+                          (ref.watch(currentProfileProvider)?.isDistributor ??
+                              false)) &&
+                      (invoice.adminNote ?? '').isNotEmpty) ||
                   (invoice.reviewNote ?? '').isNotEmpty ||
                   (invoice.lastPrintError ?? '').isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -236,6 +240,15 @@ class _Body extends ConsumerWidget {
                   children: [
                     if ((invoice.notes ?? '').isNotEmpty)
                       InfoRow(label: 'ملاحظة', value: invoice.notes!),
+                    if ((isAdmin ||
+                            (ref.watch(currentProfileProvider)?.isDistributor ??
+                                false)) &&
+                        (invoice.adminNote ?? '').isNotEmpty)
+                      InfoRow(
+                        label: 'ملاحظة للإدارة (خاصة)',
+                        value: invoice.adminNote!,
+                        valueColor: AppColors.primary,
+                      ),
                     if ((invoice.reviewNote ?? '').isNotEmpty)
                       InfoRow(
                         label: 'ملاحظة المراجعة',
@@ -435,7 +448,8 @@ class _ActionBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canEdit = invoice.canEdit;
+    final canEdit =
+        invoice.canEdit && (invoice.isDraft || invoice.vehicleId != null);
     final canApprove = invoice.canApprove;
     final canPrint = invoice.canPrint;
     final canSend =

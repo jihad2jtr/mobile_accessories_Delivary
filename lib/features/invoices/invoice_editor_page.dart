@@ -45,7 +45,7 @@ class _Line {
   final String? imageUrl;
   double price;
   int quantity;
-  final int available;
+  int available;
 
   double get total => price * quantity;
 }
@@ -80,9 +80,14 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
   final _discount = TextEditingController(text: '0');
   final _paid = TextEditingController(text: '0');
   final _notes = TextEditingController();
+  final _adminNote = TextEditingController();
+  Invoice? _editingInvoice;
   PaymentStatus _payment = PaymentStatus.paid;
   bool _busy = false;
   bool _prefilled = false;
+
+  bool get _isEditingApproved =>
+      _editingInvoice?.status == InvoiceStatus.approved;
 
   @override
   void initState() {
@@ -181,6 +186,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     _discount.dispose();
     _paid.dispose();
     _notes.dispose();
+    _adminNote.dispose();
     super.dispose();
   }
 
@@ -201,6 +207,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
 
   void _prefill(Invoice inv) {
     _prefilled = true;
+    _editingInvoice = inv;
     if (inv.shopId.isNotEmpty) {
       final shops = ref.read(shopsProvider).valueOrNull;
       final matched = shops?.where((s) => s.id == inv.shopId).firstOrNull;
@@ -231,7 +238,73 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     _discount.text = Fmt.formatClean(inv.discount);
     _paid.text = Fmt.formatClean(inv.paidAmount);
     _notes.text = inv.notes ?? '';
+    _adminNote.text = inv.adminNote ?? '';
     _payment = inv.paymentStatus;
+  }
+
+  /// عند تعديل فاتورة معتمدة، نُضيف كمياتها السابقة إلى مخزون السيارة الظاهر
+  /// لأن الكميات مخصومة مسبقاً عند الاعتماد الأول.
+  List<VehicleStockRow> _effectiveStock(List<VehicleStockRow> stock) {
+    final inv = _editingInvoice;
+    if (inv == null || inv.status != InvoiceStatus.approved) return stock;
+
+    final extraByPid = <String, int>{};
+    for (final item in inv.items) {
+      if (item.productId != null && item.quantity > 0) {
+        extraByPid[item.productId!] =
+            (extraByPid[item.productId!] ?? 0) + item.quantity;
+      }
+    }
+    if (extraByPid.isEmpty) return stock;
+
+    final seen = <String>{};
+    final result = <VehicleStockRow>[];
+    for (final row in stock) {
+      seen.add(row.productId);
+      final extra = extraByPid[row.productId] ?? 0;
+      if (extra <= 0) {
+        result.add(row);
+      } else {
+        result.add(
+          VehicleStockRow(
+            id: row.id,
+            vehicleId: row.vehicleId,
+            productId: row.productId,
+            quantity: row.quantity + extra,
+            productName: row.productName,
+            minStock: row.minStock,
+            defaultPrice: row.defaultPrice,
+            discountPrice: row.discountPrice,
+            sku: row.sku,
+            barcode: row.barcode,
+            imageUrl: row.imageUrl,
+            model3dUrl: row.model3dUrl,
+            category: row.category,
+            description: row.description,
+            updatedAt: row.updatedAt,
+          ),
+        );
+      }
+    }
+    for (final item in inv.items) {
+      final pid = item.productId;
+      if (pid != null && !seen.contains(pid) && item.quantity > 0) {
+        seen.add(pid);
+        result.add(
+          VehicleStockRow(
+            id: 'inv-$pid',
+            vehicleId: inv.vehicleId ?? '',
+            productId: pid,
+            quantity: extraByPid[pid] ?? item.quantity,
+            productName: item.productName,
+            minStock: 0,
+            defaultPrice: item.unitPrice,
+            sku: item.sku,
+          ),
+        );
+      }
+    }
+    return result;
   }
 
   void _addStockItem(VehicleStockRow row) {
@@ -488,10 +561,19 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
         paymentStatus: _payment.db,
         paidAmount: _paidValue,
         notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+        adminNote: _adminNote.text.trim().isEmpty
+            ? null
+            : _adminNote.text.trim(),
         items: items,
       );
 
-      if (thenApprove) {
+      if (_isEditingApproved) {
+        if (mounted) {
+          AppFeedback.success(context, 'تم حفظ تعديلات الفاتورة المعتمدة');
+        }
+        ref.invalidate(myContextProvider);
+        ref.invalidate(invoiceDetailProvider(invoiceId));
+      } else if (thenApprove) {
         final result = await sales.approveInvoice(invoiceId);
         final invoiceNumber = result['invoice_number'];
         if (mounted) {
@@ -947,7 +1029,18 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
         loading: () =>
             const LoadingView(message: 'جاري تحميل مخزون السيارة...'),
         error: (e, _) => ErrorView(message: describeError(e)),
-        data: (stock) => Column(
+        data: (rawStock) {
+          final stock = _effectiveStock(rawStock);
+          if (_isEditingApproved) {
+            final availMap = {for (final r in stock) r.productId: r.quantity};
+            for (final l in _lines) {
+              final avail = availMap[l.productId];
+              if (avail != null) {
+                l.available = avail;
+              }
+            }
+          }
+          return Column(
           children: [
             // الشريط العلوي الثابت لاختيار المحل والإضافة اليدوية
             Container(
@@ -1144,6 +1237,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                       total: _total,
                       paidValue: _paidValue,
                       notes: _notes,
+                      adminNote: _adminNote,
                       onPaymentChanged: (p) => setState(() => _payment = p),
                       onPaidChanged: () => setState(() {}),
                     ),
@@ -1182,38 +1276,40 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Expanded(
-                          flex: 4,
-                          child: SizedBox(
-                            height: 38,
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                        if (!_isEditingApproved) ...[
+                          Expanded(
+                            flex: 4,
+                            child: SizedBox(
+                              height: 38,
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  side: BorderSide(
+                                    color: AppColors.ofBorder(context),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
-                                side: BorderSide(
-                                  color: AppColors.ofBorder(context),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _save(thenApprove: false),
+                                child: Text(
+                                  'حفظ مسودة',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.ofTextPrimary(context),
+                                  ),
+                                  maxLines: 1,
                                 ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              onPressed: _busy
-                                  ? null
-                                  : () => _save(thenApprove: false),
-                              child: Text(
-                                'حفظ مسودة',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.ofTextPrimary(context),
-                                ),
-                                maxLines: 1,
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           flex: 5,
                           child: SizedBox(
@@ -1247,7 +1343,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          flex: 4,
+                          flex: _isEditingApproved ? 5 : 4,
                           child: SizedBox(
                             height: 38,
                             child: FilledButton.icon(
@@ -1275,9 +1371,14 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                                         color: AppColors.white,
                                       ),
                                     )
-                                  : Icon(Icons.check_circle_outline, size: 16),
+                                  : Icon(
+                                      _isEditingApproved
+                                          ? Icons.save_outlined
+                                          : Icons.check_circle_outline,
+                                      size: 16,
+                                    ),
                               label: Text(
-                                'اعتماد',
+                                _isEditingApproved ? 'حفظ التعديلات' : 'اعتماد',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
@@ -1294,7 +1395,8 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
               ),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
@@ -2153,6 +2255,7 @@ class _PaymentSection extends StatelessWidget {
     required this.total,
     required this.paidValue,
     required this.notes,
+    required this.adminNote,
     required this.onPaymentChanged,
     required this.onPaidChanged,
   });
@@ -2162,6 +2265,7 @@ class _PaymentSection extends StatelessWidget {
   final double total;
   final double paidValue;
   final TextEditingController notes;
+  final TextEditingController adminNote;
   final ValueChanged<PaymentStatus> onPaymentChanged;
   final VoidCallback onPaidChanged;
 
@@ -2333,6 +2437,56 @@ class _PaymentSection extends StatelessWidget {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(color: AppColors.ofBorder(context)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: AppColors.primary, width: 1.2),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // حقل ملاحظة سرية للأدمن فقط
+          SizedBox(
+            height: 38,
+            child: TextField(
+              controller: adminNote,
+              style: TextStyle(fontSize: 12.5),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'ملاحظة للأدمن فقط (لا يراها سوى الأدمن)...',
+                hintStyle: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.ofMuted(context),
+                ),
+                prefixIcon: Icon(
+                  Icons.admin_panel_settings_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                filled: true,
+                fillColor: AppColors.primary.withValues(alpha: 0.05),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
