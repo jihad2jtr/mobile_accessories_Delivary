@@ -9,8 +9,8 @@ import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 
-/// صفحة الإدارة للتحكم بإظهار أو إخفاء صفحات العميل الثلاث:
-/// (الإكسسوارات، الهواتف، كل المنتجات).
+/// صفحة الإدارة للتحكم بإظهار أو إخفاء صفحات العميل:
+/// (الإكسسوارات، الهواتف، كل المنتجات، منتجات أخرى).
 class CustomerPagesSettingsPage extends ConsumerStatefulWidget {
   const CustomerPagesSettingsPage({super.key});
 
@@ -24,6 +24,7 @@ class _CustomerPagesSettingsPageState
   bool _showAccessories = true;
   bool _showPhones = true;
   bool _showAllProducts = true;
+  bool _showOtherProducts = true;
   bool _loaded = false;
   bool _saving = false;
 
@@ -35,6 +36,7 @@ class _CustomerPagesSettingsPageState
         showAccessories: _showAccessories,
         showPhones: _showPhones,
         showAllProducts: _showAllProducts,
+        showOtherProducts: _showOtherProducts,
       );
       await ref
           .read(authRepositoryProvider)
@@ -67,11 +69,14 @@ class _CustomerPagesSettingsPageState
             _showAccessories = current.showAccessories;
             _showPhones = current.showPhones;
             _showAllProducts = current.showAllProducts;
+            _showOtherProducts = current.showOtherProducts;
             _loaded = true;
           }
 
-          final noneVisible =
-              !_showAccessories && !_showPhones && !_showAllProducts;
+          final noneVisible = !_showAccessories &&
+              !_showPhones &&
+              !_showAllProducts &&
+              !_showOtherProducts;
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -149,6 +154,16 @@ class _CustomerPagesSettingsPageState
                           'عرض جميع الأصناف الموجودة مع إمكانية طلب فاتورة بأي كمية دون حدود.',
                       value: _showAllProducts,
                       onChanged: (v) => setState(() => _showAllProducts = v),
+                    ),
+                    const Divider(height: 20),
+                    _PageToggleTile(
+                      icon: Icons.devices_other_outlined,
+                      color: AppColors.warning,
+                      title: 'صفحة منتجات أخرى',
+                      subtitle:
+                          'عرض منتجات الكاميرا والراوتر ومعدات الشبكة والمعدات الأخرى مع إمكانية الطلب بأي كمية دون حدود.',
+                      value: _showOtherProducts,
+                      onChanged: (v) => setState(() => _showOtherProducts = v),
                     ),
                     if (noneVisible) ...[
                       const SizedBox(height: 14),

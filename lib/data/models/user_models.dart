@@ -251,29 +251,34 @@ class AppUpdateConfig {
       };
 }
 
-/// إعدادات إظهار وإخفاء صفحات العميل (أكسسوارات، جوالات، كل المنتجات)
+/// إعدادات إظهار وإخفاء صفحات العميل (أكسسوارات، جوالات، كل المنتجات، منتجات أخرى)
 class CustomerPagesConfig {
   const CustomerPagesConfig({
     this.showAccessories = true,
     this.showPhones = true,
     this.showAllProducts = true,
+    this.showOtherProducts = true,
   });
 
   final bool showAccessories;
   final bool showPhones;
   final bool showAllProducts;
+  final bool showOtherProducts;
 
-  bool get hasAnyVisible => showAccessories || showPhones || showAllProducts;
+  bool get hasAnyVisible =>
+      showAccessories || showPhones || showAllProducts || showOtherProducts;
 
   CustomerPagesConfig copyWith({
     bool? showAccessories,
     bool? showPhones,
     bool? showAllProducts,
+    bool? showOtherProducts,
   }) =>
       CustomerPagesConfig(
         showAccessories: showAccessories ?? this.showAccessories,
         showPhones: showPhones ?? this.showPhones,
         showAllProducts: showAllProducts ?? this.showAllProducts,
+        showOtherProducts: showOtherProducts ?? this.showOtherProducts,
       );
 
   factory CustomerPagesConfig.fromJson(Map<String, dynamic> json) =>
@@ -281,11 +286,13 @@ class CustomerPagesConfig {
         showAccessories: (json['show_accessories'] as bool?) ?? true,
         showPhones: (json['show_phones'] as bool?) ?? true,
         showAllProducts: (json['show_all_products'] as bool?) ?? true,
+        showOtherProducts: (json['show_other_products'] as bool?) ?? true,
       );
 
   Map<String, dynamic> toJson() => {
         'show_accessories': showAccessories,
         'show_phones': showPhones,
         'show_all_products': showAllProducts,
+        'show_other_products': showOtherProducts,
       };
 }

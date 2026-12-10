@@ -21,7 +21,7 @@ import 'widgets/customer_product_card.dart';
 import 'widgets/customer_product_detail_sheet.dart';
 
 /// تبويبات المتجر المتاحة للعميل.
-enum CustomerStoreTab { accessories, phones, allProducts }
+enum CustomerStoreTab { accessories, phones, allProducts, otherProducts }
 
 /// الصفحة الرئيسية للعميل (المتجر):
 /// تصميم مستوحى من أمازون العصري — تدرج برتقالي علوي يتلاشى بسلاسة،
@@ -42,6 +42,30 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     'حامل جوال',
     'ستاند',
   ];
+
+  static const Set<String> _otherProductCategories = {
+    'كاميرا',
+    'راوتر',
+    'باور نت',
+    'لاقظ نت',
+    'لاقط نت',
+    'كبل نت',
+    'معدات نت',
+    'معدات اخرى',
+  };
+
+  static String _normalizeCategory(String raw) => raw
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .toLowerCase();
+
+  static bool _isOtherProductCategory(String? category) {
+    if (category == null || category.trim().isEmpty) return false;
+    return _otherProductCategories.contains(_normalizeCategory(category));
+  }
 
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
@@ -147,6 +171,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
   List<CustomerStoreTab> _visibleTabs(CustomerPagesConfig cfg) => [
         if (cfg.showAllProducts) CustomerStoreTab.allProducts,
+        if (cfg.showOtherProducts) CustomerStoreTab.otherProducts,
         if (cfg.showAccessories) CustomerStoreTab.accessories,
         if (cfg.showPhones) CustomerStoreTab.phones,
       ];
@@ -161,7 +186,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     ref.invalidate(activeOfferProvider);
     if (_activeTab == CustomerStoreTab.phones) {
       await ref.read(activePhonesProvider.future);
-    } else if (_activeTab == CustomerStoreTab.allProducts) {
+    } else if (_activeTab == CustomerStoreTab.allProducts ||
+        _activeTab == CustomerStoreTab.otherProducts) {
       await ref.read(activeProductsProvider.future);
     } else {
       await ref.read(customerLineContextProvider.future);
@@ -243,6 +269,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     final cart = ref.watch(customerCartProvider);
 
     final needAllProducts = effectiveTab == CustomerStoreTab.allProducts ||
+        effectiveTab == CustomerStoreTab.otherProducts ||
         cart.unlimitedIds.isNotEmpty;
     final allProductsAsync = needAllProducts
         ? ref.watch(activeProductsProvider)
@@ -513,8 +540,16 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
                     final isAllProductsTab =
                         effectiveTab == CustomerStoreTab.allProducts;
-                    final sourceRows = isAllProductsTab
+                    final isOtherProductsTab =
+                        effectiveTab == CustomerStoreTab.otherProducts;
+                    final isCatalogTab = isAllProductsTab || isOtherProductsTab;
+                    final sourceRows = isCatalogTab
                         ? (allProductsAsync.valueOrNull ?? const <Product>[])
+                            .where(
+                              (p) =>
+                                  !isOtherProductsTab ||
+                                  _isOtherProductCategory(p.category),
+                            )
                             .map(productToCatalogStockRow)
                             .toList()
                         : ctx.stock;
@@ -565,11 +600,13 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                               setState(() => _selectedCategory = cat),
                         ),
                         Expanded(
-                          child: isAllProductsTab && allProductsAsync.isLoading
+                          child: isCatalogTab && allProductsAsync.isLoading
                               ? CustomerStateView.loading(
-                                  message: 'جاري تحميل جميع المنتجات...',
+                                  message: isOtherProductsTab
+                                      ? 'جاري تحميل منتجات أخرى...'
+                                      : 'جاري تحميل جميع المنتجات...',
                                 )
-                              : isAllProductsTab && allProductsAsync.hasError
+                              : isCatalogTab && allProductsAsync.hasError
                                   ? CustomerStateView.error(
                                       message: describeError(
                                         allProductsAsync.error!,
@@ -604,9 +641,11 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                         Flexible(
                                                           child: Text(
                                                             _selectedCategory ??
-                                                                (isAllProductsTab
-                                                                    ? 'كل المنتجات'
-                                                                    : 'جميع المنتجات'),
+                                                                (isOtherProductsTab
+                                                                    ? 'منتجات أخرى'
+                                                                    : isAllProductsTab
+                                                                        ? 'كل المنتجات'
+                                                                        : 'جميع المنتجات'),
                                                             maxLines: 1,
                                                             overflow:
                                                                 TextOverflow
@@ -634,7 +673,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                       ],
                                                     ),
                                                   ),
-                                                  if (isAllProductsTab)
+                                                  if (isCatalogTab)
                                                     CustomerStatusBadge(
                                                       label: 'طلب بدون حدود',
                                                       icon: Icons
@@ -740,28 +779,24 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                       selectedQty: cart.qtyOf(
                                                         row.productId,
                                                       ),
-                                                      unlimited:
-                                                          isAllProductsTab,
+                                                      unlimited: isCatalogTab,
                                                       onOpenDetails: () =>
                                                           CustomerProductDetailPage
                                                               .open(
                                                         context,
                                                         row,
-                                                        unlimited:
-                                                            isAllProductsTab,
+                                                        unlimited: isCatalogTab,
                                                       ),
                                                       onAdd: () => _addProduct(
                                                         row,
-                                                        unlimited:
-                                                            isAllProductsTab,
+                                                        unlimited: isCatalogTab,
                                                       ),
                                                       onRemove: () =>
                                                           _removeProduct(row),
                                                       onQuantityTap: () =>
                                                           _promptQuantity(
                                                         row,
-                                                        unlimited:
-                                                            isAllProductsTab,
+                                                        unlimited: isCatalogTab,
                                                       ),
                                                     );
                                                   },
@@ -789,27 +824,24 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                     selectedQty: cart.qtyOf(
                                                       row.productId,
                                                     ),
-                                                    unlimited: isAllProductsTab,
+                                                    unlimited: isCatalogTab,
                                                     onOpenDetails: () =>
                                                         CustomerProductDetailPage
                                                             .open(
                                                       context,
                                                       row,
-                                                      unlimited:
-                                                          isAllProductsTab,
+                                                      unlimited: isCatalogTab,
                                                     ),
                                                     onAdd: () => _addProduct(
                                                       row,
-                                                      unlimited:
-                                                          isAllProductsTab,
+                                                      unlimited: isCatalogTab,
                                                     ),
                                                     onRemove: () =>
                                                         _removeProduct(row),
                                                     onQuantityTap: () =>
                                                         _promptQuantity(
                                                       row,
-                                                      unlimited:
-                                                          isAllProductsTab,
+                                                      unlimited: isCatalogTab,
                                                     ),
                                                   );
                                                 },
@@ -855,6 +887,7 @@ class _AmazonHeroZone extends StatelessWidget {
       CustomerStoreTab.accessories,
       CustomerStoreTab.phones,
       CustomerStoreTab.allProducts,
+      CustomerStoreTab.otherProducts,
     ],
     this.activeTab = CustomerStoreTab.accessories,
     this.onTabChanged,
@@ -937,6 +970,7 @@ class _AmazonHeroTopShell extends StatelessWidget {
       CustomerStoreTab.accessories,
       CustomerStoreTab.phones,
       CustomerStoreTab.allProducts,
+      CustomerStoreTab.otherProducts,
     ],
     this.activeTab = CustomerStoreTab.accessories,
     this.onTabChanged,
@@ -1054,11 +1088,12 @@ class _AmazonHeroTopShell extends StatelessWidget {
                   Expanded(
                     child: CustomerSearchBar(
                       controller: searchCtrl,
-                      hintText: activeTab == CustomerStoreTab.phones
-                          ? 'ابحث عن جوال...'
-                          : (activeTab == CustomerStoreTab.allProducts
-                              ? 'ابحث في كل المنتجات...'
-                              : 'ابحث في المتجر...'),
+                      hintText: switch (activeTab) {
+                        CustomerStoreTab.phones => 'ابحث عن جوال...',
+                        CustomerStoreTab.allProducts => 'ابحث في كل المنتجات...',
+                        CustomerStoreTab.otherProducts => 'ابحث في منتجات أخرى...',
+                        CustomerStoreTab.accessories => 'ابحث في المتجر...',
+                      },
                       onChanged: onSearchChanged,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1641,37 +1676,66 @@ class _CustomerSectionTabs extends StatelessWidget {
             Icons.inventory_2_outlined,
             'كل المنتجات',
           ),
+        CustomerStoreTab.otherProducts => (
+            Icons.devices_other_outlined,
+            'منتجات أخرى',
+          ),
       };
 
   @override
   Widget build(BuildContext context) {
+    final useScrollable = visibleTabs.length > 3;
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.16),
         borderRadius: CustomerRadius.borderPill,
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < visibleTabs.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-              child: Builder(
-                builder: (context) {
-                  final tab = visibleTabs[i];
-                  final (icon, label) = _metaFor(tab);
-                  return _SectionTabButton(
-                    icon: icon,
-                    label: label,
-                    selected: activeTab == tab,
-                    onTap: () => onTabChanged(tab),
-                  );
-                },
+      child: useScrollable
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < visibleTabs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    Builder(
+                      builder: (context) {
+                        final tab = visibleTabs[i];
+                        final (icon, label) = _metaFor(tab);
+                        return _SectionTabButton(
+                          icon: icon,
+                          label: label,
+                          selected: activeTab == tab,
+                          onTap: () => onTabChanged(tab),
+                        );
+                      },
+                    ),
+                  ],
+                ],
               ),
+            )
+          : Row(
+              children: [
+                for (var i = 0; i < visibleTabs.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        final tab = visibleTabs[i];
+                        final (icon, label) = _metaFor(tab);
+                        return _SectionTabButton(
+                          icon: icon,
+                          label: label,
+                          selected: activeTab == tab,
+                          onTap: () => onTabChanged(tab),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ],
-      ),
     );
   }
 }

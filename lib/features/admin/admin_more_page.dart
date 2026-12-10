@@ -110,7 +110,8 @@ class AdminMorePage extends ConsumerWidget {
           NavCard(
             icon: Icons.view_carousel_outlined,
             title: 'إدارة صفحات العميل',
-            subtitle: 'إظهار أو إخفاء الإكسسوارات والهواتف وكل المنتجات',
+            subtitle:
+                'إظهار أو إخفاء الإكسسوارات والهواتف وكل المنتجات ومنتجات أخرى',
             color: AppColors.primary,
             onTap: () => context.push('/customer-pages-settings'),
           ),
