@@ -45,20 +45,20 @@ class Profile {
   String get displayName => fullName.trim().isEmpty ? 'مستخدم' : fullName;
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
-        id: json['id'] as String,
-        fullName: (json['full_name'] as String?) ?? '',
-        phone: json['phone'] as String?,
-        role: UserRole.fromDb(json['role'] as String?),
-        isActive: (json['is_active'] as bool?) ?? true,
-        shopId: json['shop_id'] as String?,
-        customerBalance: Fmt.toDouble(json['customer_balance']) ?? 0,
-        blockOrders: (json['block_orders'] as bool?) ?? false,
-        blockPhones: (json['block_phones'] as bool?) ?? false,
-        isBanned: (json['is_banned'] as bool?) ?? false,
-        lastSeenAt: Fmt.parse(json['last_seen_at']),
-        createdAt: Fmt.parse(json['created_at']),
-        updatedAt: Fmt.parse(json['updated_at']),
-      );
+    id: json['id'] as String,
+    fullName: (json['full_name'] as String?) ?? '',
+    phone: json['phone'] as String?,
+    role: UserRole.fromDb(json['role'] as String?),
+    isActive: (json['is_active'] as bool?) ?? true,
+    shopId: json['shop_id'] as String?,
+    customerBalance: Fmt.toDouble(json['customer_balance']) ?? 0,
+    blockOrders: (json['block_orders'] as bool?) ?? false,
+    blockPhones: (json['block_phones'] as bool?) ?? false,
+    isBanned: (json['is_banned'] as bool?) ?? false,
+    lastSeenAt: Fmt.parse(json['last_seen_at']),
+    createdAt: Fmt.parse(json['created_at']),
+    updatedAt: Fmt.parse(json['updated_at']),
+  );
 }
 
 /// سجل حركة رصيد المستخدم/العميل (customer_balance_logs)
@@ -98,12 +98,7 @@ class CustomerBalanceLog {
 
 /// سياق المندوب الحالي (سيارة + إسناد + رحلة) — من get_my_context
 class MyContext {
-  const MyContext({
-    this.profile,
-    this.assignment,
-    this.vehicle,
-    this.route,
-  });
+  const MyContext({this.profile, this.assignment, this.vehicle, this.route});
 
   final Profile? profile;
   final VehicleAssignment? assignment;
@@ -216,7 +211,9 @@ class AppUpdateConfig {
   static int _compareVersions(String a, String b) {
     final aParts = _parseVersionParts(a);
     final bParts = _parseVersionParts(b);
-    final maxLen = aParts.length > bParts.length ? aParts.length : bParts.length;
+    final maxLen = aParts.length > bParts.length
+        ? aParts.length
+        : bParts.length;
     for (var i = 0; i < maxLen; i++) {
       final av = i < aParts.length ? aParts[i] : 0;
       final bv = i < bParts.length ? bParts[i] : 0;
@@ -234,7 +231,8 @@ class AppUpdateConfig {
         .toList();
   }
 
-  factory AppUpdateConfig.fromJson(Map<String, dynamic> json) => AppUpdateConfig(
+  factory AppUpdateConfig.fromJson(Map<String, dynamic> json) =>
+      AppUpdateConfig(
         version: (json['version'] as String?) ?? '',
         minVersion: (json['min_version'] as String?) ?? '',
         downloadUrl: (json['download_url'] as String?) ?? '',
@@ -243,15 +241,15 @@ class AppUpdateConfig {
       );
 
   Map<String, dynamic> toJson() => {
-        'version': version.trim(),
-        'min_version': minVersion.trim(),
-        'download_url': downloadUrl.trim(),
-        'notes': notes.trim(),
-        'is_active': isActive,
-      };
+    'version': version.trim(),
+    'min_version': minVersion.trim(),
+    'download_url': downloadUrl.trim(),
+    'notes': notes.trim(),
+    'is_active': isActive,
+  };
 }
 
-/// إعدادات إظهار وإخفاء صفحات العميل (أكسسوارات، جوالات، كل المنتجات، منتجات أخرى)
+/// إعدادات إظهار وإخفاء صفحات العميل (أكسسوارات، جوالات، اكسسوارات الهواتف، منتجات أخرى)
 class CustomerPagesConfig {
   const CustomerPagesConfig({
     this.showAccessories = true,
@@ -273,13 +271,12 @@ class CustomerPagesConfig {
     bool? showPhones,
     bool? showAllProducts,
     bool? showOtherProducts,
-  }) =>
-      CustomerPagesConfig(
-        showAccessories: showAccessories ?? this.showAccessories,
-        showPhones: showPhones ?? this.showPhones,
-        showAllProducts: showAllProducts ?? this.showAllProducts,
-        showOtherProducts: showOtherProducts ?? this.showOtherProducts,
-      );
+  }) => CustomerPagesConfig(
+    showAccessories: showAccessories ?? this.showAccessories,
+    showPhones: showPhones ?? this.showPhones,
+    showAllProducts: showAllProducts ?? this.showAllProducts,
+    showOtherProducts: showOtherProducts ?? this.showOtherProducts,
+  );
 
   factory CustomerPagesConfig.fromJson(Map<String, dynamic> json) =>
       CustomerPagesConfig(
@@ -290,9 +287,9 @@ class CustomerPagesConfig {
       );
 
   Map<String, dynamic> toJson() => {
-        'show_accessories': showAccessories,
-        'show_phones': showPhones,
-        'show_all_products': showAllProducts,
-        'show_other_products': showOtherProducts,
-      };
+    'show_accessories': showAccessories,
+    'show_phones': showPhones,
+    'show_all_products': showAllProducts,
+    'show_other_products': showOtherProducts,
+  };
 }

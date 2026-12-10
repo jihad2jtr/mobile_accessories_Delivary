@@ -111,7 +111,7 @@ class AdminMorePage extends ConsumerWidget {
             icon: Icons.view_carousel_outlined,
             title: 'إدارة صفحات العميل',
             subtitle:
-                'إظهار أو إخفاء الإكسسوارات والهواتف وكل المنتجات ومنتجات أخرى',
+                'إظهار أو إخفاء الإكسسوارات والهواتف واكسسوارات الهواتف ومنتجات أخرى',
             color: AppColors.primary,
             onTap: () => context.push('/customer-pages-settings'),
           ),
@@ -119,7 +119,9 @@ class AdminMorePage extends ConsumerWidget {
           NavCard(
             icon: Icons.chat_outlined,
             title: 'رقم واتساب لطلب الحساب',
-            subtitle: ref.watch(whatsappSignupPhoneProvider).when(
+            subtitle: ref
+                .watch(whatsappSignupPhoneProvider)
+                .when(
                   data: (phone) =>
                       phone.isEmpty ? 'غير محدد — اضغط للتعيين' : phone,
                   loading: () => 'جاري التحميل...',

@@ -10,7 +10,7 @@ import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 
 /// صفحة الإدارة للتحكم بإظهار أو إخفاء صفحات العميل:
-/// (الإكسسوارات، الهواتف، كل المنتجات، منتجات أخرى).
+/// (الإكسسوارات، الهواتف، اكسسوارات الهواتف، منتجات أخرى).
 class CustomerPagesSettingsPage extends ConsumerStatefulWidget {
   const CustomerPagesSettingsPage({super.key});
 
@@ -73,7 +73,8 @@ class _CustomerPagesSettingsPageState
             _loaded = true;
           }
 
-          final noneVisible = !_showAccessories &&
+          final noneVisible =
+              !_showAccessories &&
               !_showPhones &&
               !_showAllProducts &&
               !_showOtherProducts;
@@ -149,7 +150,7 @@ class _CustomerPagesSettingsPageState
                     _PageToggleTile(
                       icon: Icons.inventory_2_outlined,
                       color: AppColors.success,
-                      title: 'صفحة كل المنتجات',
+                      title: 'صفحة اكسسوارات الهواتف',
                       subtitle:
                           'عرض جميع الأصناف الموجودة مع إمكانية طلب فاتورة بأي كمية دون حدود.',
                       value: _showAllProducts,

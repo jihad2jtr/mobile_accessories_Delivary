@@ -69,7 +69,7 @@ void main() {
     expect(notifier.setQuantity(stockRow, 5, unlimited: false), isFalse);
     expect(notifier.setQuantity(stockRow, 2, unlimited: false), isTrue);
 
-    // غير محدود في كل المنتجات حتى لو الكمية 500 أو المنتج غير متوفر بالمخزون
+    // غير محدود في اكسسوارات الهواتف حتى لو الكمية 500 أو المنتج غير متوفر بالمخزون
     final catalogRow2 = productToCatalogStockRow(outOfStockProduct);
     expect(notifier.setQuantity(catalogRow2, 500, unlimited: true), isTrue);
 
@@ -83,66 +83,68 @@ void main() {
     expect(summary.total, 2 * 10 + 500 * 25);
   });
 
-  testWidgets('CustomerHomePage shows all 3 tabs and respects visibility config',
-      (tester) async {
-    const profile = Profile(
-      id: 'u-1',
-      fullName: 'عميل تجريبي',
-      role: UserRole.customer,
-      isActive: true,
-      shopId: 's-1',
-    );
-    const ctx = CustomerLineContext(
-      profile: profile,
-      shop: Shop(id: 's-1', name: 'محل النور', previousDebt: 0),
-      stock: [],
-    );
+  testWidgets(
+    'CustomerHomePage shows all 3 tabs and respects visibility config',
+    (tester) async {
+      const profile = Profile(
+        id: 'u-1',
+        fullName: 'عميل تجريبي',
+        role: UserRole.customer,
+        isActive: true,
+        shopId: 's-1',
+      );
+      const ctx = CustomerLineContext(
+        profile: profile,
+        shop: Shop(id: 's-1', name: 'محل النور', previousDebt: 0),
+        stock: [],
+      );
 
-    final router = GoRouter(
-      initialLocation: '/customer-home',
-      routes: [
-        GoRoute(
-          path: '/customer-home',
-          builder: (_, _) => const CustomerHomePage(),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          currentProfileProvider.overrideWith((ref) => profile),
-          customerLineContextProvider.overrideWith((ref) async => ctx),
-          customerPagesConfigProvider.overrideWith(
-            (ref) async => const CustomerPagesConfig(
-              showAccessories: true,
-              showPhones: false,
-              showAllProducts: true,
-            ),
+      final router = GoRouter(
+        initialLocation: '/customer-home',
+        routes: [
+          GoRoute(
+            path: '/customer-home',
+            builder: (_, _) => const CustomerHomePage(),
           ),
-          activeProductsProvider.overrideWith((ref) async => const []),
-          activePhonesProvider.overrideWith((ref) async => const []),
-          unreadNotificationsProvider.overrideWith((ref) async => 0),
-          activeOfferProvider.overrideWith((ref) async => null),
-          appUpdateConfigProvider
-              .overrideWith((ref) async => const AppUpdateConfig()),
-          invoiceRequestsProvider.overrideWith((ref) async => const []),
         ],
-        child: MaterialApp.router(
-          routerConfig: router,
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentProfileProvider.overrideWith((ref) => profile),
+            customerLineContextProvider.overrideWith((ref) async => ctx),
+            customerPagesConfigProvider.overrideWith(
+              (ref) async => const CustomerPagesConfig(
+                showAccessories: true,
+                showPhones: false,
+                showAllProducts: true,
+              ),
+            ),
+            activeProductsProvider.overrideWith((ref) async => const []),
+            activePhonesProvider.overrideWith((ref) async => const []),
+            unreadNotificationsProvider.overrideWith((ref) async => 0),
+            activeOfferProvider.overrideWith((ref) async => null),
+            appUpdateConfigProvider.overrideWith(
+              (ref) async => const AppUpdateConfig(),
+            ),
+            invoiceRequestsProvider.overrideWith((ref) async => const []),
+          ],
+          child: MaterialApp.router(routerConfig: router),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('أكسسوارات'), findsOneWidget);
-    expect(find.text('أسعار الجوالات'), findsNothing);
-    expect(find.text('كل المنتجات'), findsWidgets);
-  });
+      expect(find.text('أكسسوارات'), findsOneWidget);
+      expect(find.text('أسعار الجوالات'), findsNothing);
+      expect(find.text('اكسسوارات الهواتف'), findsWidgets);
+    },
+  );
 
-  testWidgets('CustomerPagesSettingsPage renders all three page switches',
-      (tester) async {
+  testWidgets('CustomerPagesSettingsPage renders all three page switches', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -150,9 +152,7 @@ void main() {
             (ref) async => const CustomerPagesConfig(),
           ),
         ],
-        child: const MaterialApp(
-          home: CustomerPagesSettingsPage(),
-        ),
+        child: const MaterialApp(home: CustomerPagesSettingsPage()),
       ),
     );
     await tester.pumpAndSettle();
@@ -160,7 +160,7 @@ void main() {
     expect(find.text('إدارة صفحات العميل'), findsOneWidget);
     expect(find.text('صفحة الإكسسوارات (أكسسوارات)'), findsOneWidget);
     expect(find.text('صفحة الهواتف (أسعار الجوالات)'), findsOneWidget);
-    expect(find.text('صفحة كل المنتجات'), findsOneWidget);
+    expect(find.text('صفحة اكسسوارات الهواتف'), findsOneWidget);
     expect(find.text('حفظ الإعدادات'), findsOneWidget);
   });
 }
