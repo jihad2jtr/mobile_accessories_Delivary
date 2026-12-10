@@ -642,7 +642,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                           (isOtherProductsTab
                                                               ? 'منتجات أخرى'
                                                               : isAllProductsTab
-                                                              ? 'اكسسوارات الهواتف'
+                                                              ? 'اكسسوارات '
                                                               : 'جميع المنتجات'),
                                                       maxLines: 1,
                                                       overflow:
@@ -1628,10 +1628,7 @@ class _CustomerSectionTabs extends StatelessWidget {
   (IconData, String) _metaFor(CustomerStoreTab tab) => switch (tab) {
     CustomerStoreTab.accessories => (Icons.headphones_outlined, 'أكسسوارات'),
     CustomerStoreTab.phones => (Icons.smartphone_rounded, 'أسعار الجوالات'),
-    CustomerStoreTab.allProducts => (
-      Icons.inventory_2_outlined,
-      'اكسسوارات الهواتف',
-    ),
+    CustomerStoreTab.allProducts => (Icons.inventory_2_outlined, 'اكسسوارات '),
     CustomerStoreTab.otherProducts => (
       Icons.devices_other_outlined,
       'منتجات أخرى',
@@ -1643,7 +1640,7 @@ class _CustomerSectionTabs extends StatelessWidget {
     final useScrollable = visibleTabs.length > 3;
 
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.16),
         borderRadius: CustomerRadius.borderPill,
@@ -1654,7 +1651,7 @@ class _CustomerSectionTabs extends StatelessWidget {
               child: Row(
                 children: [
                   for (var i = 0; i < visibleTabs.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 4),
+                    if (i > 0) const SizedBox(width: 3),
                     Builder(
                       builder: (context) {
                         final tab = visibleTabs[i];
@@ -1674,7 +1671,7 @@ class _CustomerSectionTabs extends StatelessWidget {
           : Row(
               children: [
                 for (var i = 0; i < visibleTabs.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
+                  if (i > 0) const SizedBox(width: 3),
                   Expanded(
                     child: Builder(
                       builder: (context) {
@@ -1718,16 +1715,16 @@ class _SectionTabButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: CustomerRadius.borderPill,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
-                size: 16,
+                size: 14,
                 color: selected ? CustomerColors.navy : Colors.white,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Flexible(
                 child: Text(
                   label,
@@ -1735,7 +1732,7 @@ class _SectionTabButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: CustomerText.fontFamily,
-                    fontSize: 12.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: selected ? CustomerColors.navy : Colors.white,
                   ),
