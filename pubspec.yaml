@@ -2,7 +2,7 @@ name: masar
 description: "مسار - تطبيق إدارة سيارات توزيع منتجات وإكسسوارات الهواتف"
 publish_to: 'none'
 
-version: 1.2.11+11
+version: 1.2.12+12
 
 environment:
   sdk: ^3.10.0-290.4.beta

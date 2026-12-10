@@ -87,7 +87,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
   bool _prefilled = false;
 
   bool get _isEditingApproved =>
-      _editingInvoice?.status == InvoiceStatus.approved;
+      _editingInvoice != null && !_editingInvoice!.isDraft;
 
   @override
   void initState() {
@@ -242,11 +242,11 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     _payment = inv.paymentStatus;
   }
 
-  /// عند تعديل فاتورة معتمدة، نُضيف كمياتها السابقة إلى مخزون السيارة الظاهر
+  /// عند تعديل فاتورة معتمدة أو مقبولة، نُضيف كمياتها السابقة إلى المخزون الظاهر
   /// لأن الكميات مخصومة مسبقاً عند الاعتماد الأول.
   List<VehicleStockRow> _effectiveStock(List<VehicleStockRow> stock) {
     final inv = _editingInvoice;
-    if (inv == null || inv.status != InvoiceStatus.approved) return stock;
+    if (inv == null || inv.isDraft) return stock;
 
     final extraByPid = <String, int>{};
     for (final item in inv.items) {
@@ -530,11 +530,11 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
 
     try {
       routeId = await _resolveRouteId();
-      if (routeId == null) {
+      if (!widget.isEditing && routeId == null) {
         throw AppException('لا توجد رحلة مفتوحة لإنشاء الفاتورة');
       }
 
-      if (forceOffline && !widget.isEditing) {
+      if (forceOffline && !widget.isEditing && routeId != null) {
         await _saveAsOfflineDraft(
           routeId: routeId,
           thenApprove: thenApprove,
@@ -569,10 +569,13 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
 
       if (_isEditingApproved) {
         if (mounted) {
-          AppFeedback.success(context, 'تم حفظ تعديلات الفاتورة المعتمدة');
+          AppFeedback.success(context, 'تم حفظ تعديلات الفاتورة');
         }
         ref.invalidate(myContextProvider);
         ref.invalidate(invoiceDetailProvider(invoiceId));
+        ref.invalidate(pendingInvoicesProvider);
+        ref.invalidate(allInvoicesProvider);
+        ref.invalidate(centralStockProvider);
       } else if (thenApprove) {
         final result = await sales.approveInvoice(invoiceId);
         final invoiceNumber = result['invoice_number'];
@@ -1002,9 +1005,32 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
 
   Widget _buildEditor({String? routeId, String? vehicleId}) {
     ref.watch(shopsProvider);
-    final stockAsync = vehicleId == null
-        ? const AsyncValue<List<VehicleStockRow>>.data([])
-        : ref.watch(vehicleStockProvider(vehicleId));
+    final stockAsync = vehicleId != null
+        ? ref.watch(vehicleStockProvider(vehicleId))
+        : (widget.isEditing
+            ? ref.watch(centralStockProvider).whenData(
+                  (rows) => rows
+                      .map(
+                        (r) => VehicleStockRow(
+                          id: r.product.id,
+                          vehicleId: '',
+                          productId: r.product.id,
+                          quantity: r.quantity,
+                          productName: r.product.name,
+                          minStock: r.product.minStock,
+                          defaultPrice: r.product.defaultPrice,
+                          discountPrice: r.product.discountPrice,
+                          sku: r.product.sku,
+                          barcode: r.product.barcode,
+                          imageUrl: r.product.imageUrl,
+                          model3dUrl: r.product.model3dUrl,
+                          category: r.product.category,
+                          updatedAt: r.updatedAt,
+                        ),
+                      )
+                      .toList(),
+                )
+            : const AsyncValue<List<VehicleStockRow>>.data([]));
 
     return Scaffold(
       appBar: AppBar(

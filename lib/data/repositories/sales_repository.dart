@@ -149,7 +149,7 @@ class SalesRepository {
   Future<String> saveInvoice({
     String? invoiceId,
     required String shopId,
-    required String routeId,
+    String? routeId,
     required double discount,
     required String paymentStatus,
     required double paidAmount,

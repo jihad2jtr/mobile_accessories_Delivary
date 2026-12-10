@@ -196,6 +196,9 @@ class Invoice {
   bool get isDraft => status.isDraft;
   bool get isCancelled => status.isCancelled;
   bool get canEdit => status.isEditable;
+  bool canEditFor({required bool isAdmin}) => isAdmin
+      ? status.isAdminEditable
+      : (status.isEditable && (isDraft || vehicleId != null));
   bool get canApprove => status.isDraft;
   bool get canPrint => status.isApprovedLike;
 

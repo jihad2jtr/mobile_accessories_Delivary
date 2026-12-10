@@ -448,8 +448,7 @@ class _ActionBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canEdit =
-        invoice.canEdit && (invoice.isDraft || invoice.vehicleId != null);
+    final canEdit = invoice.canEditFor(isAdmin: isAdmin);
     final canApprove = invoice.canApprove;
     final canPrint = invoice.canPrint;
     final canSend =
