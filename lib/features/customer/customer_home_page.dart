@@ -21,7 +21,7 @@ import 'widgets/customer_product_card.dart';
 import 'widgets/customer_product_detail_sheet.dart';
 
 /// تبويبات المتجر المتاحة للعميل.
-enum CustomerStoreTab { accessories, phones, allProducts, otherProducts }
+enum CustomerStoreTab { accessories, phones, allProducts, otherProducts, series }
 
 /// الصفحة الرئيسية للعميل (المتجر):
 /// تصميم مستوحى من أمازون العصري — تدرج برتقالي علوي يتلاشى بسلاسة،
@@ -172,6 +172,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   List<CustomerStoreTab> _visibleTabs(CustomerPagesConfig cfg) => [
     if (cfg.showAllProducts) CustomerStoreTab.allProducts,
     if (cfg.showOtherProducts) CustomerStoreTab.otherProducts,
+    if (cfg.showSeries) CustomerStoreTab.series,
     if (cfg.showAccessories) CustomerStoreTab.accessories,
     if (cfg.showPhones) CustomerStoreTab.phones,
   ];
@@ -187,7 +188,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     if (_activeTab == CustomerStoreTab.phones) {
       await ref.read(activePhonesProvider.future);
     } else if (_activeTab == CustomerStoreTab.allProducts ||
-        _activeTab == CustomerStoreTab.otherProducts) {
+        _activeTab == CustomerStoreTab.otherProducts ||
+        _activeTab == CustomerStoreTab.series) {
       await ref.read(activeProductsProvider.future);
     } else {
       await ref.read(customerLineContextProvider.future);
@@ -545,14 +547,17 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       effectiveTab == CustomerStoreTab.allProducts;
                   final isOtherProductsTab =
                       effectiveTab == CustomerStoreTab.otherProducts;
-                  final isCatalogTab = isAllProductsTab || isOtherProductsTab;
+                  final isSeriesTab = effectiveTab == CustomerStoreTab.series;
+                  final isCatalogTab =
+                      isAllProductsTab || isOtherProductsTab || isSeriesTab;
                   final sourceRows = isCatalogTab
                       ? (allProductsAsync.valueOrNull ?? const <Product>[])
-                            .where(
-                              (p) =>
-                                  !isOtherProductsTab ||
-                                  _isOtherProductCategory(p.category),
-                            )
+                            .where((p) {
+                              if (isSeriesTab) return p.isSeries;
+                              if (p.isSeries) return false;
+                              return !isOtherProductsTab ||
+                                  _isOtherProductCategory(p.category);
+                            })
                             .map(productToCatalogStockRow)
                             .toList()
                       : ctx.stock;
@@ -604,7 +609,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       Expanded(
                         child: isCatalogTab && allProductsAsync.isLoading
                             ? CustomerStateView.loading(
-                                message: isOtherProductsTab
+                                message: isSeriesTab
+                                    ? 'جاري تحميل السيريهات...'
+                                    : isOtherProductsTab
                                     ? 'جاري تحميل منتجات أخرى...'
                                     : 'جاري تحميل جميع المنتجات...',
                               )
@@ -639,7 +646,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                   Flexible(
                                                     child: Text(
                                                       _selectedCategory ??
-                                                          (isOtherProductsTab
+                                                          (isSeriesTab
+                                                              ? 'سيريهات'
+                                                              : isOtherProductsTab
                                                               ? 'منتجات أخرى'
                                                               : isAllProductsTab
                                                               ? 'اكسسوارات '
@@ -770,17 +779,33 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                     row,
                                                     unlimited: isCatalogTab,
                                                   ),
-                                              onAdd: () => _addProduct(
-                                                row,
-                                                unlimited: isCatalogTab,
-                                              ),
-                                              onRemove: () =>
-                                                  _removeProduct(row),
-                                              onQuantityTap: () =>
-                                                  _promptQuantity(
-                                                    row,
-                                                    unlimited: isCatalogTab,
-                                                  ),
+                                              onAdd: () => row.isSeries
+                                                  ? CustomerProductDetailPage.open(
+                                                      context,
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    )
+                                                  : _addProduct(
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    ),
+                                              onRemove: () => row.isSeries
+                                                  ? CustomerProductDetailPage.open(
+                                                      context,
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    )
+                                                  : _removeProduct(row),
+                                              onQuantityTap: () => row.isSeries
+                                                  ? CustomerProductDetailPage.open(
+                                                      context,
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    )
+                                                  : _promptQuantity(
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    ),
                                             );
                                           }, childCount: filtered.length),
                                         ),
@@ -811,17 +836,33 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                     row,
                                                     unlimited: isCatalogTab,
                                                   ),
-                                              onAdd: () => _addProduct(
-                                                row,
-                                                unlimited: isCatalogTab,
-                                              ),
-                                              onRemove: () =>
-                                                  _removeProduct(row),
-                                              onQuantityTap: () =>
-                                                  _promptQuantity(
-                                                    row,
-                                                    unlimited: isCatalogTab,
-                                                  ),
+                                              onAdd: () => row.isSeries
+                                                  ? CustomerProductDetailPage.open(
+                                                      context,
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    )
+                                                  : _addProduct(
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    ),
+                                              onRemove: () => row.isSeries
+                                                  ? CustomerProductDetailPage.open(
+                                                      context,
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    )
+                                                  : _removeProduct(row),
+                                              onQuantityTap: () => row.isSeries
+                                                  ? CustomerProductDetailPage.open(
+                                                      context,
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    )
+                                                  : _promptQuantity(
+                                                      row,
+                                                      unlimited: isCatalogTab,
+                                                    ),
                                             );
                                           },
                                         ),
@@ -1065,6 +1106,7 @@ class _AmazonHeroTopShell extends StatelessWidget {
                           'ابحث في اكسسوارات الهواتف...',
                         CustomerStoreTab.otherProducts =>
                           'ابحث في منتجات أخرى...',
+                        CustomerStoreTab.series => 'ابحث في السيريهات...',
                         CustomerStoreTab.accessories => 'ابحث في المتجر...',
                       },
                       onChanged: onSearchChanged,
@@ -1633,6 +1675,7 @@ class _CustomerSectionTabs extends StatelessWidget {
       Icons.devices_other_outlined,
       'منتجات أخرى',
     ),
+    CustomerStoreTab.series => (Icons.layers_outlined, 'سيريهات'),
   };
 
   @override

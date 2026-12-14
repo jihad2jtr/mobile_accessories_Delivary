@@ -16,6 +16,9 @@ class Product {
     this.model3dUrl,
     this.category,
     this.notes,
+    this.isSeries = false,
+    this.seriesModels = const [],
+    this.minOrderQty = 1,
     this.createdAt,
     this.updatedAt,
   });
@@ -32,6 +35,9 @@ class Product {
   final int minStock;
   final bool isActive;
   final String? notes;
+  final bool isSeries;
+  final List<String> seriesModels;
+  final int minOrderQty;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -64,6 +70,9 @@ class Product {
       minStock: Fmt.toInt(json['min_stock']) ?? 0,
       isActive: (json['is_active'] as bool?) ?? true,
       notes: _cleanNotes(rawNotes),
+      isSeries: (json['is_series'] as bool?) ?? false,
+      seriesModels: _parseStringList(json['series_models']),
+      minOrderQty: (Fmt.toInt(json['min_order_qty']) ?? 1).clamp(1, 1000000),
       createdAt: Fmt.parse(json['created_at']),
       updatedAt: Fmt.parse(json['updated_at']),
     );
@@ -83,6 +92,9 @@ class Product {
         'min_stock': minStock,
         'is_active': isActive,
         'notes': notes,
+        'is_series': isSeries,
+        'series_models': isSeries ? seriesModels : const <String>[],
+        'min_order_qty': minOrderQty < 1 ? 1 : minOrderQty,
       };
 
   Map<String, dynamic> toUpdate() => toInsert();
@@ -98,6 +110,9 @@ class Product {
     int? minStock,
     bool? isActive,
     String? notes,
+    bool? isSeries,
+    List<String>? seriesModels,
+    int? minOrderQty,
   }) =>
       Product(
         id: id ?? this.id,
@@ -110,9 +125,22 @@ class Product {
         minStock: minStock ?? this.minStock,
         isActive: isActive ?? this.isActive,
         notes: notes ?? this.notes,
+        isSeries: isSeries ?? this.isSeries,
+        seriesModels: seriesModels ?? this.seriesModels,
+        minOrderQty: minOrderQty ?? this.minOrderQty,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );
+
+  static List<String> _parseStringList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    return const [];
+  }
 
   static String? _extractTag(String? notes, String tag) {
     if (notes == null || notes.isEmpty) return null;
@@ -176,6 +204,9 @@ class VehicleStockRow {
     this.model3dUrl,
     this.category,
     this.description,
+    this.isSeries = false,
+    this.seriesModels = const [],
+    this.minOrderQty = 1,
     this.updatedAt,
   });
 
@@ -193,6 +224,9 @@ class VehicleStockRow {
   final int minStock;
   final double defaultPrice;
   final double? discountPrice;
+  final bool isSeries;
+  final List<String> seriesModels;
+  final int minOrderQty;
   final DateTime? updatedAt;
 
   bool get isLow => quantity > 0 && quantity <= minStock;
@@ -231,6 +265,10 @@ class VehicleStockRow {
       minStock: Fmt.toInt(productMap['min_stock']) ?? 0,
       defaultPrice: Fmt.toDouble(productMap['default_price']) ?? 0,
       discountPrice: Fmt.toDouble(productMap['discount_price']),
+      isSeries: (productMap['is_series'] as bool?) ?? false,
+      seriesModels: Product._parseStringList(productMap['series_models']),
+      minOrderQty:
+          (Fmt.toInt(productMap['min_order_qty']) ?? 1).clamp(1, 1000000),
       updatedAt: Fmt.parse(json['updated_at']),
     );
   }

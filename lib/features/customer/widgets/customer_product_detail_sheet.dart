@@ -65,13 +65,26 @@ class _CustomerProductDetailPageState
   bool _useReal3d = false;
   bool _detailsExpanded = false;
   double _currentScale = 1.0;
+  final Map<String, int> _seriesDraft = <String, int>{};
 
   bool get _hasModel3d => (widget.row.model3dUrl?.trim().isNotEmpty ?? false);
+  bool get _isSeriesProduct =>
+      widget.row.isSeries && widget.row.seriesModels.isNotEmpty;
+  int get _seriesTotalQty =>
+      _seriesDraft.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
 
   @override
   void initState() {
     super.initState();
     _zoomController.addListener(_handleZoomChanged);
+    if (_isSeriesProduct) {
+      final existing = ref.read(customerCartProvider).seriesOf(
+            widget.row.productId,
+          );
+      for (final model in widget.row.seriesModels) {
+        _seriesDraft[model] = existing[model] ?? 0;
+      }
+    }
   }
 
   @override
@@ -103,6 +116,175 @@ class _CustomerProductDetailPageState
     } else {
       _setScale(2.2);
     }
+  }
+
+  void _setSeriesModelQty(String model, int value) {
+    setState(() {
+      _seriesDraft[model] = value < 0 ? 0 : value;
+    });
+  }
+
+  Widget _buildSeriesSelectorSection(BuildContext context, VehicleStockRow row) {
+    final total = _seriesTotalQty;
+    final minQty = row.minOrderQty < 1 ? 1 : row.minOrderQty;
+    final meetsMin = total >= minQty;
+    final remaining = minQty - total;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: CustomerColors.surfaceSubtle(context),
+        borderRadius: CustomerRadius.borderMd,
+        border: Border.all(
+          color: meetsMin
+              ? CustomerColors.success.withValues(alpha: 0.45)
+              : CustomerColors.brandOrange.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.layers_outlined,
+                size: 16,
+                color: CustomerColors.brandOrange,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'الموديلات المدعومة (${row.seriesModels.length})',
+                  style: CustomerText.body(context).copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: meetsMin
+                      ? CustomerColors.success.withValues(alpha: 0.14)
+                      : CustomerColors.brandOrange.withValues(alpha: 0.14),
+                  borderRadius: CustomerRadius.borderPill,
+                ),
+                child: Text(
+                  'الحد الأدنى: $minQty',
+                  style: TextStyle(
+                    fontFamily: CustomerText.fontFamily,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: meetsMin
+                        ? CustomerColors.success
+                        : CustomerColors.brandOrange,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 190),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: row.seriesModels.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 6),
+              itemBuilder: (ctx, i) {
+                final model = row.seriesModels[i];
+                final modelQty = _seriesDraft[model] ?? 0;
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: CustomerColors.card(context),
+                    borderRadius: CustomerRadius.borderSm,
+                    border: Border.all(
+                      color: modelQty > 0
+                          ? CustomerColors.brandOrange.withValues(alpha: 0.5)
+                          : CustomerColors.border(context),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          model,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: CustomerText.body(context).copyWith(
+                            fontSize: 12.5,
+                            fontWeight: modelQty > 0
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CustomerQtyStepper(
+                        quantity: modelQty,
+                        height: 30,
+                        onIncrement: () => _setSeriesModelQty(
+                          model,
+                          modelQty + 1,
+                        ),
+                        onDecrement: () => _setSeriesModelQty(
+                          model,
+                          modelQty - 1,
+                        ),
+                        onQuantityTap: () async {
+                          final entered = await showCustomerQuantityInputDialog(
+                            context,
+                            productName: model,
+                            currentQuantity: modelQty,
+                          );
+                          if (entered == null || !mounted) return;
+                          _setSeriesModelQty(model, entered);
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                meetsMin
+                    ? Icons.check_circle_rounded
+                    : Icons.info_outline_rounded,
+                size: 15,
+                color: meetsMin
+                    ? CustomerColors.success
+                    : CustomerColors.brandOrange,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  meetsMin
+                      ? 'الكمية الإجمالية: $total قطعة (مستوفية للحد الأدنى)'
+                      : 'الكمية الإجمالية: $total / $minQty (يتبقى $remaining قطعة لإكمال الحد الأدنى)',
+                  style: TextStyle(
+                    fontFamily: CustomerText.fontFamily,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: meetsMin
+                        ? CustomerColors.success
+                        : CustomerColors.brandOrange,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -477,6 +659,9 @@ class _CustomerProductDetailPageState
                             ),
                           ],
 
+                          if (_isSeriesProduct)
+                            _buildSeriesSelectorSection(context, row),
+
                           Divider(
                             height: 14,
                             thickness: 0.7,
@@ -492,9 +677,13 @@ class _CustomerProductDetailPageState
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      qty > 0
-                                          ? 'الإجمالي ($qty)'
-                                          : 'سعر القطعة',
+                                      _isSeriesProduct
+                                          ? (_seriesTotalQty > 0
+                                              ? 'الإجمالي ($_seriesTotalQty قطعة)'
+                                              : 'سعر القطعة')
+                                          : (qty > 0
+                                              ? 'الإجمالي ($qty)'
+                                              : 'سعر القطعة'),
                                       style: CustomerText.caption(
                                         context,
                                       ).copyWith(fontSize: 10),
@@ -506,9 +695,14 @@ class _CustomerProductDetailPageState
                                       children: [
                                         Text(
                                           Fmt.moneyWithCurrency(
-                                            qty > 0
-                                                ? qty * row.effectivePrice
-                                                : row.effectivePrice,
+                                            _isSeriesProduct
+                                                ? (_seriesTotalQty > 0
+                                                    ? _seriesTotalQty *
+                                                        row.effectivePrice
+                                                    : row.effectivePrice)
+                                                : (qty > 0
+                                                    ? qty * row.effectivePrice
+                                                    : row.effectivePrice),
                                           ),
                                           style: CustomerText.price(
                                             context,
@@ -530,7 +724,49 @@ class _CustomerProductDetailPageState
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              if (qty == 0)
+                              if (_isSeriesProduct)
+                                CustomerButton(
+                                  label: qty > 0
+                                      ? 'تحديث السلة'
+                                      : 'أضف إلى السلة',
+                                  icon: Icons.add_shopping_cart_rounded,
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  onPressed: () {
+                                    final total = _seriesTotalQty;
+                                    final minQty =
+                                        row.minOrderQty < 1 ? 1 : row.minOrderQty;
+                                    if (total == 0 && qty > 0) {
+                                      ref
+                                          .read(customerCartProvider.notifier)
+                                          .remove(row.productId);
+                                      Navigator.of(context).pop();
+                                      return;
+                                    }
+                                    if (total < minQty) {
+                                      AppFeedback.info(
+                                        context,
+                                        'الحد الأدنى للطلب من هذا المنتج هو $minQty قطعة (اخترت $total)',
+                                      );
+                                      return;
+                                    }
+                                    ref
+                                        .read(customerCartProvider.notifier)
+                                        .setSeriesQuantities(
+                                          row,
+                                          _seriesDraft,
+                                          unlimited: true,
+                                        );
+                                    AppFeedback.success(
+                                      context,
+                                      'تمت إضافة $total قطعة إلى السلة',
+                                    );
+                                    Navigator.of(context).pop();
+                                  },
+                                )
+                              else if (qty == 0)
                                 CustomerButton(
                                   label: 'أضف إلى السلة',
                                   icon: Icons.add_shopping_cart_rounded,

@@ -71,9 +71,15 @@ class LocationService {
     return future;
   }
 
-  /// تدفّق المواقع أثناء فتح الرحلة.
-  Stream<Position> positionStream() => Geolocator.getPositionStream(
-        locationSettings: _settings,
+  /// تدفّق المواقع أثناء فتح الرحلة أو التتبع المباشر على الخريطة.
+  Stream<Position> positionStream({int? distanceFilter}) =>
+      Geolocator.getPositionStream(
+        locationSettings: distanceFilter == null
+            ? _settings
+            : LocationSettings(
+                accuracy: LocationAccuracy.high,
+                distanceFilter: distanceFilter,
+              ),
       );
 
   static Future<void> openAppSettings() => Geolocator.openAppSettings();

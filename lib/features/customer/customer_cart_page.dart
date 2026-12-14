@@ -79,10 +79,15 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
       final items = summary.lines
           .map((e) => {'product_id': e.row.productId, 'quantity': e.quantity})
           .toList();
-      final notes = _notesCtrl.text.trim();
+      final rawNotes = _notesCtrl.text.trim();
+      final seriesNotes = summary.buildSeriesNotesSummary();
+      final combinedNotes = [
+        if (rawNotes.isNotEmpty) rawNotes,
+        if (seriesNotes.isNotEmpty) seriesNotes,
+      ].join('\n\n');
       final requestId = await ref.read(salesRepositoryProvider).requestInvoice(
             items: items,
-            notes: notes.isEmpty ? null : notes,
+            notes: combinedNotes.isEmpty ? null : combinedNotes,
           );
       if (!mounted) return;
       final submittedReq = InvoiceRequest(
@@ -93,7 +98,7 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
         lineId: ctx.line?.id,
         vehicleId: ctx.vehicle?.id,
         distributorId: ctx.distributor?.id,
-        notes: notes.isEmpty ? null : notes,
+        notes: combinedNotes.isEmpty ? null : combinedNotes,
         createdAt: DateTime.now(),
         shopName: ctx.shop?.name ?? ctx.profile?.displayName,
         lineName: ctx.line?.name,
@@ -527,17 +532,86 @@ class _CartItemCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (line.hasSeriesBreakdown) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: CustomerColors.brandOrange.withValues(alpha: 0.08),
+                      borderRadius: CustomerRadius.borderSm,
+                      border: Border.all(
+                        color:
+                            CustomerColors.brandOrange.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.layers_outlined,
+                            size: 13,
+                            color: CustomerColors.brandOrange,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            line.formatSeriesBreakdown(),
+                            style: CustomerText.caption(context).copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: CustomerColors.textPrimary(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    CustomerQtyStepper(
-                      quantity: line.quantity,
-                      maxQuantity: line.isUnlimited ? null : row.quantity,
-                      onIncrement: onIncrement,
-                      onDecrement: onDecrement,
-                      onQuantityTap: onQuantityTap,
-                      height: 34,
-                    ),
+                    if (line.hasSeriesBreakdown)
+                      OutlinedButton.icon(
+                        onPressed: onOpenDetails,
+                        icon: const Icon(Icons.tune_rounded, size: 15),
+                        label: Text(
+                          'تعديل (${line.quantity} قطعة)',
+                          style: const TextStyle(
+                            fontFamily: CustomerText.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: CustomerColors.brandOrange,
+                          side: const BorderSide(
+                            color: CustomerColors.brandOrange,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          minimumSize: const Size(0, 34),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: CustomerRadius.borderSm,
+                          ),
+                        ),
+                      )
+                    else
+                      CustomerQtyStepper(
+                        quantity: line.quantity,
+                        maxQuantity: line.isUnlimited ? null : row.quantity,
+                        onIncrement: onIncrement,
+                        onDecrement: onDecrement,
+                        onQuantityTap: onQuantityTap,
+                        height: 34,
+                      ),
                     const Spacer(),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,

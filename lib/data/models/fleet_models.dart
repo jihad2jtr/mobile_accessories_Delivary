@@ -231,6 +231,14 @@ class VehicleLiveLocation {
   final String? vehiclePlate;
   final String? distributorName;
 
+  /// يعتبر المندوب/السيارة نشطاً إذا كان لديه رحلة مفتوحة أو تم تحديث موقعه خلال آخر 10 دقائق.
+  bool get isActive {
+    if (routeId != null && routeId!.isNotEmpty) return true;
+    final t = updatedAt;
+    if (t == null) return false;
+    return DateTime.now().difference(t).inMinutes.abs() <= 10;
+  }
+
   factory VehicleLiveLocation.fromJson(Map<String, dynamic> json) {
     final v = json['vehicles'];
     final p = json['profiles'];

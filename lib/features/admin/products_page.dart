@@ -355,6 +355,10 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   late final _minStock = TextEditingController(
     text: widget.product == null ? '5' : '${widget.product!.minStock}',
   );
+  late final _minOrderQty = TextEditingController(
+    text: widget.product == null ? '1' : '${widget.product!.minOrderQty}',
+  );
+  final _seriesModelCtrl = TextEditingController();
   late final _urlCtrl = TextEditingController();
   late final _model3dCtrl = TextEditingController(
     text: widget.product?.model3dUrl ?? '',
@@ -365,6 +369,10 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   String? _uploadStatusText;
   bool _showUrlField = false;
   late bool _isActive = widget.product?.isActive ?? true;
+  late bool _isSeries = widget.product?.isSeries ?? false;
+  late final List<String> _seriesModels = List<String>.from(
+    widget.product?.seriesModels ?? const <String>[],
+  );
 
   Product? _duplicateBarcodeProduct;
   Product? _duplicateSkuProduct;
@@ -398,6 +406,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     _price.dispose();
     _discountPrice.dispose();
     _minStock.dispose();
+    _minOrderQty.dispose();
+    _seriesModelCtrl.dispose();
     _urlCtrl.dispose();
     super.dispose();
   }
@@ -837,6 +847,21 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
       return;
     }
 
+    final parsedMinOrderQty = int.tryParse(_minOrderQty.text.trim()) ?? 1;
+    if (_isSeries) {
+      if (_seriesModels.isEmpty) {
+        AppFeedback.info(
+          context,
+          'أضف موديلاً واحداً على الأقل لهذا المنتج السيريه',
+        );
+        return;
+      }
+      if (parsedMinOrderQty < 1) {
+        AppFeedback.info(context, 'الحد الأدنى للطلب يجب أن يكون 1 على الأقل');
+        return;
+      }
+    }
+
     Navigator.of(context).pop(
       Product(
         id: widget.product?.id ?? '',
@@ -852,6 +877,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
         minStock: int.tryParse(_minStock.text.trim()) ?? 0,
         isActive: _isActive,
         notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+        isSeries: _isSeries,
+        seriesModels: _isSeries ? _seriesModels : const <String>[],
+        minOrderQty: parsedMinOrderQty < 1 ? 1 : parsedMinOrderQty,
       ),
     );
   }
@@ -910,6 +938,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                         SizedBox(height: 10),
                         _buildPricingAndStockCard(),
                         SizedBox(height: 10),
+                        _buildSeriesCard(),
+                        SizedBox(height: 10),
                         _buildStatusCard(),
                       ],
                     ),
@@ -920,6 +950,148 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _addSeriesModel() {
+    final model = _seriesModelCtrl.text.trim();
+    if (model.isEmpty) return;
+    final exists = _seriesModels.any(
+      (m) => m.toLowerCase() == model.toLowerCase(),
+    );
+    if (exists) {
+      AppFeedback.info(context, 'هذا الموديل مضاف مسبقاً');
+      return;
+    }
+    setState(() {
+      _seriesModels.add(model);
+      _seriesModelCtrl.clear();
+    });
+  }
+
+  Widget _buildSeriesCard() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.ofBg(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _isSeries
+              ? AppColors.primary.withValues(alpha: 0.45)
+              : AppColors.ofBorder(context).withValues(alpha: 0.8),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: _isSeries,
+            onChanged: (v) => setState(() => _isSeries = v),
+            secondary: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: _isSeries
+                    ? AppColors.ofPrimarySoft(context)
+                    : AppColors.ofSurface(context),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                Icons.layers_outlined,
+                color: _isSeries
+                    ? AppColors.primary
+                    : AppColors.ofMuted(context),
+                size: 18,
+              ),
+            ),
+            title: Text(
+              'منتج سيريه (موديلات متعددة)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ofTextPrimary(context),
+              ),
+            ),
+            subtitle: Text(
+              'يظهر في صفحة «سيريهات» ويختار العميل العدد من كل موديل',
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.ofMuted(context),
+              ),
+            ),
+          ),
+          if (_isSeries) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: _minOrderQty,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'الحد الأدنى للطلب (إجمالي القطع)',
+                hintText: 'مثلاً 10',
+                prefixIcon: Icon(Icons.production_quantity_limits_rounded),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _seriesModelCtrl,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addSeriesModel(),
+                    decoration: const InputDecoration(
+                      labelText: 'إضافة موديل مدعوم',
+                      hintText: 'مثال: smart 10 أو hot 50 pro',
+                      prefixIcon: Icon(Icons.phone_android_rounded),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: _addSeriesModel,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('إضافة'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_seriesModels.isEmpty)
+              Text(
+                'لم تتم إضافة أي موديلات بعد.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.ofMuted(context),
+                ),
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final m in _seriesModels)
+                    InputChip(
+                      label: Text(
+                        m,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onDeleted: () => setState(() {
+                        _seriesModels.remove(m);
+                      }),
+                      deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                    ),
+                ],
+              ),
+          ],
+        ],
       ),
     );
   }

@@ -19,21 +19,28 @@ VehicleStockRow productToCatalogStockRow(Product product) => VehicleStockRow(
       model3dUrl: product.model3dUrl,
       category: product.category,
       description: product.notes,
+      isSeries: product.isSeries,
+      seriesModels: product.seriesModels,
+      minOrderQty: product.minOrderQty,
       updatedAt: product.updatedAt,
     );
 
-/// حالة سلة التسوق: الكميات المختارة + المنتجات المسموح بطلبها دون حد كمية.
+/// حالة سلة التسوق: الكميات المختارة + المنتجات المسموح بطلبها دون حد كمية + تفصيل السيريهات.
 class CustomerCartState {
   const CustomerCartState({
     this.quantities = const <String, int>{},
     this.unlimitedIds = const <String>{},
+    this.seriesSelections = const <String, Map<String, int>>{},
   });
 
   final Map<String, int> quantities;
   final Set<String> unlimitedIds;
+  final Map<String, Map<String, int>> seriesSelections;
 
   int qtyOf(String productId) => quantities[productId] ?? 0;
   bool isUnlimited(String productId) => unlimitedIds.contains(productId);
+  Map<String, int> seriesOf(String productId) =>
+      seriesSelections[productId] ?? const <String, int>{};
   bool get isEmpty => quantities.isEmpty;
   int get totalRawUnits =>
       quantities.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
@@ -45,17 +52,28 @@ class CustomerCartLine {
     required this.row,
     required this.quantity,
     this.isUnlimited = false,
+    this.seriesBreakdown = const <String, int>{},
   });
 
   final VehicleStockRow row;
   final int quantity;
   final bool isUnlimited;
+  final Map<String, int> seriesBreakdown;
 
+  bool get hasSeriesBreakdown => seriesBreakdown.isNotEmpty;
   double get unitPrice => row.effectivePrice;
   double get originalUnitPrice => row.defaultPrice;
   double get lineTotal => quantity * unitPrice;
   double get lineOriginalTotal => quantity * originalUnitPrice;
   bool get hasDiscount => row.hasDiscount;
+
+  String formatSeriesBreakdown() {
+    if (seriesBreakdown.isEmpty) return '';
+    return seriesBreakdown.entries
+        .where((e) => e.value > 0)
+        .map((e) => '${e.key} × ${e.value}')
+        .join(' • ');
+  }
 }
 
 /// ملخص السلة المحسوب من بيانات المخزون والكتالوج العام.
@@ -75,6 +93,25 @@ class CustomerCartSummary {
   int get distinctCount => lines.length;
   bool get isEmpty => lines.isEmpty;
   double get savings => (subtotal - total) > 0.009 ? (subtotal - total) : 0;
+
+  /// يولّد نص تفصيل السيريهات لإرفاقه مع ملاحظات الطلب.
+  String buildSeriesNotesSummary() {
+    final seriesLines = lines.where((l) => l.hasSeriesBreakdown).toList();
+    if (seriesLines.isEmpty) return '';
+    final buffer = StringBuffer('تفصيل السيريهات:');
+    for (final line in seriesLines) {
+      final breakdown = line.seriesBreakdown.entries
+          .where((e) => e.value > 0)
+          .map((e) => '${e.key} × ${e.value}')
+          .join('، ');
+      if (breakdown.isNotEmpty) {
+        buffer.write(
+          '\n• ${line.row.productName} (${line.quantity} قطعة): $breakdown',
+        );
+      }
+    }
+    return buffer.toString();
+  }
 
   static CustomerCartSummary fromStock(
     CustomerCartState cart,
@@ -129,6 +166,7 @@ class CustomerCartSummary {
         row: row,
         quantity: effectiveQty,
         isUnlimited: isUnlimited,
+        seriesBreakdown: cart.seriesOf(productId),
       );
       lines.add(line);
       totalUnits += effectiveQty;
@@ -163,6 +201,7 @@ class CustomerCartNotifier extends Notifier<CustomerCartState> {
       unlimitedIds: isUnlimited
           ? {...state.unlimitedIds, row.productId}
           : state.unlimitedIds,
+      seriesSelections: state.seriesSelections,
     );
     return true;
   }
@@ -174,15 +213,20 @@ class CustomerCartNotifier extends Notifier<CustomerCartState> {
     final next = current - 1;
     final updatedQty = Map<String, int>.from(state.quantities);
     final updatedUnlimited = Set<String>.from(state.unlimitedIds);
+    final updatedSeries = Map<String, Map<String, int>>.from(
+      state.seriesSelections,
+    );
     if (next <= 0) {
       updatedQty.remove(productId);
       updatedUnlimited.remove(productId);
+      updatedSeries.remove(productId);
     } else {
       updatedQty[productId] = next;
     }
     state = CustomerCartState(
       quantities: updatedQty,
       unlimitedIds: updatedUnlimited,
+      seriesSelections: updatedSeries,
     );
   }
 
@@ -203,27 +247,70 @@ class CustomerCartNotifier extends Notifier<CustomerCartState> {
       unlimitedIds: isUnlimited
           ? {...state.unlimitedIds, row.productId}
           : state.unlimitedIds,
+      seriesSelections: state.seriesSelections,
     );
     return true;
   }
 
+  /// حفظ اختيار الموديلات والكميات لمنتج سيريه في السلة.
+  void setSeriesQuantities(
+    VehicleStockRow row,
+    Map<String, int> modelQuantities, {
+    bool unlimited = true,
+  }) {
+    final cleaned = <String, int>{};
+    var total = 0;
+    for (final entry in modelQuantities.entries) {
+      final k = entry.key.trim();
+      final v = entry.value;
+      if (k.isNotEmpty && v > 0) {
+        cleaned[k] = v;
+        total += v;
+      }
+    }
+    if (total <= 0) {
+      remove(row.productId);
+      return;
+    }
+    final isUnlimited = unlimited || state.isUnlimited(row.productId);
+    state = CustomerCartState(
+      quantities: {...state.quantities, row.productId: total},
+      unlimitedIds: isUnlimited
+          ? {...state.unlimitedIds, row.productId}
+          : state.unlimitedIds,
+      seriesSelections: {
+        ...state.seriesSelections,
+        row.productId: cleaned,
+      },
+    );
+  }
+
   void remove(String productId) {
     if (!state.quantities.containsKey(productId) &&
-        !state.unlimitedIds.contains(productId)) {
+        !state.unlimitedIds.contains(productId) &&
+        !state.seriesSelections.containsKey(productId)) {
       return;
     }
     final updatedQty = Map<String, int>.from(state.quantities)
       ..remove(productId);
     final updatedUnlimited = Set<String>.from(state.unlimitedIds)
       ..remove(productId);
+    final updatedSeries = Map<String, Map<String, int>>.from(
+      state.seriesSelections,
+    )..remove(productId);
     state = CustomerCartState(
       quantities: updatedQty,
       unlimitedIds: updatedUnlimited,
+      seriesSelections: updatedSeries,
     );
   }
 
   void clear() {
-    if (state.isEmpty && state.unlimitedIds.isEmpty) return;
+    if (state.isEmpty &&
+        state.unlimitedIds.isEmpty &&
+        state.seriesSelections.isEmpty) {
+      return;
+    }
     state = const CustomerCartState();
   }
 }

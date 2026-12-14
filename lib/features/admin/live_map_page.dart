@@ -3,15 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/ui_helpers.dart';
 import '../../data/models/fleet_models.dart';
 import '../../data/models/sales_models.dart';
+import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
+import '../../state/tracking_controller.dart';
 import '../../widgets/app_widgets.dart';
 import '../shops/map_location_picker.dart';
 
@@ -36,19 +43,193 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
 
   final MapController _mapController = MapController();
   Timer? _timer;
+  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<Position>? _selfPosSub;
+
   String? _selectedLineId;
+  // تتبّع موقع المندوب الحالي على الخريطة
+  LatLng? _myPosition;
+  double? _myAccuracy;
+  bool _locatingMe = false;
+  bool _isTrackingMe = false;
+  bool _mapReady = false;
+  // تتبّع الأدمن اللحظي لمندوب/سيارة نشطة
+  String? _trackedVehicleId;
+  LatLng? _lastTrackedPoint;
+
+  bool get _isDistributor =>
+      ref.read(currentProfileProvider)?.role == UserRole.distributor;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) ref.invalidate(liveLocationsProvider);
     });
+    _subscribeRealtimeLocations();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isDistributor) {
+        _locateMeInitial();
+      }
+    });
+  }
+
+  void _subscribeRealtimeLocations() {
+    try {
+      final client = ref.read(supabaseClientProvider);
+      _realtimeChannel = client
+          .channel('live_map_vehicle_locations')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'vehicle_live_locations',
+            callback: (_) {
+              if (mounted) ref.invalidate(liveLocationsProvider);
+            },
+          )
+          .subscribe();
+    } catch (_) {
+      // يعتمد على التحديث الدوري الاحتياطي إذا تعذر الاتصال بالبث اللحظي
+    }
+  }
+
+  void _moveMapSafe(LatLng point, double zoom) {
+    if (!_mapReady) return;
+    try {
+      _mapController.move(point, zoom);
+    } catch (_) {}
+  }
+
+  Future<void> _locateMeInitial() async {
+    final location = ref.read(locationServiceProvider);
+    try {
+      final last = await location.lastKnownPosition();
+      if (last != null && mounted) {
+        final pt = LatLng(last.latitude, last.longitude);
+        setState(() {
+          _myPosition = pt;
+          _myAccuracy = last.accuracy;
+        });
+        _moveMapSafe(pt, 15);
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() => _locatingMe = true);
+    try {
+      final current = await location.currentPosition(
+        timeLimit: const Duration(seconds: 10),
+      );
+      if (current != null && mounted) {
+        final pt = LatLng(current.latitude, current.longitude);
+        setState(() {
+          _myPosition = pt;
+          _myAccuracy = current.accuracy;
+        });
+        _moveMapSafe(pt, 15.5);
+      }
+    } catch (_) {
+      // تجاهل خطأ التحديد التلقائي بصمت؛ يمكن للمندوب الضغط على زر التتبع لإظهار الرسالة
+    } finally {
+      if (mounted) setState(() => _locatingMe = false);
+    }
+  }
+
+  Future<void> _toggleSelfTracking() async {
+    if (_isTrackingMe) {
+      await _selfPosSub?.cancel();
+      _selfPosSub = null;
+      if (mounted) setState(() => _isTrackingMe = false);
+      return;
+    }
+
+    final location = ref.read(locationServiceProvider);
+    setState(() => _locatingMe = true);
+    try {
+      await location.ensureAvailable();
+      final current = await location.currentPosition(
+        timeLimit: const Duration(seconds: 10),
+      );
+      if (current != null && mounted) {
+        final pt = LatLng(current.latitude, current.longitude);
+        setState(() {
+          _myPosition = pt;
+          _myAccuracy = current.accuracy;
+        });
+        _moveMapSafe(pt, 16);
+      }
+
+      // إن كان لدى المندوب رحلة مفتوحة ولم يبدأ تتبع الخادم بعد، نفعّله تلقائياً
+      if (_isDistributor) {
+        final myCtx = ref.read(myContextProvider).valueOrNull;
+        final routeId = myCtx?.hasOpenRoute == true ? myCtx?.route?.id : null;
+        final tracking = ref.read(trackingControllerProvider);
+        if (routeId != null && !tracking.active) {
+          unawaited(ref.read(trackingControllerProvider.notifier).start(routeId));
+        }
+      }
+
+      await _selfPosSub?.cancel();
+      _selfPosSub = location.positionStream(distanceFilter: 5).listen(
+        (pos) {
+          if (!mounted) return;
+          final pt = LatLng(pos.latitude, pos.longitude);
+          setState(() {
+            _myPosition = pt;
+            _myAccuracy = pos.accuracy;
+          });
+          if (_isTrackingMe) {
+            _moveMapSafe(pt, _mapController.camera.zoom.clamp(15.0, 18.0));
+          }
+        },
+        onError: (Object e) {
+          if (!mounted) return;
+          setState(() => _isTrackingMe = false);
+          AppFeedback.error(context, describeError(e));
+        },
+      );
+
+      if (mounted) {
+        setState(() => _isTrackingMe = true);
+        AppFeedback.success(context, 'تم تفعيل التتبع المباشر لموقعك');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, describeError(e));
+    } finally {
+      if (mounted) setState(() => _locatingMe = false);
+    }
+  }
+
+  void _toggleAdminTrackVehicle(VehicleLiveLocation loc) {
+    if (_trackedVehicleId == loc.vehicleId) {
+      setState(() {
+        _trackedVehicleId = null;
+        _lastTrackedPoint = null;
+      });
+      return;
+    }
+    final pt = LatLng(loc.latitude, loc.longitude);
+    setState(() {
+      _trackedVehicleId = loc.vehicleId;
+      _lastTrackedPoint = pt;
+    });
+    _moveMapSafe(pt, 16);
+    AppFeedback.info(
+      context,
+      'بدأ التتبع اللحظي لـ ${loc.distributorName ?? loc.vehicleName ?? 'المندوب'}',
+    );
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _selfPosSub?.cancel();
+    final ch = _realtimeChannel;
+    if (ch != null) {
+      try {
+        ref.read(supabaseClientProvider).removeChannel(ch);
+      } catch (_) {}
+    }
     _mapController.dispose();
     super.dispose();
   }
@@ -216,6 +397,29 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
     }
 
     final isDark = AppColors.isDark(context);
+    final isAdmin = ref.watch(currentProfileProvider)?.role == UserRole.admin;
+    final isDistributor =
+        ref.watch(currentProfileProvider)?.role == UserRole.distributor;
+    final activeLocations = locations.where((l) => l.isActive).toList();
+    final trackedLoc = _trackedVehicleId == null
+        ? null
+        : locations.where((l) => l.vehicleId == _trackedVehicleId).firstOrNull;
+
+    // إذا تغيّر موقع المندوب المتتبَّع لحظياً، نحرك الكاميرا نحوه تلقائياً
+    if (trackedLoc != null) {
+      final nextPt = LatLng(trackedLoc.latitude, trackedLoc.longitude);
+      final moved = _lastTrackedPoint == null ||
+          (_lastTrackedPoint!.latitude - nextPt.latitude).abs() > 0.00001 ||
+          (_lastTrackedPoint!.longitude - nextPt.longitude).abs() > 0.00001;
+      if (moved) {
+        _lastTrackedPoint = nextPt;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _trackedVehicleId == trackedLoc.vehicleId) {
+            _moveMapSafe(nextPt, _mapController.camera.zoom.clamp(15.0, 18.0));
+          }
+        });
+      }
+    }
 
     return Stack(
       children: [
@@ -223,10 +427,16 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
           mapController: _mapController,
           options: MapOptions(
             backgroundColor: AppColors.ofBg(context),
-            initialCenter: center,
-            initialZoom: locations.isNotEmpty || locatedShops.isNotEmpty
-                ? 13
-                : 10,
+            initialCenter: _myPosition ?? center,
+            initialZoom: _myPosition != null
+                ? 15
+                : (locations.isNotEmpty || locatedShops.isNotEmpty ? 13 : 10),
+            onMapReady: () {
+              _mapReady = true;
+              if (_myPosition != null) {
+                _moveMapSafe(_myPosition!, 15.5);
+              }
+            },
           ),
           children: [
             TileLayer(
@@ -239,6 +449,19 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                       )
                   : null,
             ),
+            if (_myPosition != null && (_myAccuracy ?? 0) > 0)
+              CircleLayer(
+                circles: [
+                  CircleMarker(
+                    point: _myPosition!,
+                    radius: _myAccuracy!.clamp(10, 180),
+                    useRadiusInMeter: true,
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                    borderColor: const Color(0xFF2563EB).withValues(alpha: 0.45),
+                    borderStrokeWidth: 1.5,
+                  ),
+                ],
+              ),
             if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
             MarkerLayer(
               markers: [
@@ -360,23 +583,36 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                 for (final loc in locations)
                   Marker(
                     point: LatLng(loc.latitude, loc.longitude),
-                    width: 68,
-                    height: 64,
+                    width: _trackedVehicleId == loc.vehicleId ? 88 : 68,
+                    height: _trackedVehicleId == loc.vehicleId ? 76 : 64,
                     child: GestureDetector(
-                      onTap: () => _showVehicle(context, loc),
+                      onTap: () => _showVehicle(context, loc, isAdmin: isAdmin),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: AppColors.primary,
+                              color: _trackedVehicleId == loc.vehicleId
+                                  ? AppColors.success
+                                  : (loc.isActive
+                                      ? AppColors.primary
+                                      : AppColors.ofMuted(context)),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: AppColors.white,
-                                width: 2,
+                                width:
+                                    _trackedVehicleId == loc.vehicleId ? 3 : 2,
                               ),
                               boxShadow: [
+                                if (_trackedVehicleId == loc.vehicleId)
+                                  BoxShadow(
+                                    color: AppColors.success.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                    blurRadius: 12,
+                                    spreadRadius: 3,
+                                  ),
                                 BoxShadow(
                                   color: AppColors.shadow.withValues(
                                     alpha: 0.2,
@@ -386,8 +622,10 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                                 ),
                               ],
                             ),
-                            child: const Icon(
-                              Icons.local_shipping,
+                            child: Icon(
+                              _trackedVehicleId == loc.vehicleId
+                                  ? Icons.navigation_rounded
+                                  : Icons.local_shipping,
                               color: AppColors.white,
                               size: 18,
                             ),
@@ -399,10 +637,14 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.ofSurface(context),
+                              color: _trackedVehicleId == loc.vehicleId
+                                  ? AppColors.success
+                                  : AppColors.ofSurface(context),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: AppColors.ofBorder(context),
+                                color: _trackedVehicleId == loc.vehicleId
+                                    ? AppColors.white
+                                    : AppColors.ofBorder(context),
                                 width: 0.8,
                               ),
                               boxShadow: const [
@@ -413,18 +655,81 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                               ],
                             ),
                             child: Text(
-                              loc.vehicleName ?? 'سيارة',
+                              _trackedVehicleId == loc.vehicleId
+                                  ? 'مباشر: ${loc.distributorName ?? loc.vehicleName ?? 'سيارة'}'
+                                  : (loc.vehicleName ?? 'سيارة'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.ofTextPrimary(context),
+                                color: _trackedVehicleId == loc.vehicleId
+                                    ? Colors.white
+                                    : AppColors.ofTextPrimary(context),
                               ),
                             ),
                           ),
                         ],
                       ),
+                    ),
+                  ),
+
+                // موقع المندوب الحالي (GPS)
+                if (_myPosition != null)
+                  Marker(
+                    point: _myPosition!,
+                    width: 68,
+                    height: 60,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white,
+                              width: 2.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF2563EB).withValues(
+                                  alpha: _isTrackingMe ? 0.5 : 0.25,
+                                ),
+                                blurRadius: _isTrackingMe ? 12 : 6,
+                                spreadRadius: _isTrackingMe ? 3 : 0,
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.person_pin_circle_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.white, width: 0.8),
+                          ),
+                          child: Text(
+                            _isTrackingMe ? 'موقعي • نشط' : 'موقعي',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -466,9 +771,75 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                   },
                 ),
               ],
+              if (isAdmin && activeLocations.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _ActiveDistributorsBar(
+                  activeLocations: activeLocations,
+                  trackedVehicleId: _trackedVehicleId,
+                  onTrackTap: _toggleAdminTrackVehicle,
+                ),
+              ],
             ],
           ),
         ),
+
+        // زر التتبع الفعلي للمندوب (إظهار موقعه وتتبع حركته)
+        if (isDistributor)
+          PositionedDirectional(
+            bottom: 18,
+            end: 16,
+            child: SafeArea(
+              top: false,
+              child: FloatingActionButton.extended(
+                heroTag: 'distributor_live_track_btn',
+                onPressed: _locatingMe ? null : _toggleSelfTracking,
+                backgroundColor: _isTrackingMe
+                    ? const Color(0xFF2563EB)
+                    : AppColors.ofSurface(context),
+                foregroundColor: _isTrackingMe
+                    ? Colors.white
+                    : AppColors.ofTextPrimary(context),
+                elevation: 4,
+                icon: _locatingMe
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        _isTrackingMe
+                            ? Icons.gps_fixed_rounded
+                            : Icons.my_location_rounded,
+                      ),
+                label: Text(
+                  _isTrackingMe ? 'جاري تتبع موقعي' : 'تتبع موقعي',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ),
+
+        // شريط حالة التتبع اللحظي للأدمن عند تتبع مندوب نشط
+        if (isAdmin && trackedLoc != null)
+          PositionedDirectional(
+            bottom: 16,
+            start: 14,
+            end: 14,
+            child: SafeArea(
+              top: false,
+              child: _AdminLiveTrackingBanner(
+                location: trackedLoc,
+                onRecenter: () => _moveMapSafe(
+                  LatLng(trackedLoc.latitude, trackedLoc.longitude),
+                  16,
+                ),
+                onStop: () => setState(() {
+                  _trackedVehicleId = null;
+                  _lastTrackedPoint = null;
+                }),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -582,26 +953,67 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
     );
   }
 
-  void _showVehicle(BuildContext context, VehicleLiveLocation loc) {
+  void _showVehicle(
+    BuildContext context,
+    VehicleLiveLocation loc, {
+    bool isAdmin = false,
+  }) {
+    final isTrackingThis = _trackedVehicleId == loc.vehicleId;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${loc.vehicleName ?? 'سيارة'} · ${loc.vehiclePlate ?? ''}',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ofTextPrimary(context),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${loc.vehicleName ?? 'سيارة'} · ${loc.vehiclePlate ?? ''}',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ofTextPrimary(context),
+                    ),
+                  ),
+                ),
+                if (loc.isActive)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 8,
+                          color: AppColors.success,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'نشط الآن',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 10),
             InfoRow(
@@ -627,8 +1039,211 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                   '${loc.latitude.toStringAsFixed(5)}, ${loc.longitude.toStringAsFixed(5)}',
               dense: true,
             ),
+            if (isAdmin) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetCtx).pop();
+                    _toggleAdminTrackVehicle(loc);
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        isTrackingThis ? AppColors.danger : AppColors.success,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: Icon(
+                    isTrackingThis
+                        ? Icons.stop_circle_outlined
+                        : Icons.gps_fixed_rounded,
+                  ),
+                  label: Text(
+                    isTrackingThis
+                        ? 'إيقاف التتبع اللحظي'
+                        : 'تتبع لحظي لموقع المندوب',
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ActiveDistributorsBar extends StatelessWidget {
+  const _ActiveDistributorsBar({
+    required this.activeLocations,
+    required this.trackedVehicleId,
+    required this.onTrackTap,
+  });
+
+  final List<VehicleLiveLocation> activeLocations;
+  final String? trackedVehicleId;
+  final ValueChanged<VehicleLiveLocation> onTrackTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: activeLocations.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, idx) {
+          final loc = activeLocations[idx];
+          final isTracking = trackedVehicleId == loc.vehicleId;
+          final label = loc.distributorName?.trim().isNotEmpty == true
+              ? loc.distributorName!.trim()
+              : (loc.vehicleName?.trim().isNotEmpty == true
+                  ? loc.vehicleName!.trim()
+                  : 'مندوب نشط');
+
+          return Material(
+            color: isTracking ? AppColors.success : AppColors.ofSurface(context),
+            borderRadius: BorderRadius.circular(999),
+            elevation: 2,
+            child: InkWell(
+              onTap: () => onTrackTap(loc),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: AppColors.success,
+                    width: isTracking ? 1.4 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isTracking
+                          ? Icons.gps_fixed_rounded
+                          : Icons.radio_button_checked_rounded,
+                      size: 13,
+                      color: isTracking ? Colors.white : AppColors.success,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isTracking ? 'يتتبّع: $label' : 'تتبع مباشر: $label',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: isTracking
+                            ? Colors.white
+                            : AppColors.ofTextPrimary(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AdminLiveTrackingBanner extends StatelessWidget {
+  const _AdminLiveTrackingBanner({
+    required this.location,
+    required this.onRecenter,
+    required this.onStop,
+  });
+
+  final VehicleLiveLocation location;
+  final VoidCallback onRecenter;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = location.distributorName?.trim().isNotEmpty == true
+        ? location.distributorName!.trim()
+        : (location.vehicleName ?? 'المندوب');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.navy,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.gps_fixed_rounded,
+              color: AppColors.success,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'تتبع لحظي: $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  'آخر تحديث: ${Fmt.since(location.updatedAt)}'
+                  '${location.speed != null ? ' • ${(location.speed! * 3.6).toStringAsFixed(0)} كم/س' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: Colors.white.withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'توسيط على المندوب',
+            onPressed: onRecenter,
+            icon: const Icon(Icons.my_location_rounded, color: Colors.white),
+          ),
+          TextButton(
+            onPressed: onStop,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: AppColors.danger.withValues(alpha: 0.85),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: const Size(0, 32),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'إيقاف',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
       ),
     );
   }

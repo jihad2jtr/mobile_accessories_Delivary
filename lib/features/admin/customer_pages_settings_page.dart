@@ -25,6 +25,7 @@ class _CustomerPagesSettingsPageState
   bool _showPhones = true;
   bool _showAllProducts = true;
   bool _showOtherProducts = true;
+  bool _showSeries = true;
   bool _loaded = false;
   bool _saving = false;
 
@@ -37,6 +38,7 @@ class _CustomerPagesSettingsPageState
         showPhones: _showPhones,
         showAllProducts: _showAllProducts,
         showOtherProducts: _showOtherProducts,
+        showSeries: _showSeries,
       );
       await ref
           .read(authRepositoryProvider)
@@ -70,6 +72,7 @@ class _CustomerPagesSettingsPageState
             _showPhones = current.showPhones;
             _showAllProducts = current.showAllProducts;
             _showOtherProducts = current.showOtherProducts;
+            _showSeries = current.showSeries;
             _loaded = true;
           }
 
@@ -77,7 +80,8 @@ class _CustomerPagesSettingsPageState
               !_showAccessories &&
               !_showPhones &&
               !_showAllProducts &&
-              !_showOtherProducts;
+              !_showOtherProducts &&
+              !_showSeries;
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -165,6 +169,16 @@ class _CustomerPagesSettingsPageState
                           'عرض منتجات الكاميرا والراوتر ومعدات الشبكة والمعدات الأخرى مع إمكانية الطلب بأي كمية دون حدود.',
                       value: _showOtherProducts,
                       onChanged: (v) => setState(() => _showOtherProducts = v),
+                    ),
+                    const Divider(height: 20),
+                    _PageToggleTile(
+                      icon: Icons.layers_outlined,
+                      color: Colors.deepPurple,
+                      title: 'صفحة سيريهات',
+                      subtitle:
+                          'عرض المنتجات التي تحتوي على عدة موديلات مدعومة مع إمكانية تحديد كمية كل موديل وحد أدنى للطلب.',
+                      value: _showSeries,
+                      onChanged: (v) => setState(() => _showSeries = v),
                     ),
                     if (noneVisible) ...[
                       const SizedBox(height: 14),
