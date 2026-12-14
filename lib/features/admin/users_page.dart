@@ -422,15 +422,18 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     WidgetRef ref,
     Profile user,
   ) async {
-    final sent = await showDialog<bool>(
+    final result = await showDialog<String>(
       context: context,
       builder: (_) => _PrivateNotificationDialog(user: user),
     );
-    if (sent == true && context.mounted) {
+    if (result == null || !context.mounted) return;
+    if (result.isEmpty) {
       AppFeedback.success(
         context,
         'تم إرسال الإشعار الخاص إلى «${user.displayName}»',
       );
+    } else {
+      AppFeedback.info(context, result);
     }
   }
 
@@ -1433,12 +1436,13 @@ class _PrivateNotificationDialogState
     }
     setState(() => _sending = true);
     try {
-      await ref.read(authRepositoryProvider).adminSendUserNotification(
-            recipientId: widget.user.id,
-            title: _titleCtrl.text,
-            body: _bodyCtrl.text,
-          );
-      if (mounted) Navigator.of(context).pop(true);
+      final warning =
+          await ref.read(authRepositoryProvider).adminSendUserNotification(
+                recipientId: widget.user.id,
+                title: _titleCtrl.text,
+                body: _bodyCtrl.text,
+              );
+      if (mounted) Navigator.of(context).pop(warning ?? '');
     } catch (e) {
       if (mounted) AppFeedback.fromError(context, e);
     } finally {

@@ -306,22 +306,30 @@ class AuthRepository {
     return Profile.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
-  /// إرسال إشعار خاص لمستخدم محدد (إشعار داخلي + Push)
-  Future<void> adminSendUserNotification({
+  /// إرسال إشعار خاص لمستخدم محدد (إشعار داخلي + Push).
+  /// يُعيد `null` عند نجاح الإشعار الداخلي وإشعار Push معاً، أو رسالة تحذير
+  /// عربية توضّح سبب عدم إرسال Push إن تم حفظ الإشعار الداخلي فقط.
+  Future<String?> adminSendUserNotification({
     required String recipientId,
     required String title,
     required String body,
   }) async {
-    await _client.rpc('admin_send_user_notification', params: {
+    final row = await _client.rpc('admin_send_user_notification', params: {
       'p_recipient_id': recipientId,
       'p_title': title.trim(),
       'p_body': body.trim(),
     });
+    final rowMap =
+        row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+
     try {
-      await _client.functions.invoke(
+      final res = await _client.functions.invoke(
         'send-push-notification',
         body: {
           'record': {
+            if (rowMap['id'] != null) 'id': rowMap['id'],
+            if (rowMap['target_role'] != null)
+              'target_role': rowMap['target_role'],
             'recipient_id': recipientId,
             'type': 'admin_message',
             'title': title.trim(),
@@ -329,8 +337,16 @@ class AuthRepository {
           },
         },
       );
+      final data = res.data;
+      if (data is Map && data['skipped'] == true) {
+        return 'تم حفظ الإشعار داخل التطبيق، لكن لم يُرسَل إشعار Push: المستخدم ليس لديه رمز FCM مسجّل بعد';
+      }
+      if (data is Map && data['ok'] == false) {
+        return 'تم حفظ الإشعار داخل التطبيق، لكن فشل إرسال Push من Firebase';
+      }
+      return null;
     } catch (_) {
-      // لا نفشل العملية إذا لم تكن دالة Edge متاحة
+      return 'تم حفظ الإشعار داخل التطبيق، لكن تعذر استدعاء خدمة إشعارات Push';
     }
   }
 
