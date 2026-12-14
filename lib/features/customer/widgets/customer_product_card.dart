@@ -55,7 +55,7 @@ class CustomerProductGridCard extends StatelessWidget {
                     backgroundColor: const Color(0xFFFFFFFF),
                   ),
                 ),
-                if (featuredTag != null)
+                if (featuredTag != null || row.isSeries)
                   PositionedDirectional(
                     top: 4,
                     start: 4,
@@ -65,11 +65,13 @@ class CustomerProductGridCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: CustomerColors.navy,
+                        color: row.isSeries
+                            ? Colors.deepPurple
+                            : CustomerColors.navy,
                         borderRadius: CustomerRadius.borderSm,
                       ),
                       child: Text(
-                        featuredTag!,
+                        featuredTag ?? 'سيريه (${row.seriesModels.length})',
                         style: const TextStyle(
                           fontFamily: CustomerText.fontFamily,
                           fontSize: 9.5,
@@ -266,6 +268,30 @@ class CustomerProductListCard extends StatelessWidget {
                   backgroundColor: const Color(0xFFFFFFFF),
                 ),
               ),
+              if (row.isSeries)
+                PositionedDirectional(
+                  top: 4,
+                  start: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurple,
+                      borderRadius: CustomerRadius.borderSm,
+                    ),
+                    child: Text(
+                      'سيريه (${row.seriesModels.length})',
+                      style: const TextStyle(
+                        fontFamily: CustomerText.fontFamily,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
               if (row.hasDiscount)
                 PositionedDirectional(
                   top: 4,

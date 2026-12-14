@@ -21,7 +21,7 @@ import 'widgets/customer_product_card.dart';
 import 'widgets/customer_product_detail_sheet.dart';
 
 /// تبويبات المتجر المتاحة للعميل.
-enum CustomerStoreTab { accessories, phones, allProducts, otherProducts, series }
+enum CustomerStoreTab { accessories, phones, allProducts, otherProducts }
 
 /// الصفحة الرئيسية للعميل (المتجر):
 /// تصميم مستوحى من أمازون العصري — تدرج برتقالي علوي يتلاشى بسلاسة،
@@ -42,6 +42,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     'حامل جوال',
     'ستاند',
   ];
+
+  static const String _seriesFilterLabel = 'سيريهات';
 
   static const Set<String> _otherProductCategories = {
     'كاميرا',
@@ -172,7 +174,6 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   List<CustomerStoreTab> _visibleTabs(CustomerPagesConfig cfg) => [
     if (cfg.showAllProducts) CustomerStoreTab.allProducts,
     if (cfg.showOtherProducts) CustomerStoreTab.otherProducts,
-    if (cfg.showSeries) CustomerStoreTab.series,
     if (cfg.showAccessories) CustomerStoreTab.accessories,
     if (cfg.showPhones) CustomerStoreTab.phones,
   ];
@@ -188,8 +189,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     if (_activeTab == CustomerStoreTab.phones) {
       await ref.read(activePhonesProvider.future);
     } else if (_activeTab == CustomerStoreTab.allProducts ||
-        _activeTab == CustomerStoreTab.otherProducts ||
-        _activeTab == CustomerStoreTab.series) {
+        _activeTab == CustomerStoreTab.otherProducts) {
       await ref.read(activeProductsProvider.future);
     } else {
       await ref.read(customerLineContextProvider.future);
@@ -240,6 +240,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         .toSet();
 
     final ordered = <String>[];
+    if (stock.any((e) => e.isSeries)) {
+      ordered.add(_seriesFilterLabel);
+    }
     for (final preferred in _preferredCategoryOrder) {
       final match = rawSet.cast<String?>().firstWhere(
         (c) => c!.toLowerCase() == preferred.toLowerCase(),
@@ -547,23 +550,22 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       effectiveTab == CustomerStoreTab.allProducts;
                   final isOtherProductsTab =
                       effectiveTab == CustomerStoreTab.otherProducts;
-                  final isSeriesTab = effectiveTab == CustomerStoreTab.series;
-                  final isCatalogTab =
-                      isAllProductsTab || isOtherProductsTab || isSeriesTab;
+                  final isCatalogTab = isAllProductsTab || isOtherProductsTab;
                   final sourceRows = isCatalogTab
                       ? (allProductsAsync.valueOrNull ?? const <Product>[])
-                            .where((p) {
-                              if (isSeriesTab) return p.isSeries;
-                              if (p.isSeries) return false;
-                              return !isOtherProductsTab ||
-                                  _isOtherProductCategory(p.category);
-                            })
+                            .where(
+                              (p) =>
+                                  !isOtherProductsTab ||
+                                  _isOtherProductCategory(p.category),
+                            )
                             .map(productToCatalogStockRow)
                             .toList()
                       : ctx.stock;
                   final categories = _extractCategories(sourceRows);
                   final filtered = sourceRows.where((row) {
-                    if (_selectedCategory != null &&
+                    if (_selectedCategory == _seriesFilterLabel) {
+                      if (!row.isSeries) return false;
+                    } else if (_selectedCategory != null &&
                         (row.category?.trim() ?? '') != _selectedCategory) {
                       return false;
                     }
@@ -609,9 +611,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       Expanded(
                         child: isCatalogTab && allProductsAsync.isLoading
                             ? CustomerStateView.loading(
-                                message: isSeriesTab
-                                    ? 'جاري تحميل السيريهات...'
-                                    : isOtherProductsTab
+                                message: isOtherProductsTab
                                     ? 'جاري تحميل منتجات أخرى...'
                                     : 'جاري تحميل جميع المنتجات...',
                               )
@@ -646,9 +646,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                   Flexible(
                                                     child: Text(
                                                       _selectedCategory ??
-                                                          (isSeriesTab
-                                                              ? 'سيريهات'
-                                                              : isOtherProductsTab
+                                                          (isOtherProductsTab
                                                               ? 'منتجات أخرى'
                                                               : isAllProductsTab
                                                               ? 'اكسسوارات '
@@ -1106,7 +1104,6 @@ class _AmazonHeroTopShell extends StatelessWidget {
                           'ابحث في اكسسوارات الهواتف...',
                         CustomerStoreTab.otherProducts =>
                           'ابحث في منتجات أخرى...',
-                        CustomerStoreTab.series => 'ابحث في السيريهات...',
                         CustomerStoreTab.accessories => 'ابحث في المتجر...',
                       },
                       onChanged: onSearchChanged,
@@ -1675,7 +1672,6 @@ class _CustomerSectionTabs extends StatelessWidget {
       Icons.devices_other_outlined,
       'منتجات أخرى',
     ),
-    CustomerStoreTab.series => (Icons.layers_outlined, 'سيريهات'),
   };
 
   @override
