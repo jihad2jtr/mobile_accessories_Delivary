@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -970,6 +971,262 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     });
   }
 
+  Future<void> _exportSeriesModelsJson() async {
+    if (_seriesModels.isEmpty) {
+      AppFeedback.info(context, 'لا توجد موديلات لتصديرها');
+      return;
+    }
+    final jsonString = const JsonEncoder.withIndent('  ').convert(_seriesModels);
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'تصدير موديلات السيريه (JSON)',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ofTextPrimary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'عدد الموديلات: ${_seriesModels.length}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.ofTextSecondary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await _saveSeriesJsonFile(jsonString);
+              },
+              icon: const Icon(Icons.save_alt_rounded),
+              label: const Text('حفظ كملف JSON'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: jsonString));
+                if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                if (mounted) {
+                  AppFeedback.success(context, 'تم نسخ موديلات السيريه (JSON)');
+                }
+              },
+              icon: const Icon(Icons.copy_rounded),
+              label: const Text('نسخ للحافظة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveSeriesJsonFile(String jsonString) async {
+    try {
+      final bytes = Uint8List.fromList(utf8.encode(jsonString));
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: 'حفظ موديلات السيريه JSON',
+        fileName: 'series_models.json',
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        bytes: bytes,
+      );
+      if (savedPath == null) return;
+      if (!kIsWeb && savedPath.isNotEmpty) {
+        final file = File(savedPath);
+        if (!await file.exists() || await file.length() == 0) {
+          await file.writeAsBytes(bytes, flush: true);
+        }
+      }
+      if (mounted) {
+        AppFeedback.success(context, 'تم تصدير ملف الموديلات بنجاح');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, describeError(e));
+    }
+  }
+
+  Future<void> _importSeriesModelsJson() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'استيراد موديلات السيريه (JSON)',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ofTextPrimary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'يدعم مصفوفة نصوص مثل ["smart 10", "hot 50 pro"] أو كائن يحتوي على models / series_models.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.ofTextSecondary(sheetCtx),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await _pickAndImportSeriesJsonFile();
+              },
+              icon: const Icon(Icons.folder_open_rounded),
+              label: const Text('اختيار ملف JSON'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await _pasteAndImportSeriesJson();
+              },
+              icon: const Icon(Icons.paste_rounded),
+              label: const Text('لصق نص JSON'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndImportSeriesJsonFile() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final picked = result.files.single;
+      String rawJson;
+      if (picked.bytes != null) {
+        rawJson = utf8.decode(picked.bytes!);
+      } else if (!kIsWeb && picked.path != null) {
+        rawJson = await File(picked.path!).readAsString();
+      } else {
+        if (mounted) AppFeedback.error(context, 'تعذّر قراءة الملف المحدد');
+        return;
+      }
+      _processSeriesJsonImport(rawJson);
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, describeError(e));
+    }
+  }
+
+  Future<void> _pasteAndImportSeriesJson() async {
+    final ctrl = TextEditingController();
+    final rawJson = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('لصق موديلات السيريه (JSON)'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 8,
+          decoration: const InputDecoration(
+            hintText: '["smart 10", "hot 50 pro"]',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dCtx).pop(ctrl.text),
+            child: const Text('استيراد'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (rawJson == null || rawJson.trim().isEmpty || !mounted) return;
+    _processSeriesJsonImport(rawJson);
+  }
+
+  void _processSeriesJsonImport(String rawJson) {
+    try {
+      final decoded = jsonDecode(rawJson);
+      final List<dynamic> rawList;
+      if (decoded is List) {
+        rawList = decoded;
+      } else if (decoded is Map) {
+        final candidate = decoded['models'] ??
+            decoded['series_models'] ??
+            decoded['items'];
+        if (candidate is! List) {
+          AppFeedback.error(
+            context,
+            'تنسيق JSON غير صالح: يجب أن يحتوي على مصفوفة موديلات',
+          );
+          return;
+        }
+        rawList = candidate;
+      } else {
+        AppFeedback.error(context, 'تنسيق JSON غير صالح');
+        return;
+      }
+
+      var added = 0;
+      var skipped = 0;
+      setState(() {
+        for (final entry in rawList) {
+          String? name;
+          if (entry is String) {
+            name = entry.trim();
+          } else if (entry is Map) {
+            final v = entry['name'] ?? entry['model'] ?? entry['model_name'];
+            if (v != null) name = v.toString().trim();
+          }
+          if (name == null || name.isEmpty) continue;
+          final exists = _seriesModels.any(
+            (m) => m.toLowerCase() == name!.toLowerCase(),
+          );
+          if (exists) {
+            skipped++;
+          } else {
+            _seriesModels.add(name);
+            added++;
+          }
+        }
+      });
+
+      if (added == 0 && skipped > 0) {
+        AppFeedback.info(context, 'جميع الموديلات المستوردة مضافة مسبقاً');
+      } else if (added == 0) {
+        AppFeedback.info(context, 'لم يتم العثور على موديلات صالحة في الملف');
+      } else {
+        final extra = skipped > 0 ? ' (تم تخطي $skipped مكرر)' : '';
+        AppFeedback.success(context, 'تم استيراد $added موديل$extra');
+      }
+    } catch (_) {
+      AppFeedback.error(context, 'تعذّر قراءة JSON: تأكد من صحة التنسيق');
+    }
+  }
+
   Widget _buildSeriesCard() {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1057,6 +1314,28 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   onPressed: _addSeriesModel,
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('إضافة'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _importSeriesModelsJson,
+                    icon: const Icon(Icons.upload_file_rounded, size: 17),
+                    label: const Text('استيراد JSON'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _seriesModels.isEmpty
+                        ? null
+                        : _exportSeriesModelsJson,
+                    icon: const Icon(Icons.download_rounded, size: 17),
+                    label: const Text('تصدير JSON'),
+                  ),
                 ),
               ],
             ),
