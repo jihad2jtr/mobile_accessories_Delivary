@@ -272,6 +272,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         ? null
         : (visibleTabs.contains(_activeTab) ? _activeTab : visibleTabs.first);
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
+    final activeOfferProductId =
+        ref.watch(activeOfferProvider).valueOrNull?.productId;
     final cart = ref.watch(customerCartProvider);
 
     final needAllProducts =
@@ -578,7 +580,27 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                         desc.contains(q) ||
                         sku.contains(q) ||
                         barcode.contains(q);
-                  }).toList();
+                  }).toList()
+                    ..sort((a, b) {
+                      final aHasOffer = a.hasDiscount ||
+                          (activeOfferProductId != null &&
+                              a.productId == activeOfferProductId);
+                      final bHasOffer = b.hasDiscount ||
+                          (activeOfferProductId != null &&
+                              b.productId == activeOfferProductId);
+                      if (aHasOffer != bHasOffer) {
+                        return aHasOffer ? -1 : 1;
+                      }
+                      final aDate = a.productCreatedAt ?? a.updatedAt;
+                      final bDate = b.productCreatedAt ?? b.updatedAt;
+                      if (aDate != null && bDate != null) {
+                        final cmp = bDate.compareTo(aDate);
+                        if (cmp != 0) return cmp;
+                      } else if (aDate != null || bDate != null) {
+                        return aDate != null ? -1 : 1;
+                      }
+                      return a.productName.compareTo(b.productName);
+                    });
 
                   final textScale = MediaQuery.textScalerOf(
                     context,

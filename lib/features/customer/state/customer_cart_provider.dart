@@ -22,6 +22,7 @@ VehicleStockRow productToCatalogStockRow(Product product) => VehicleStockRow(
       isSeries: product.isSeries,
       seriesModels: product.seriesModels,
       minOrderQty: product.minOrderQty,
+      productCreatedAt: product.createdAt,
       updatedAt: product.updatedAt,
     );
 

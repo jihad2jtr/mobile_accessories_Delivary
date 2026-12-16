@@ -207,6 +207,7 @@ class VehicleStockRow {
     this.isSeries = false,
     this.seriesModels = const [],
     this.minOrderQty = 1,
+    this.productCreatedAt,
     this.updatedAt,
   });
 
@@ -227,6 +228,7 @@ class VehicleStockRow {
   final bool isSeries;
   final List<String> seriesModels;
   final int minOrderQty;
+  final DateTime? productCreatedAt;
   final DateTime? updatedAt;
 
   bool get isLow => quantity > 0 && quantity <= minStock;
@@ -269,7 +271,10 @@ class VehicleStockRow {
       seriesModels: Product._parseStringList(productMap['series_models']),
       minOrderQty:
           (Fmt.toInt(productMap['min_order_qty']) ?? 1).clamp(1, 1000000),
-      updatedAt: Fmt.parse(json['updated_at']),
+      productCreatedAt:
+          Fmt.parse(productMap['created_at']) ?? Fmt.parse(json['created_at']),
+      updatedAt:
+          Fmt.parse(json['updated_at']) ?? Fmt.parse(productMap['updated_at']),
     );
   }
 }
