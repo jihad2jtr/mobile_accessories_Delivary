@@ -490,9 +490,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                   final sourceRows = isCatalogTab
                       ? (allProductsAsync.valueOrNull ?? const <Product>[])
                             .where(
-                              (p) =>
-                                  !isOtherProductsTab ||
-                                  _isOtherProductCategory(p.category),
+                              (p) => isOtherProductsTab
+                                  ? _isOtherProductCategory(p.category)
+                                  : !_isOtherProductCategory(p.category),
                             )
                             .map(productToCatalogStockRow)
                             .toList()

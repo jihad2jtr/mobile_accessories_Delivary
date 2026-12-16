@@ -1298,6 +1298,20 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       onTap: () => _navigate('/profile', push: true),
                     ),
                   _CompactDrawerTile(
+                    icon: Icons.system_update_rounded,
+                    title: 'البحث عن تحديثات',
+                    isSelected: false,
+                    onTap: () {
+                      final rootCtx =
+                          Navigator.of(context, rootNavigator: true).context;
+                      Navigator.of(context).pop();
+                      showDialog<void>(
+                        context: rootCtx,
+                        builder: (_) => const _CustomerUpdateCheckDialog(),
+                      );
+                    },
+                  ),
+                  _CompactDrawerTile(
                     icon: isDark
                         ? Icons.light_mode_rounded
                         : Icons.dark_mode_rounded,
