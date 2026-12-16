@@ -441,6 +441,34 @@ class SalesRepository {
     return invoiceId;
   }
 
+  /// إسناد طلب عميل إلى مندوب معيّن ليقوم المندوب باعتماده من مخزونه
+  Future<void> adminAssignInvoiceRequest({
+    required String requestId,
+    required String distributorId,
+    String? shopName,
+  }) async {
+    await _client.rpc(
+      'admin_assign_invoice_request',
+      params: {
+        'p_request_id': requestId,
+        'p_distributor_id': distributorId,
+      },
+    );
+
+    try {
+      final fromLabel =
+          shopName != null && shopName.isNotEmpty ? ' من $shopName' : '';
+      await _sendPush(
+        targetRole: 'distributor',
+        recipientId: distributorId,
+        type: 'invoice_request',
+        title: 'تم إسناد طلب فاتورة لك$fromLabel',
+        body: 'أسندت الإدارة طلب فاتورة عميل إليك لاعتماده من مخزونك.',
+        data: {'request_id': requestId},
+      );
+    } catch (_) {}
+  }
+
   Future<void> cancelInvoiceRequest(String requestId) async {
     await _client.rpc('customer_cancel_invoice_request', params: {
       'p_request_id': requestId,

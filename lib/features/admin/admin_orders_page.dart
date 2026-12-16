@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
+import '../../data/models/user_models.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
@@ -240,6 +241,38 @@ class _AdminRequestCardState extends ConsumerState<_AdminRequestCard> {
     }
   }
 
+  Future<void> _assignToDistributor() async {
+    if (_busy) return;
+    final selected = await showModalBottomSheet<Profile>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _SelectDistributorSheet(
+        currentDistributorId: widget.req.distributorId,
+      ),
+    );
+    if (selected == null || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(salesRepositoryProvider).adminAssignInvoiceRequest(
+            requestId: widget.req.id,
+            distributorId: selected.id,
+            shopName: widget.req.shopName,
+          );
+      ref.invalidate(invoiceRequestsProvider);
+      if (mounted) {
+        AppFeedback.success(
+          context,
+          'تم إسناد الطلب إلى المندوب ${selected.fullName}',
+        );
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.fromError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _reject() async {
     final ok = await AppFeedback.confirm(
       context,
@@ -372,13 +405,24 @@ class _AdminRequestCardState extends ConsumerState<_AdminRequestCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 2,
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : _approveFromCentral,
-                    icon: const Icon(Icons.check_circle_outline, size: 17),
-                    label: const Text('اعتماد من المخزن العام'),
+                  child: FilledButton.tonalIcon(
+                    onPressed: _busy ? null : _assignToDistributor,
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+                    label: Text(
+                      isDirectToAdmin ? 'إسناد لمندوب' : 'تغيير المندوب',
+                    ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _approveFromCentral,
+                icon: const Icon(Icons.check_circle_outline, size: 17),
+                label: const Text('اعتماد من المخزن العام'),
+              ),
             ),
           ],
         ],
@@ -425,6 +469,113 @@ class _OrderSegmentedTab extends StatelessWidget {
                 ? AppColors.ofTextPrimary(context)
                 : AppColors.ofTextSecondary(context),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectDistributorSheet extends ConsumerWidget {
+  const _SelectDistributorSheet({this.currentDistributorId});
+
+  final String? currentDistributorId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(distributorsProvider);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'اختر المندوب لإسناد الطلب',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.55,
+              ),
+              child: async.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: LoadingView(),
+                ),
+                error: (e, _) => ErrorView(
+                  message: describeError(e),
+                  onRetry: () => ref.invalidate(distributorsProvider),
+                ),
+                data: (distributors) {
+                  final active = distributors.where((d) => d.isActive).toList();
+                  if (active.isEmpty) {
+                    return const EmptyState(
+                      message: 'لا يوجد مناديب نشطون حالياً',
+                      icon: Icons.person_off_outlined,
+                    );
+                  }
+                  return ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: active.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (_, i) {
+                      final d = active[i];
+                      final isCurrent = d.id == currentDistributorId;
+                      return ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: isCurrent
+                                ? AppColors.primary
+                                : AppColors.ofBorder(context),
+                          ),
+                        ),
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              AppColors.primary.withValues(alpha: 0.12),
+                          child: const Icon(
+                            Icons.person_outline,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        title: Text(
+                          d.fullName,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: d.phone != null && d.phone!.isNotEmpty
+                            ? Text(d.phone!)
+                            : null,
+                        trailing: isCurrent
+                            ? const StatusChip(
+                                label: 'المعيّن حالياً',
+                                color: AppColors.primary,
+                                compact: true,
+                              )
+                            : const Icon(Icons.chevron_left_rounded),
+                        onTap: () => Navigator.of(context).pop(d),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
