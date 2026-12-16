@@ -103,6 +103,8 @@ void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  static String? _promptedUpdateVersion;
+
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _installedVersion;
   String? _autoDownloadStartedForVersion;
@@ -122,6 +124,61 @@ class _AppShellState extends ConsumerState<AppShell> {
     } catch (_) {
       // Ignore version lookup failures on unsupported platforms/tests.
     }
+  }
+
+  Future<void> _showAutoUpdateDialog(AppUpdateConfig cfg, String apkPath) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dCtx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.system_update_rounded, color: AppColors.primary),
+            SizedBox(width: 8),
+            Expanded(child: Text('تحديث جديد متوفر')),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'يوجد إصدار جديد متوفر (${cfg.version}). هل تريد التحديث الآن؟',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ofTextPrimary(dCtx),
+              ),
+            ),
+            if (cfg.notes.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                cfg.notes.trim(),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.ofTextSecondary(dCtx),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dCtx).pop(),
+            child: const Text('لاحقاً'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              Navigator.of(dCtx).pop();
+              await const AppUpdateService().installApk(apkPath);
+            },
+            icon: const Icon(Icons.install_mobile_rounded, size: 18),
+            label: const Text('تحديث الآن'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openDropdownMenu(BuildContext shellContext, String currentLocation) =>
@@ -194,14 +251,23 @@ class _AppShellState extends ConsumerState<AppShell> {
       );
     }
 
-    // بدء التحميل التلقائي في الخلفية فور توفر إصدار أحدث
+    // بدء التحميل التلقائي في الخلفية فور توفر إصدار أحدث وعرض نافذة التثبيت للمستخدم (عميل / مندوب / أدمن)
     if (updateCfg != null &&
         _installedVersion != null &&
         updateCfg.isNewerThan(_installedVersion!) &&
         _autoDownloadStartedForVersion != updateCfg.version) {
       _autoDownloadStartedForVersion = updateCfg.version;
-      Future.microtask(() {
-        const AppUpdateService().downloadUpdateIfAvailable(updateCfg);
+      Future.microtask(() async {
+        try {
+          final apkPath =
+              await const AppUpdateService().downloadUpdateIfAvailable(updateCfg);
+          if (!mounted || apkPath == null) return;
+          if (_promptedUpdateVersion == updateCfg.version) return;
+          _promptedUpdateVersion = updateCfg.version;
+          await _showAutoUpdateDialog(updateCfg, apkPath);
+        } catch (_) {
+          // تجاهل بصمت في حال تعذّر التحميل التلقائي
+        }
       });
     }
 
