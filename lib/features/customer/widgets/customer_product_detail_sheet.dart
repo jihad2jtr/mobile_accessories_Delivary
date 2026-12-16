@@ -118,9 +118,18 @@ class _CustomerProductDetailPageState
     }
   }
 
+  static const int _seriesModelStep = 10;
+
   void _setSeriesModelQty(String model, int value) {
     setState(() {
-      _seriesDraft[model] = value < 0 ? 0 : value;
+      if (value <= 0) {
+        _seriesDraft[model] = 0;
+      } else {
+        final snapped =
+            ((value + _seriesModelStep - 1) ~/ _seriesModelStep) *
+            _seriesModelStep;
+        _seriesDraft[model] = snapped;
+      }
     });
   }
 
@@ -230,19 +239,29 @@ class _CustomerProductDetailPageState
                         height: 30,
                         onIncrement: () => _setSeriesModelQty(
                           model,
-                          modelQty + 1,
+                          modelQty + _seriesModelStep,
                         ),
                         onDecrement: () => _setSeriesModelQty(
                           model,
-                          modelQty - 1,
+                          modelQty - _seriesModelStep,
                         ),
                         onQuantityTap: () async {
                           final entered = await showCustomerQuantityInputDialog(
                             context,
-                            productName: model,
+                            productName: '$model (مضاعفات $_seriesModelStep)',
                             currentQuantity: modelQty,
                           );
-                          if (entered == null || !mounted) return;
+                          if (entered == null || !context.mounted) return;
+                          if (entered > 0 && entered % _seriesModelStep != 0) {
+                            final adjusted =
+                                ((entered + _seriesModelStep - 1) ~/
+                                    _seriesModelStep) *
+                                _seriesModelStep;
+                            AppFeedback.info(
+                              context,
+                              'الموديلات تأتي بمجموعات من $_seriesModelStep قطع (تم ضبط الكمية إلى $adjusted)',
+                            );
+                          }
                           _setSeriesModelQty(model, entered);
                         },
                       ),
