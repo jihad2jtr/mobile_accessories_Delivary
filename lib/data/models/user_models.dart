@@ -16,6 +16,7 @@ class Profile {
     this.blockPhones = false,
     this.isBanned = false,
     this.lastSeenAt,
+    this.appVersion,
     this.createdAt,
     this.updatedAt,
   });
@@ -31,6 +32,7 @@ class Profile {
   final bool blockPhones;
   final bool isBanned;
   final DateTime? lastSeenAt;
+  final String? appVersion;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -56,6 +58,7 @@ class Profile {
     blockPhones: (json['block_phones'] as bool?) ?? false,
     isBanned: (json['is_banned'] as bool?) ?? false,
     lastSeenAt: Fmt.parse(json['last_seen_at']),
+    appVersion: json['app_version'] as String?,
     createdAt: Fmt.parse(json['created_at']),
     updatedAt: Fmt.parse(json['updated_at']),
   );

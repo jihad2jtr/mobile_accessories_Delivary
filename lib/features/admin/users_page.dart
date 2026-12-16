@@ -115,6 +115,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
               if (q.isEmpty) return true;
               return u.displayName.toLowerCase().contains(q) ||
                   (u.phone ?? '').toLowerCase().contains(q) ||
+                  (u.appVersion ?? '').toLowerCase().contains(q) ||
                   u.role.label.toLowerCase().contains(q);
             }).toList();
 
@@ -753,6 +754,14 @@ class _UserCard extends StatelessWidget {
                               : Icons.access_time_rounded,
                           compact: true,
                         ),
+                        if (profile.appVersion != null &&
+                            profile.appVersion!.trim().isNotEmpty)
+                          StatusChip(
+                            label: 'الإصدار: ${profile.appVersion!.trim()}',
+                            color: AppColors.info,
+                            icon: Icons.system_update_alt_rounded,
+                            compact: true,
+                          ),
                         if (profile.isCustomer || profile.customerBalance != 0)
                           StatusChip(
                             label: profile.customerBalance > 0

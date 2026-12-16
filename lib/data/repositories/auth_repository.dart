@@ -5,12 +5,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/enums.dart';
 import '../models/user_models.dart';
+import '../services/app_update_service.dart';
 
 /// المصادقة وإدارة المستخدمين.
 class AuthRepository {
   AuthRepository(this._client);
 
   final SupabaseClient _client;
+  static String? _cachedAppVersion;
 
   GoTrueClient get _auth => _client.auth;
 
@@ -172,11 +174,15 @@ class AuthRepository {
     }
   }
 
-  /// تحديث آخر ظهور للمستخدم الحالي
+  /// تحديث آخر ظهور وإصدار التطبيق للمستخدم الحالي
   Future<void> updateLastSeen() async {
     if (currentUserId == null) return;
     try {
-      await _client.rpc('update_my_last_seen');
+      _cachedAppVersion ??= await const AppUpdateService().getCurrentVersion();
+      await _client.rpc(
+        'update_my_last_seen',
+        params: {'p_app_version': _cachedAppVersion},
+      );
     } catch (_) {
       // تجاهل بصمت إذا لم يُنفذ السكربت بعد
     }
