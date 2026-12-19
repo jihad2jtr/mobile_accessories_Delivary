@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
+import '../../core/constants/enums.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../models/sales_models.dart';
@@ -31,6 +32,16 @@ class ReceiptBuilder {
   }) async {
     final doc = _Document(width: widthPx, padding: _padding);
     final base = widthPx >= width80 ? 20.0 : 17.0;
+    final effectiveRate = invoice.effectiveRate(usdSypRate);
+    final useSyp =
+        invoice.currency.isSyp && effectiveRate != null && effectiveRate > 0;
+    final activeCurrency = useSyp ? AppCurrency.syp : AppCurrency.usd;
+    final displaySymbol = useSyp ? AppCurrency.syp.symbol : currency;
+    String fmtNum(num value) => Fmt.moneyNumberInCurrency(
+          value,
+          currency: activeCurrency,
+          usdSypRate: effectiveRate,
+        );
 
     // ---------- شعار الفاتورة والرأس ----------
     try {
@@ -169,13 +180,13 @@ class ReceiptBuilder {
               align: TextAlign.center,
             ),
             _Cell(
-              Fmt.money(item.unitPrice),
+              fmtNum(item.unitPrice),
               flex: 2,
               size: base,
               align: TextAlign.center,
             ),
             _Cell(
-              Fmt.money(item.lineTotal),
+              fmtNum(item.lineTotal),
               flex: 3,
               size: base,
               align: TextAlign.left,
@@ -199,7 +210,7 @@ class ReceiptBuilder {
           align: TextAlign.right,
         ),
         _Cell(
-          Fmt.money(invoice.subtotal),
+          fmtNum(invoice.subtotal),
           flex: 1,
           align: TextAlign.left,
           size: base,
@@ -217,7 +228,7 @@ class ReceiptBuilder {
             align: TextAlign.right,
           ),
           _Cell(
-            '- ${Fmt.money(invoice.discount)}',
+            '- ${fmtNum(invoice.discount)}',
             flex: 1,
             align: TextAlign.left,
             size: base,
@@ -228,14 +239,14 @@ class ReceiptBuilder {
     doc.add(
       _ColumnsNode([
         _Cell(
-          'الإجمالي ($currency)',
+          'الإجمالي ($displaySymbol)',
           flex: 1,
           bold: true,
           size: base * 1.15,
           align: TextAlign.right,
         ),
         _Cell(
-          Fmt.money(invoice.total),
+          fmtNum(invoice.total),
           flex: 1,
           align: TextAlign.left,
           size: base * 1.15,
@@ -243,7 +254,7 @@ class ReceiptBuilder {
         ),
       ]),
     );
-    if (usdSypRate != null && usdSypRate > 0) {
+    if (!useSyp && effectiveRate != null && effectiveRate > 0) {
       doc.add(
         _ColumnsNode([
           _Cell(
@@ -254,7 +265,7 @@ class ReceiptBuilder {
             align: TextAlign.right,
           ),
           _Cell(
-            Fmt.moneySyp(invoice.total, usdSypRate),
+            Fmt.moneySyp(invoice.total, effectiveRate),
             flex: 1,
             align: TextAlign.left,
             size: base * 1.05,
@@ -281,7 +292,7 @@ class ReceiptBuilder {
       _ColumnsNode([
         _Cell('المدفوع', flex: 1, size: base, align: TextAlign.right),
         _Cell(
-          Fmt.money(invoice.paidAmount),
+          fmtNum(invoice.paidAmount),
           flex: 1,
           align: TextAlign.left,
           size: base,
@@ -292,7 +303,7 @@ class ReceiptBuilder {
       _ColumnsNode([
         _Cell('المتبقي', flex: 1, size: base, align: TextAlign.right),
         _Cell(
-          Fmt.money(invoice.remainingAmount),
+          fmtNum(invoice.remainingAmount),
           flex: 1,
           align: TextAlign.left,
           size: base,

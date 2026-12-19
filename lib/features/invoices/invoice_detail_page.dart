@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
+import '../../data/services/invoice_pdf_service.dart';
 import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
@@ -56,6 +57,42 @@ class InvoiceDetailPage extends ConsumerWidget {
                 : 'فاتورة ${async.valueOrNull!.numberLabel}',
           ),
           actions: [
+            if (isAdmin && async.valueOrNull != null)
+              PopupMenuButton<String>(
+                tooltip: 'سحب الفاتورة A4',
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                onSelected: (value) async {
+                  final inv = async.valueOrNull!;
+                  await _exportA4(
+                    context,
+                    ref,
+                    inv,
+                    share: value == 'share_a4',
+                  );
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'print_a4',
+                    child: Row(
+                      children: [
+                        Icon(Icons.print_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('طباعة الفاتورة A4'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'share_a4',
+                    child: Row(
+                      children: [
+                        Icon(Icons.picture_as_pdf_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('حفظ / مشاركة PDF (A4)'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             if (async.valueOrNull != null)
               IconButton(
                 tooltip: 'معاينة شكل الطباعة',
@@ -114,6 +151,17 @@ class _Body extends ConsumerWidget {
       0,
       invoice.total,
     );
+    final currentRate = ref.watch(usdSypRateProvider).valueOrNull;
+    final effectiveRate = invoice.effectiveRate(currentRate);
+    final useSyp =
+        invoice.currency.isSyp && effectiveRate != null && effectiveRate > 0;
+    final activeCurrency = useSyp ? AppCurrency.syp : AppCurrency.usd;
+    String fmtMoney(num value) => Fmt.moneyInCurrency(
+      value,
+      currency: activeCurrency,
+      usdSypRate: effectiveRate,
+    );
+    final canSwitchCurrency = invoice.canEditFor(isAdmin: isAdmin);
 
     return Column(
       children: [
@@ -122,7 +170,10 @@ class _Body extends ConsumerWidget {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              _StatusHeader(invoice: invoice),
+              _StatusHeader(
+                invoice: invoice,
+                formattedTotal: fmtMoney(invoice.total),
+              ),
               if (invoice.isCancelled) ...[
                 const SizedBox(height: 12),
                 _CancelledReturnBanner(invoice: invoice),
@@ -160,6 +211,63 @@ class _Body extends ConsumerWidget {
                     value: Fmt.dateTime(invoice.createdAt),
                     icon: Icons.schedule_outlined,
                   ),
+                  InfoRow(
+                    label: 'العملة',
+                    value: invoice.currency.isSyp
+                        ? 'ليرة سورية (ل.س)'
+                        : 'دولار أمريكي (\$)',
+                    icon: Icons.currency_exchange_outlined,
+                    trailing: canSwitchCurrency
+                        ? SegmentedButton<AppCurrency>(
+                            showSelectedIcon: false,
+                            style: SegmentedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              textStyle: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            segments: const [
+                              ButtonSegment(
+                                value: AppCurrency.usd,
+                                label: Text('دولار'),
+                              ),
+                              ButtonSegment(
+                                value: AppCurrency.syp,
+                                label: Text('سوري'),
+                              ),
+                            ],
+                            selected: {invoice.currency},
+                            onSelectionChanged: (sel) async {
+                              final next = sel.first;
+                              if (next == invoice.currency) return;
+                              try {
+                                await ref
+                                    .read(salesRepositoryProvider)
+                                    .setInvoiceCurrency(
+                                      invoiceId: invoice.id,
+                                      currency: next,
+                                      exchangeRate: currentRate,
+                                    );
+                                if (context.mounted) {
+                                  AppFeedback.success(
+                                    context,
+                                    'تم تعيين عملة الفاتورة إلى ${next.label}',
+                                  );
+                                }
+                                onChanged();
+                              } catch (e) {
+                                if (context.mounted) {
+                                  AppFeedback.fromError(context, e);
+                                }
+                              }
+                            },
+                          )
+                        : null,
+                  ),
                   if (invoice.printCount > 0)
                     InfoRow(
                       label: 'عدد الطبعات',
@@ -180,7 +288,14 @@ class _Body extends ConsumerWidget {
                 )
               else
                 UnifiedList(
-                  children: [for (final item in items) _ItemRow(item: item)],
+                  children: [
+                    for (final item in items)
+                      _ItemRow(
+                        item: item,
+                        currency: activeCurrency,
+                        usdSypRate: effectiveRate,
+                      ),
+                  ],
                 ),
               const SizedBox(height: 18),
               const SectionTitle('المجاميع', icon: Icons.calculate_outlined),
@@ -188,37 +303,43 @@ class _Body extends ConsumerWidget {
                 children: [
                   InfoRow(
                     label: 'المجموع الفرعي',
-                    value: Fmt.moneyWithCurrency(subtotal),
+                    value: fmtMoney(subtotal),
                   ),
                   InfoRow(
                     label: 'الخصم',
-                    value: Fmt.moneyWithCurrency(invoice.discount),
+                    value: fmtMoney(invoice.discount),
                     valueColor: AppColors.warning,
                   ),
                   InfoRow(
                     label: 'الإجمالي',
-                    value: Fmt.moneyWithCurrency(invoice.total),
+                    value: fmtMoney(invoice.total),
                     valueColor: AppColors.primaryDark,
                   ),
-                  if ((ref.watch(usdSypRateProvider).valueOrNull ?? 0) > 0)
+                  if (!useSyp && (effectiveRate ?? 0) > 0)
                     InfoRow(
                       label: 'الإجمالي بالليرة السورية',
                       value: Fmt.moneySyp(
                         invoice.total,
-                        ref.watch(usdSypRateProvider).valueOrNull,
+                        effectiveRate,
                       ),
                       valueColor: AppColors.ofSuccess(context),
                     ),
+                  if (useSyp)
+                    InfoRow(
+                      label: 'المعادل بالدولار',
+                      value: Fmt.moneyWithCurrency(invoice.total),
+                      valueColor: AppColors.ofTextSecondary(context),
+                    ),
                   InfoRow(
                     label: 'المدفوع',
-                    value: Fmt.moneyWithCurrency(invoice.paidAmount),
+                    value: fmtMoney(invoice.paidAmount),
                     valueColor: AppColors.success,
                   ),
                   InfoRow(
                     label: invoice.isCancelled ? 'المتبقي (ملغى)' : 'المتبقي',
                     value: invoice.isCancelled
-                        ? Fmt.moneyWithCurrency(0)
-                        : Fmt.moneyWithCurrency(remaining),
+                        ? fmtMoney(0)
+                        : fmtMoney(remaining),
                     valueColor: invoice.isCancelled
                         ? AppColors.muted
                         : (remaining > 0
@@ -274,9 +395,13 @@ class _Body extends ConsumerWidget {
 }
 
 class _StatusHeader extends StatelessWidget {
-  const _StatusHeader({required this.invoice});
+  const _StatusHeader({
+    required this.invoice,
+    required this.formattedTotal,
+  });
 
   final Invoice invoice;
+  final String formattedTotal;
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +455,7 @@ class _StatusHeader extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            Fmt.moneyWithCurrency(invoice.total),
+            formattedTotal,
             style: TextStyle(
               color: AppColors.ofTextPrimary(context),
               fontSize: 20,
@@ -352,9 +477,15 @@ class _StatusHeader extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item});
+  const _ItemRow({
+    required this.item,
+    required this.currency,
+    this.usdSypRate,
+  });
 
   final InvoiceItem item;
+  final AppCurrency currency;
+  final double? usdSypRate;
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +541,7 @@ class _ItemRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${Fmt.qty(item.quantity)} × ${Fmt.money(item.unitPrice)}',
+                  '${Fmt.qty(item.quantity)} × ${Fmt.moneyNumberInCurrency(item.unitPrice, currency: currency, usdSypRate: usdSypRate)}',
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.ofMuted(context),
@@ -421,7 +552,11 @@ class _ItemRow extends StatelessWidget {
             ),
           ),
           Text(
-            Fmt.money(item.lineTotal),
+            Fmt.moneyInCurrency(
+              item.lineTotal,
+              currency: currency,
+              usdSypRate: usdSypRate,
+            ),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
@@ -498,15 +633,27 @@ class _ActionBar extends ConsumerWidget {
               ),
               const SizedBox(width: 6),
             ],
-            if (showPreview) ...[
+            if (isAdmin) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _exportA4(
+                    context,
+                    ref,
+                    invoice,
+                    share: false,
+                  ),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                  label: const Text('سحب A4'),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ] else if (showPreview) ...[
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () =>
                       showInvoicePreviewDialog(context, ref, invoice),
                   icon: const Icon(Icons.preview_outlined, size: 17),
-                  label: Text(
-                    isAdmin ? 'معاينة الفاتورة' : 'معاينة قبل الطباعة',
-                  ),
+                  label: const Text('معاينة قبل الطباعة'),
                 ),
               ),
               const SizedBox(width: 6),
@@ -529,7 +676,7 @@ class _ActionBar extends ConsumerWidget {
                 ),
               ),
             ],
-            if (canSend || canCancel || (canPrint && canReview)) ...[
+            if (canSend || canCancel || (canPrint && canReview) || isAdmin) ...[
               const SizedBox(width: 4),
               PopupMenuButton<String>(
                 icon: Icon(
@@ -539,6 +686,10 @@ class _ActionBar extends ConsumerWidget {
                 onSelected: (value) async {
                   if (value == 'preview') {
                     await showInvoicePreviewDialog(context, ref, invoice);
+                  } else if (value == 'print_a4') {
+                    await _exportA4(context, ref, invoice, share: false);
+                  } else if (value == 'share_a4') {
+                    await _exportA4(context, ref, invoice, share: true);
                   } else if (value == 'print') {
                     await _print(context, ref);
                   } else if (value == 'send') {
@@ -548,7 +699,37 @@ class _ActionBar extends ConsumerWidget {
                   }
                 },
                 itemBuilder: (context) => [
-                  if (!showPreview)
+                  if (isAdmin) ...[
+                    PopupMenuItem(
+                      value: 'print_a4',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.print_outlined,
+                            size: 18,
+                            color: AppColors.ofTextPrimary(context),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text('طباعة الفاتورة A4'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'share_a4',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.picture_as_pdf_outlined,
+                            size: 18,
+                            color: AppColors.ofTextPrimary(context),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text('حفظ / مشاركة PDF (A4)'),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (!showPreview || isAdmin)
                     PopupMenuItem(
                       value: 'preview',
                       child: Row(
@@ -558,8 +739,8 @@ class _ActionBar extends ConsumerWidget {
                             size: 18,
                             color: AppColors.ofTextPrimary(context),
                           ),
-                          SizedBox(width: 8),
-                          Text('معاينة الفاتورة'),
+                          const SizedBox(width: 8),
+                          const Text('معاينة الفاتورة الحرارية'),
                         ],
                       ),
                     ),
@@ -650,7 +831,7 @@ class _ActionBar extends ConsumerWidget {
     final ok = await AppFeedback.confirm(
       context,
       title: 'اعتماد الفاتورة',
-      message: 'سيتم خصم الكميات من مخزون السيارة ولا يمكن التعديل بعدها.',
+      message: 'سيتم خصم الكميات من مخزون السيارة واعتماد الفاتورة.',
       confirmLabel: 'اعتماد',
     );
     if (!ok) return;
@@ -918,4 +1099,39 @@ Future<String?> _showCancelReturnDialog(
   );
   controller.dispose();
   return res;
+}
+
+/// تصدير أو طباعة الفاتورة بصيغة A4 PDF مع جلب الأصناف وسعر الصرف تلقائياً.
+Future<void> _exportA4(
+  BuildContext context,
+  WidgetRef ref,
+  Invoice invoice, {
+  required bool share,
+}) async {
+  try {
+    Invoice full = invoice;
+    if (full.items.isEmpty && full.id.isNotEmpty) {
+      final fetched = await ref
+          .read(salesRepositoryProvider)
+          .getInvoice(full.id);
+      if (fetched != null) full = fetched;
+    }
+
+    double? rate = ref.read(usdSypRateProvider).valueOrNull;
+    if (rate == null) {
+      try {
+        rate = await ref.read(usdSypRateProvider.future);
+      } catch (_) {
+        rate = null;
+      }
+    }
+
+    if (share) {
+      await InvoicePdfService.shareInvoicePdf(full, usdSypRate: rate);
+    } else {
+      await InvoicePdfService.printInvoice(full, usdSypRate: rate);
+    }
+  } catch (e) {
+    if (context.mounted) AppFeedback.fromError(context, e);
+  }
 }

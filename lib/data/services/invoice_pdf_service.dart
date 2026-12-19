@@ -4,6 +4,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../core/config/app_env.dart';
+import '../../core/constants/enums.dart';
 import '../../core/utils/formatters.dart';
 import '../models/sales_models.dart';
 
@@ -40,6 +41,20 @@ class InvoicePdfService {
     );
 
     final invNumber = invoice.invoiceNumber ?? invoice.id.substring(0, 8);
+    final effectiveRate = invoice.effectiveRate(usdSypRate);
+    final useSyp =
+        invoice.currency.isSyp && effectiveRate != null && effectiveRate > 0;
+    final activeCurrency = useSyp ? AppCurrency.syp : AppCurrency.usd;
+    String fmtMoney(num value) => Fmt.moneyInCurrency(
+          value,
+          currency: activeCurrency,
+          usdSypRate: effectiveRate,
+        );
+    String fmtNum(num value) => Fmt.moneyNumberInCurrency(
+          value,
+          currency: activeCurrency,
+          usdSypRate: effectiveRate,
+        );
 
     doc.addPage(
       pw.MultiPage(
@@ -121,6 +136,19 @@ class InvoicePdfService {
                       'التاريخ: ${Fmt.dateTime(invoice.createdAt)}',
                       style: const pw.TextStyle(fontSize: 10),
                     ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'العملة: ${useSyp ? 'ليرة سورية (ل.س)' : 'دولار أمريكي (${AppEnv.currency})'}',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'حالة الدفع: ${invoice.paymentStatus.label}',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
                   ],
                 ),
               ],
@@ -146,13 +174,22 @@ class InvoicePdfService {
             ),
             cellAlignment: pw.Alignment.centerRight,
             headerAlignment: pw.Alignment.centerRight,
-            headers: ['الإجمالي', 'سعر الوحدة', 'الكمية', 'الصنف'],
+            headers: [
+              'الإجمالي (${activeCurrency.symbol})',
+              'سعر الوحدة (${activeCurrency.symbol})',
+              'الكمية',
+              'الصنف',
+            ],
             data: invoice.items.map((item) {
+              final skuSuffix =
+                  (item.sku != null && item.sku!.trim().isNotEmpty)
+                      ? ' [${item.sku!.trim()}]'
+                      : '';
               return [
-                Fmt.moneyWithCurrency(item.lineTotal),
-                Fmt.money(item.unitPrice),
+                fmtMoney(item.lineTotal),
+                fmtNum(item.unitPrice),
                 '${item.quantity}',
-                item.productName,
+                '${item.productName}$skuSuffix',
               ];
             }).toList(),
           ),
@@ -162,7 +199,7 @@ class InvoicePdfService {
           pw.Align(
             alignment: pw.Alignment.centerLeft,
             child: pw.Container(
-              width: 240,
+              width: 260,
               padding: const pw.EdgeInsets.all(12),
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColor.fromHex('#E2E8F0')),
@@ -172,33 +209,33 @@ class InvoicePdfService {
                 children: [
                   _summaryRow(
                     'المجموع الفرعي',
-                    Fmt.moneyWithCurrency(invoice.subtotal),
+                    fmtMoney(invoice.subtotal),
                   ),
                   if (invoice.discount > 0)
                     _summaryRow(
                       'الخصم',
-                      '- ${Fmt.moneyWithCurrency(invoice.discount)}',
+                      '- ${fmtMoney(invoice.discount)}',
                     ),
                   pw.Divider(color: PdfColor.fromHex('#E2E8F0')),
                   _summaryRow(
                     'الإجمالي النهائي',
-                    Fmt.moneyWithCurrency(invoice.total),
+                    fmtMoney(invoice.total),
                     isBold: true,
                   ),
-                  if (usdSypRate != null && usdSypRate > 0)
+                  if (!useSyp && effectiveRate != null && effectiveRate > 0)
                     _summaryRow(
                       'الإجمالي بالليرة السورية',
-                      Fmt.moneySyp(invoice.total, usdSypRate),
+                      Fmt.moneySyp(invoice.total, effectiveRate),
                       isBold: true,
                     ),
                   _summaryRow(
                     'المدفوع',
-                    Fmt.moneyWithCurrency(invoice.paidAmount),
+                    fmtMoney(invoice.paidAmount),
                   ),
                   if (invoice.remainingAmount > 0)
                     _summaryRow(
                       'المتبقي',
-                      Fmt.moneyWithCurrency(invoice.remainingAmount),
+                      fmtMoney(invoice.remainingAmount),
                     ),
                 ],
               ),

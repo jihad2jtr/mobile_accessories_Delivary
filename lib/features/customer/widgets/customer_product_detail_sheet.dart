@@ -7,6 +7,8 @@ import 'package:model_viewer_plus/model_viewer_plus.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/ui_helpers.dart';
 import '../../../data/models/catalog_models.dart';
+import '../../../state/currency_controller.dart';
+import '../../../state/data_providers.dart';
 import '../../../widgets/app_product_image.dart';
 import '../design/customer_design_system.dart';
 import '../state/customer_cart_provider.dart';
@@ -712,30 +714,55 @@ class _CustomerProductDetailPageState
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
-                                        Text(
-                                          Fmt.moneyWithCurrency(
-                                            _isSeriesProduct
-                                                ? (_seriesTotalQty > 0
-                                                    ? _seriesTotalQty *
-                                                        row.effectivePrice
-                                                    : row.effectivePrice)
-                                                : (qty > 0
-                                                    ? qty * row.effectivePrice
-                                                    : row.effectivePrice),
-                                          ),
-                                          style: CustomerText.price(
-                                            context,
-                                            size: 16.5,
-                                          ),
+                                        Builder(
+                                          builder: (context) {
+                                            final displayCurrency = ref.watch(
+                                              customerCurrencyProvider,
+                                            );
+                                            final usdSypRate = ref
+                                                .watch(usdSypRateProvider)
+                                                .valueOrNull;
+                                            return Text(
+                                              Fmt.moneyInCurrency(
+                                                _isSeriesProduct
+                                                    ? (_seriesTotalQty > 0
+                                                        ? _seriesTotalQty *
+                                                            row.effectivePrice
+                                                        : row.effectivePrice)
+                                                    : (qty > 0
+                                                        ? qty *
+                                                            row.effectivePrice
+                                                        : row.effectivePrice),
+                                                currency: displayCurrency,
+                                                usdSypRate: usdSypRate,
+                                              ),
+                                              style: CustomerText.price(
+                                                context,
+                                                size: 16.5,
+                                              ),
+                                            );
+                                          },
                                         ),
                                         if (row.hasDiscount)
-                                          Text(
-                                            Fmt.moneyWithCurrency(
-                                              row.defaultPrice,
-                                            ),
-                                            style: CustomerText.oldPrice(
-                                              context,
-                                            ).copyWith(fontSize: 11),
+                                          Builder(
+                                            builder: (context) {
+                                              final displayCurrency = ref.watch(
+                                                customerCurrencyProvider,
+                                              );
+                                              final usdSypRate = ref
+                                                  .watch(usdSypRateProvider)
+                                                  .valueOrNull;
+                                              return Text(
+                                                Fmt.moneyInCurrency(
+                                                  row.defaultPrice,
+                                                  currency: displayCurrency,
+                                                  usdSypRate: usdSypRate,
+                                                ),
+                                                style: CustomerText.oldPrice(
+                                                  context,
+                                                ).copyWith(fontSize: 11),
+                                              );
+                                            },
                                           ),
                                       ],
                                     ),

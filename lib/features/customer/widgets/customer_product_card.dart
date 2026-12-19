@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/enums.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/catalog_models.dart';
 import '../design/customer_design_system.dart';
@@ -17,6 +18,8 @@ class CustomerProductGridCard extends StatelessWidget {
     this.onQuantityTap,
     this.unlimited = false,
     this.featuredTag,
+    this.currency = AppCurrency.usd,
+    this.usdSypRate,
   });
 
   final VehicleStockRow row;
@@ -27,6 +30,8 @@ class CustomerProductGridCard extends StatelessWidget {
   final VoidCallback? onQuantityTap;
   final bool unlimited;
   final String? featuredTag;
+  final AppCurrency currency;
+  final double? usdSypRate;
 
   @override
   Widget build(BuildContext context) {
@@ -172,7 +177,11 @@ class CustomerProductGridCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  Fmt.moneyWithCurrency(row.effectivePrice),
+                  Fmt.moneyInCurrency(
+                    row.effectivePrice,
+                    currency: currency,
+                    usdSypRate: usdSypRate,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: CustomerText.price(context, size: 15).copyWith(
@@ -184,7 +193,11 @@ class CustomerProductGridCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    Fmt.moneyWithCurrency(row.defaultPrice),
+                    Fmt.moneyInCurrency(
+                      row.defaultPrice,
+                      currency: currency,
+                      usdSypRate: usdSypRate,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: CustomerText.oldPrice(context),
@@ -232,6 +245,8 @@ class CustomerProductListCard extends StatelessWidget {
     required this.onRemove,
     this.onQuantityTap,
     this.unlimited = false,
+    this.currency = AppCurrency.usd,
+    this.usdSypRate,
   });
 
   final VehicleStockRow row;
@@ -241,6 +256,8 @@ class CustomerProductListCard extends StatelessWidget {
   final VoidCallback onRemove;
   final VoidCallback? onQuantityTap;
   final bool unlimited;
+  final AppCurrency currency;
+  final double? usdSypRate;
 
   @override
   Widget build(BuildContext context) {
@@ -353,7 +370,11 @@ class CustomerProductListCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            Fmt.moneyWithCurrency(row.effectivePrice),
+                            Fmt.moneyInCurrency(
+                              row.effectivePrice,
+                              currency: currency,
+                              usdSypRate: usdSypRate,
+                            ),
                             style: CustomerText.price(context, size: 15.5)
                                 .copyWith(
                               color: CustomerColors.primaryText(context),
@@ -361,7 +382,11 @@ class CustomerProductListCard extends StatelessWidget {
                           ),
                           if (row.hasDiscount)
                             Text(
-                              Fmt.moneyWithCurrency(row.defaultPrice),
+                              Fmt.moneyInCurrency(
+                                row.defaultPrice,
+                                currency: currency,
+                                usdSypRate: usdSypRate,
+                              ),
                               style: CustomerText.oldPrice(context),
                             ),
                         ],
@@ -405,6 +430,8 @@ class CustomerFeaturedProductCard extends StatelessWidget {
     required this.onOpenDetails,
     required this.onAdd,
     this.tagLabel,
+    this.currency = AppCurrency.usd,
+    this.usdSypRate,
   });
 
   final VehicleStockRow row;
@@ -412,6 +439,8 @@ class CustomerFeaturedProductCard extends StatelessWidget {
   final VoidCallback onOpenDetails;
   final VoidCallback onAdd;
   final String? tagLabel;
+  final AppCurrency currency;
+  final double? usdSypRate;
 
   @override
   Widget build(BuildContext context) {
@@ -482,7 +511,11 @@ class CustomerFeaturedProductCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        Fmt.moneyWithCurrency(row.effectivePrice),
+                        Fmt.moneyInCurrency(
+                          row.effectivePrice,
+                          currency: currency,
+                          usdSypRate: usdSypRate,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: CustomerText.price(context, size: 13.5).copyWith(
@@ -491,7 +524,11 @@ class CustomerFeaturedProductCard extends StatelessWidget {
                       ),
                       if (row.hasDiscount)
                         Text(
-                          Fmt.moneyWithCurrency(row.defaultPrice),
+                          Fmt.moneyInCurrency(
+                            row.defaultPrice,
+                            currency: currency,
+                            usdSypRate: usdSypRate,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: CustomerText.oldPrice(context).copyWith(

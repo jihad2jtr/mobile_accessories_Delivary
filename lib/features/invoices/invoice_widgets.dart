@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/enums.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/sales_models.dart';
+import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 
 /// شريحة حالة الفاتورة بالنسبة للإدارة والمراجعة.
@@ -52,7 +54,7 @@ StatusChip paymentStatusChip(Invoice invoice) {
 /// - تصميم مضغوط وأنيق (Compact & Modern).
 /// - عند الضغط على الجزء غير الملوّن: تظهر الفاتورة للمعاينة والطباعة (onPreview).
 /// - عند الضغط على الجزء الملوّن (الطرف الأيسر): تظهر بيانات وتفاصيل الفاتورة (onTap).
-class InvoiceTile extends StatelessWidget {
+class InvoiceTile extends ConsumerWidget {
   const InvoiceTile({
     super.key,
     required this.invoice,
@@ -67,9 +69,16 @@ class InvoiceTile extends StatelessWidget {
   final VoidCallback? onPreview;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final statusColor = AppColors.invoiceStatus(invoice.status.db);
     final statusBg = AppColors.invoiceStatusBg(invoice.status.db);
+    final currentRate = ref.watch(usdSypRateProvider).valueOrNull;
+    final effectiveRate = invoice.effectiveRate(currentRate);
+    final formattedTotal = Fmt.moneyInCurrency(
+      invoice.total,
+      currency: invoice.currency,
+      usdSypRate: effectiveRate,
+    );
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2.5),
@@ -174,7 +183,7 @@ class InvoiceTile extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  Fmt.moneyWithCurrency(invoice.total),
+                                  formattedTotal,
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,

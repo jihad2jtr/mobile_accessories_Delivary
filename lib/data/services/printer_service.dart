@@ -193,6 +193,7 @@ class PrinterService {
     required PrinterSettings settings,
     required String companyName,
     required String currency,
+    double? usdSypRate,
   }) async {
     if (!settings.isConfigured) {
       throw 'لم يتم إعداد الطابعة بعد';
@@ -228,6 +229,7 @@ class PrinterService {
       companyName: companyName,
       currency: currency,
       widthPx: width,
+      usdSypRate: usdSypRate,
     );
     final gray = await uiImageToGrayscale(uiImage);
     uiImage.dispose();

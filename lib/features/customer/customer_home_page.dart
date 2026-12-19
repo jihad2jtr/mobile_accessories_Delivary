@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_env.dart';
+import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
@@ -10,6 +11,7 @@ import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
 import '../../data/models/user_models.dart';
 import '../../state/auth_controller.dart';
+import '../../state/currency_controller.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_product_image.dart';
 import '../../widgets/phone_brand_badge.dart';
@@ -206,6 +208,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         ? null
         : (visibleTabs.contains(_activeTab) ? _activeTab : visibleTabs.first);
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
+    final displayCurrency = ref.watch(customerCurrencyProvider);
+    final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     final activeOfferProductId =
         ref.watch(activeOfferProvider).valueOrNull?.productId;
     final cart = ref.watch(customerCartProvider);
@@ -727,6 +731,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                 row.productId,
                                               ),
                                               unlimited: isCatalogTab,
+                                              currency: displayCurrency,
+                                              usdSypRate: usdSypRate,
                                               onOpenDetails: () =>
                                                   CustomerProductDetailPage.open(
                                                     context,
@@ -784,6 +790,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                 row.productId,
                                               ),
                                               unlimited: isCatalogTab,
+                                              currency: displayCurrency,
+                                              usdSypRate: usdSypRate,
                                               onOpenDetails: () =>
                                                   CustomerProductDetailPage.open(
                                                     context,
@@ -921,7 +929,7 @@ class _AmazonHeroZone extends StatelessWidget {
   }
 }
 
-class _AmazonHeroTopShell extends StatelessWidget {
+class _AmazonHeroTopShell extends ConsumerWidget {
   const _AmazonHeroTopShell({
     required this.ctx,
     required this.unread,
@@ -958,7 +966,8 @@ class _AmazonHeroTopShell extends StatelessWidget {
   final bool transparentBackground;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final displayCurrency = ref.watch(customerCurrencyProvider);
     return Container(
       decoration: transparentBackground
           ? null
@@ -1036,8 +1045,14 @@ class _AmazonHeroTopShell extends StatelessWidget {
                   ),
                   if (ctx != null) ...[
                     _HeaderWhiteBalancePill(ctx: ctx!),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                   ],
+                  _HeaderCurrencyTogglePill(
+                    currency: displayCurrency,
+                    onTap: () =>
+                        ref.read(customerCurrencyProvider.notifier).toggle(),
+                  ),
+                  const SizedBox(width: 6),
                   _HeaderWhiteNotificationBtn(
                     unread: unread,
                     onTap: () => context.push('/notifications'),
@@ -1301,7 +1316,7 @@ class _HeaderWhiteNotificationBtn extends StatelessWidget {
   }
 }
 
-class _QuickCartStrip extends StatelessWidget {
+class _QuickCartStrip extends ConsumerWidget {
   const _QuickCartStrip({
     required this.totalUnits,
     required this.totalAmount,
@@ -1313,7 +1328,9 @@ class _QuickCartStrip extends StatelessWidget {
   final VoidCallback onOpenCart;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final displayCurrency = ref.watch(customerCurrencyProvider);
+    final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
@@ -1345,7 +1362,7 @@ class _QuickCartStrip extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'الإجمالي: ${Fmt.moneyWithCurrency(totalAmount)}',
+              'الإجمالي: ${Fmt.moneyInCurrency(totalAmount, currency: displayCurrency, usdSypRate: usdSypRate)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -2051,17 +2068,23 @@ class _ExcelBodyCell extends StatelessWidget {
   }
 }
 
-class _ExcelPriceCell extends StatelessWidget {
+class _ExcelPriceCell extends ConsumerWidget {
   const _ExcelPriceCell({required this.usdPrice, required this.usdSypRate});
 
   final double usdPrice;
   final double? usdSypRate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(customerCurrencyProvider);
     final sypText = (usdSypRate != null && usdSypRate! > 0)
         ? Fmt.moneySyp(usdPrice, usdSypRate)
         : '';
+    final usdText = '${Fmt.formatClean(usdPrice)} ${AppEnv.currency}';
+    final primaryText =
+        (currency.isSyp && sypText.isNotEmpty) ? sypText : usdText;
+    final secondaryText =
+        (currency.isSyp && sypText.isNotEmpty) ? usdText : sypText;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -2069,7 +2092,7 @@ class _ExcelPriceCell extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${Fmt.formatClean(usdPrice)} ${AppEnv.currency}',
+            primaryText,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: CustomerText.fontFamily,
@@ -2078,10 +2101,10 @@ class _ExcelPriceCell extends StatelessWidget {
               color: CustomerColors.successColor(context),
             ),
           ),
-          if (sypText.isNotEmpty) ...[
+          if (secondaryText.isNotEmpty) ...[
             const SizedBox(height: 1),
             Text(
-              sypText,
+              secondaryText,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: CustomerText.fontFamily,
@@ -2092,6 +2115,64 @@ class _ExcelPriceCell extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// زر تبديل عملة عرض المنتجات (دولار / ليرة سورية) في الترويسة.
+class _HeaderCurrencyTogglePill extends StatelessWidget {
+  const _HeaderCurrencyTogglePill({
+    required this.currency,
+    required this.onTap,
+  });
+
+  final AppCurrency currency;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: currency.isUsd
+          ? 'التبديل إلى الليرة السورية'
+          : 'التبديل إلى الدولار',
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.22),
+        borderRadius: CustomerRadius.borderPill,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: CustomerRadius.borderPill,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: CustomerRadius.borderPill,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.currency_exchange_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  currency.isSyp ? 'ل.س' : r'$',
+                  style: const TextStyle(
+                    fontFamily: CustomerText.fontFamily,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

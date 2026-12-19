@@ -138,6 +138,8 @@ class Invoice {
     this.notes,
     this.adminNote,
     this.reviewNote,
+    this.currency = AppCurrency.usd,
+    this.exchangeRate,
     this.approvedAt,
     this.printedAt,
     this.printCount = 0,
@@ -173,6 +175,8 @@ class Invoice {
   final String? notes;
   final String? adminNote;
   final String? reviewNote;
+  final AppCurrency currency;
+  final double? exchangeRate;
   final DateTime? approvedAt;
   final DateTime? printedAt;
   final int printCount;
@@ -205,7 +209,15 @@ class Invoice {
   String get numberLabel =>
       invoiceNumber == null ? '—' : '#$invoiceNumber';
 
-  Invoice copyWith({List<InvoiceItem>? items}) => Invoice(
+  /// سعر الصرف المعتمد للفاتورة (المحفوظ عليها أولاً، وإلا السعر الحالي).
+  double? effectiveRate(double? currentRate) =>
+      (exchangeRate != null && exchangeRate! > 0) ? exchangeRate : currentRate;
+
+  Invoice copyWith({
+    List<InvoiceItem>? items,
+    AppCurrency? currency,
+    double? exchangeRate,
+  }) => Invoice(
         id: id,
         invoiceNumber: invoiceNumber,
         routeId: routeId,
@@ -222,6 +234,8 @@ class Invoice {
         notes: notes,
         adminNote: adminNote,
         reviewNote: reviewNote,
+        currency: currency ?? this.currency,
+        exchangeRate: exchangeRate ?? this.exchangeRate,
         approvedAt: approvedAt,
         printedAt: printedAt,
         printCount: printCount,
@@ -276,6 +290,8 @@ class Invoice {
       notes: json['notes'] as String?,
       adminNote: json['admin_note'] as String?,
       reviewNote: json['review_note'] as String?,
+      currency: AppCurrency.fromDb(json['currency'] as String?),
+      exchangeRate: Fmt.toDouble(json['exchange_rate']),
       approvedAt: Fmt.parse(json['approved_at']),
       printedAt: Fmt.parse(json['printed_at']),
       printCount: Fmt.toInt(json['print_count']) ?? 0,

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../config/app_env.dart';
+import '../constants/enums.dart';
 
 /// تنسيق الأرقام والتواريخ بشكل موحّد في كل التطبيق.
 ///
@@ -24,6 +25,32 @@ class Fmt {
   static String moneySyp(num? usdValue, double? usdSypRate) {
     if (usdValue == null || usdSypRate == null || usdSypRate <= 0) return '';
     return '${_int.format((usdValue * usdSypRate).round())} ل.س';
+  }
+
+  /// تنسيق قيمة مخزَّنة بالدولار حسب العملة المختارة (دولار أو ليرة سورية).
+  static String moneyInCurrency(
+    num? usdValue, {
+    required AppCurrency currency,
+    double? usdSypRate,
+  }) {
+    if (usdValue == null) return '-';
+    if (currency.isSyp && usdSypRate != null && usdSypRate > 0) {
+      return moneySyp(usdValue, usdSypRate);
+    }
+    return moneyWithCurrency(usdValue);
+  }
+
+  /// تنسيق الرقم فقط (بدون رمز العملة) حسب العملة المختارة.
+  static String moneyNumberInCurrency(
+    num? usdValue, {
+    required AppCurrency currency,
+    double? usdSypRate,
+  }) {
+    if (usdValue == null) return '-';
+    if (currency.isSyp && usdSypRate != null && usdSypRate > 0) {
+      return _int.format((usdValue * usdSypRate).round());
+    }
+    return _money.format(usdValue);
   }
 
   static String qty(num? value) => value == null ? '-' : _int.format(value);

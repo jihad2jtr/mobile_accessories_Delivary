@@ -6,6 +6,7 @@ import '../../core/errors/app_error.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
 import '../../state/core_providers.dart';
+import '../../state/data_providers.dart';
 import '../../state/printer_controller.dart';
 
 /// يطبع الفاتورة عبر الطابعة الحرارية مع تسجيل النتيجة على الخادم.
@@ -26,11 +27,20 @@ Future<bool> printInvoiceWithFeedback(
   final sales = ref.read(salesRepositoryProvider);
 
   try {
+    double? rate = ref.read(usdSypRateProvider).valueOrNull;
+    if (rate == null) {
+      try {
+        rate = await ref.read(usdSypRateProvider.future);
+      } catch (_) {
+        rate = null;
+      }
+    }
     await printer.printInvoice(
       invoice: invoice,
       settings: settings,
       companyName: AppEnv.companyName,
       currency: AppEnv.currency,
+      usdSypRate: rate,
     );
     await sales.markInvoicePrinted(invoice.id);
     if (context.mounted) {

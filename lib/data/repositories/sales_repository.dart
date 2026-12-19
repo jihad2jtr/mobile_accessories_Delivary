@@ -155,20 +155,55 @@ class SalesRepository {
     required double paidAmount,
     String? notes,
     String? adminNote,
+    AppCurrency currency = AppCurrency.usd,
+    double? exchangeRate,
     required List<Map<String, dynamic>> items,
   }) async {
-    final res = await _client.rpc('save_invoice', params: {
+    try {
+      final res = await _client.rpc('save_invoice', params: {
+        'p_invoice_id': invoiceId,
+        'p_shop_id': shopId,
+        'p_route_id': routeId,
+        'p_discount': discount,
+        'p_payment_status': paymentStatus,
+        'p_paid_amount': paidAmount,
+        'p_notes': notes,
+        'p_items': items,
+        'p_admin_note': adminNote,
+        'p_currency': currency.code,
+        'p_exchange_rate': exchangeRate,
+      });
+      return res.toString();
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.code == '42883') {
+        final res = await _client.rpc('save_invoice', params: {
+          'p_invoice_id': invoiceId,
+          'p_shop_id': shopId,
+          'p_route_id': routeId,
+          'p_discount': discount,
+          'p_payment_status': paymentStatus,
+          'p_paid_amount': paidAmount,
+          'p_notes': notes,
+          'p_items': items,
+          'p_admin_note': adminNote,
+        });
+        return res.toString();
+      }
+      rethrow;
+    }
+  }
+
+  /// تبديل عملة الفاتورة (دولار USD أو ليرة سورية SYP)
+  Future<void> setInvoiceCurrency({
+    required String invoiceId,
+    required AppCurrency currency,
+    double? exchangeRate,
+  }) async {
+    await _client.rpc('set_invoice_currency', params: {
       'p_invoice_id': invoiceId,
-      'p_shop_id': shopId,
-      'p_route_id': routeId,
-      'p_discount': discount,
-      'p_payment_status': paymentStatus,
-      'p_paid_amount': paidAmount,
-      'p_notes': notes,
-      'p_items': items,
-      'p_admin_note': adminNote,
+      'p_currency': currency.code,
+      'p_exchange_rate': exchangeRate,
     });
-    return res.toString();
   }
 
   /// اعتماد الفاتورة (RPC ذرية) — الأهم

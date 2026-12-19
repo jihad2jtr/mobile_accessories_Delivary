@@ -111,9 +111,9 @@ enum InvoiceStatus {
         InvoiceStatus.sentToAdmin,
       }.contains(this);
 
-  /// الفاتورة قابلة للتعديل للمندوب إذا كانت مسودة أو معتمدة.
+  /// الفاتورة قابلة للتعديل للمندوب (ما عدا الملغاة والمرتجعة جزئياً).
   bool get isEditable =>
-      this == InvoiceStatus.draft || this == InvoiceStatus.approved;
+      this != InvoiceStatus.cancelled && this != InvoiceStatus.partiallyReturned;
 
   /// الفاتورة قابلة للتعديل للإدارة قبل أو بعد قبولها/اعتمادها (ما عدا الملغاة والمرتجعة جزئياً).
   bool get isAdminEditable =>
@@ -171,4 +171,23 @@ enum MovementType {
           orElse: () => MovementType.adjustment);
 
   static String labelOf(String? db) => MovementType.fromDb(db).label;
+}
+
+/// العملة المستخدمة في العرض أو الفاتورة (دولار أو ليرة سورية).
+enum AppCurrency {
+  usd('USD', r'$', 'دولار'),
+  syp('SYP', 'ل.س', 'سوري');
+
+  const AppCurrency(this.code, this.symbol, this.label);
+  final String code;
+  final String symbol;
+  final String label;
+
+  bool get isUsd => this == AppCurrency.usd;
+  bool get isSyp => this == AppCurrency.syp;
+
+  static AppCurrency fromDb(String? value) {
+    if (value?.trim().toUpperCase() == 'SYP') return AppCurrency.syp;
+    return AppCurrency.usd;
+  }
 }

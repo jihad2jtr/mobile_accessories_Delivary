@@ -83,6 +83,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
   final _adminNote = TextEditingController();
   Invoice? _editingInvoice;
   PaymentStatus _payment = PaymentStatus.paid;
+  AppCurrency _currency = AppCurrency.usd;
   bool _busy = false;
   bool _prefilled = false;
 
@@ -240,6 +241,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     _notes.text = inv.notes ?? '';
     _adminNote.text = inv.adminNote ?? '';
     _payment = inv.paymentStatus;
+    _currency = inv.currency;
   }
 
   /// عند تعديل فاتورة معتمدة أو مقبولة، نُضيف كمياتها السابقة إلى المخزون الظاهر
@@ -553,6 +555,13 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
           )
           .toList();
 
+      final currentRate = ref.read(usdSypRateProvider).valueOrNull;
+      final effectiveRate =
+          (_editingInvoice?.exchangeRate != null &&
+              _editingInvoice!.exchangeRate! > 0)
+          ? _editingInvoice!.exchangeRate
+          : currentRate;
+
       final invoiceId = await sales.saveInvoice(
         invoiceId: widget.invoiceId,
         shopId: _shop!.id,
@@ -564,6 +573,8 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
         adminNote: _adminNote.text.trim().isEmpty
             ? null
             : _adminNote.text.trim(),
+        currency: _currency,
+        exchangeRate: effectiveRate,
         items: items,
       );
 
@@ -728,6 +739,10 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
       paidAmount: _paidValue,
       remainingAmount: (_total - _paidValue).clamp(0, _total),
       notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+      currency: _currency,
+      exchangeRate:
+          _editingInvoice?.exchangeRate ??
+          ref.read(usdSypRateProvider).valueOrNull,
       createdAt: DateTime.now(),
       shopName: _shop?.name ?? 'معاينة تجريبية',
       distributorName: user?.fullName ?? 'المندوب',
@@ -1259,12 +1274,17 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                     const SizedBox(height: 12),
                     _PaymentSection(
                       payment: _payment,
+                      currency: _currency,
+                      usdSypRate:
+                          _editingInvoice?.exchangeRate ??
+                          ref.watch(usdSypRateProvider).valueOrNull,
                       paid: _paid,
                       total: _total,
                       paidValue: _paidValue,
                       notes: _notes,
                       adminNote: _adminNote,
                       onPaymentChanged: (p) => setState(() => _payment = p),
+                      onCurrencyChanged: (c) => setState(() => _currency = c),
                       onPaidChanged: () => setState(() {}),
                     ),
                   ],
@@ -1296,6 +1316,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                       subtotal: _subtotal,
                       discountValue: _discountValue,
                       total: _total,
+                      currency: _currency,
                       discountController: _discount,
                       onDiscountChanged: () => setState(() {}),
                     ),
@@ -1784,6 +1805,7 @@ class _CompactTotalsRow extends StatelessWidget {
     required this.subtotal,
     required this.discountValue,
     required this.total,
+    required this.currency,
     required this.discountController,
     required this.onDiscountChanged,
   });
@@ -1791,6 +1813,7 @@ class _CompactTotalsRow extends StatelessWidget {
   final double subtotal;
   final double discountValue;
   final double total;
+  final AppCurrency currency;
   final TextEditingController discountController;
   final VoidCallback onDiscountChanged;
 
@@ -1891,27 +1914,38 @@ class _CompactTotalsRow extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              Text(
-                Fmt.moneyWithCurrency(total),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.ofSuccess(context),
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
               Consumer(
                 builder: (context, ref, _) {
                   final rate = ref.watch(usdSypRateProvider).valueOrNull ?? 0;
-                  if (rate <= 0) return const SizedBox.shrink();
-                  return Text(
-                    Fmt.moneySyp(total, rate),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  final useSyp = currency.isSyp && rate > 0;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        useSyp
+                            ? Fmt.moneySyp(total, rate)
+                            : Fmt.moneyWithCurrency(total),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.ofSuccess(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (rate > 0)
+                        Text(
+                          useSyp
+                              ? Fmt.moneyWithCurrency(total)
+                              : Fmt.moneySyp(total, rate),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
@@ -2277,22 +2311,28 @@ class _QuantitySelectorSheetState extends State<_QuantitySelectorSheet> {
 class _PaymentSection extends StatelessWidget {
   const _PaymentSection({
     required this.payment,
+    required this.currency,
+    required this.usdSypRate,
     required this.paid,
     required this.total,
     required this.paidValue,
     required this.notes,
     required this.adminNote,
     required this.onPaymentChanged,
+    required this.onCurrencyChanged,
     required this.onPaidChanged,
   });
 
   final PaymentStatus payment;
+  final AppCurrency currency;
+  final double? usdSypRate;
   final TextEditingController paid;
   final double total;
   final double paidValue;
   final TextEditingController notes;
   final TextEditingController adminNote;
   final ValueChanged<PaymentStatus> onPaymentChanged;
+  final ValueChanged<AppCurrency> onCurrencyChanged;
   final VoidCallback onPaidChanged;
 
   @override
@@ -2309,6 +2349,50 @@ class _PaymentSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // اختيار عملة الفاتورة (دولار أو سوري)
+          Row(
+            children: [
+              Icon(
+                Icons.currency_exchange_rounded,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'عملة الفاتورة',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ofTextPrimary(context),
+                ),
+              ),
+              const Spacer(),
+              SegmentedButton<AppCurrency>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                segments: const [
+                  ButtonSegment(
+                    value: AppCurrency.usd,
+                    label: Text('دولار (\$)'),
+                  ),
+                  ButtonSegment(
+                    value: AppCurrency.syp,
+                    label: Text('سوري (ل.س)'),
+                  ),
+                ],
+                selected: {currency},
+                onSelectionChanged: (sel) => onCurrencyChanged(sel.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           // شريط أزرار حالة الدفع
           Row(
             children: [
@@ -2366,7 +2450,7 @@ class _PaymentSection extends StatelessWidget {
                         ),
                         labelText: 'المدفوع',
                         labelStyle: TextStyle(fontSize: 11),
-                        suffixText: 'ر.ي',
+                        suffixText: '\$',
                         suffixStyle: TextStyle(
                           fontSize: 11,
                           color: AppColors.ofMuted(context),
@@ -2411,7 +2495,11 @@ class _PaymentSection extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          Fmt.moneyWithCurrency(remaining),
+                          Fmt.moneyInCurrency(
+                            remaining,
+                            currency: currency,
+                            usdSypRate: usdSypRate,
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.ofDanger(context),

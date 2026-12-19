@@ -9,6 +9,7 @@ import '../../core/utils/ui_helpers.dart';
 import '../../data/models/sales_models.dart';
 import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
+import '../../state/currency_controller.dart';
 import '../../state/data_providers.dart';
 import '../shell/app_shell.dart';
 import 'design/customer_design_system.dart';
@@ -65,11 +66,13 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
     }
     final targetLabel = ctx.isLineActive ? 'الموزع' : 'الإدارة';
 
+    final displayCurrency = ref.read(customerCurrencyProvider);
+    final usdSypRate = ref.read(usdSypRateProvider).valueOrNull;
     final confirmed = await AppFeedback.confirm(
       context,
       title: 'تأكيد إتمام الطلب',
       message:
-          'سيتم إرسال طلبك (${summary.totalUnits} قطعة) بإجمالي ${Fmt.moneyWithCurrency(summary.total)} إلى $targetLabel.',
+          'سيتم إرسال طلبك (${summary.totalUnits} قطعة) بإجمالي ${Fmt.moneyInCurrency(summary.total, currency: displayCurrency, usdSypRate: usdSypRate)} إلى $targetLabel.',
       confirmLabel: 'تأكيد وإرسال',
     );
     if (!confirmed || !mounted) return;
@@ -439,7 +442,7 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
   }
 }
 
-class _CartItemCard extends StatelessWidget {
+class _CartItemCard extends ConsumerWidget {
   const _CartItemCard({
     required this.line,
     required this.onOpenDetails,
@@ -457,9 +460,11 @@ class _CartItemCard extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final row = line.row;
     final sku = row.sku?.trim();
+    final displayCurrency = ref.watch(customerCurrencyProvider);
+    final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
 
     return CustomerCard(
       padding: const EdgeInsets.all(12),
@@ -521,7 +526,7 @@ class _CartItemCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'سعر الوحدة: ${Fmt.moneyWithCurrency(line.unitPrice)}',
+                      'سعر الوحدة: ${Fmt.moneyInCurrency(line.unitPrice, currency: displayCurrency, usdSypRate: usdSypRate)}',
                       style: CustomerText.caption(context),
                     ),
                     if (sku != null && sku.isNotEmpty)
@@ -617,12 +622,20 @@ class _CartItemCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          Fmt.moneyWithCurrency(line.lineTotal),
+                          Fmt.moneyInCurrency(
+                            line.lineTotal,
+                            currency: displayCurrency,
+                            usdSypRate: usdSypRate,
+                          ),
                           style: CustomerText.price(context, size: 15),
                         ),
                         if (line.hasDiscount)
                           Text(
-                            Fmt.moneyWithCurrency(line.lineOriginalTotal),
+                            Fmt.moneyInCurrency(
+                              line.lineOriginalTotal,
+                              currency: displayCurrency,
+                              usdSypRate: usdSypRate,
+                            ),
                             style: CustomerText.oldPrice(context),
                           ),
                       ],
@@ -638,7 +651,7 @@ class _CartItemCard extends StatelessWidget {
   }
 }
 
-class _CartCheckoutPanel extends StatelessWidget {
+class _CartCheckoutPanel extends ConsumerWidget {
   const _CartCheckoutPanel({
     required this.summary,
     required this.targetLabel,
@@ -652,7 +665,9 @@ class _CartCheckoutPanel extends StatelessWidget {
   final VoidCallback onSubmit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final displayCurrency = ref.watch(customerCurrencyProvider);
+    final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       decoration: BoxDecoration(
@@ -678,7 +693,8 @@ class _CartCheckoutPanel extends StatelessWidget {
             const SizedBox(height: 5),
             _SummaryLine(
               label: 'الخصم والتوفير',
-              value: '-${Fmt.moneyWithCurrency(summary.savings)}',
+              value:
+                  '-${Fmt.moneyInCurrency(summary.savings, currency: displayCurrency, usdSypRate: usdSypRate)}',
               valueColor: CustomerColors.successColor(context),
             ),
           ],
@@ -691,7 +707,11 @@ class _CartCheckoutPanel extends StatelessWidget {
                 style: CustomerText.h2(context),
               ),
               Text(
-                Fmt.moneyWithCurrency(summary.total),
+                Fmt.moneyInCurrency(
+                  summary.total,
+                  currency: displayCurrency,
+                  usdSypRate: usdSypRate,
+                ),
                 style: CustomerText.price(context, size: 18),
               ),
             ],
