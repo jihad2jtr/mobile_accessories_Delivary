@@ -67,6 +67,12 @@ class _MapLocationPickerPageState extends State<_MapLocationPickerPage> {
     }
   }
 
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
   Future<void> _tryInitialGps() async {
     try {
       final pos = await const LocationService().currentPosition();

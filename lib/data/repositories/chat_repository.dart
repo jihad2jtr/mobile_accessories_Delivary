@@ -182,13 +182,18 @@ class ChatRepository {
     }
   }
 
-  /// مجموع الرسائل غير المقروءة للمستخدم الحالي.
+  /// مجموع الرسائل غير المقروءة للمستخدم الحالي عبر دالة SQL خفيفة.
   Future<int> totalUnreadCount({required bool isCustomer}) async {
+    try {
+      final res = await _client.rpc('get_my_unread_chat_count');
+      if (res is num) return res.toInt();
+    } catch (_) {}
     try {
       final list = await listConversations();
       return list.fold<int>(
         0,
-        (sum, c) => sum + (isCustomer ? c.customerUnreadCount : c.adminUnreadCount),
+        (sum, c) =>
+            sum + (isCustomer ? c.customerUnreadCount : c.adminUnreadCount),
       );
     } catch (_) {
       return 0;

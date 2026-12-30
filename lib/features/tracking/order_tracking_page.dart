@@ -63,6 +63,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
             schema: 'public',
             table: 'invoice_tracking_events',
             callback: (payload) {
+              if (!mounted) return;
               final rec = payload.newRecord;
               final matchesReq = widget.requestId != null &&
                   rec['request_id'] == widget.requestId;
@@ -74,7 +75,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                 if (widget.invoiceId != null) {
                   ref.invalidate(invoiceDetailProvider(widget.invoiceId!));
                 }
-                if (mounted && rec['stage'] != null) {
+                if (rec['stage'] != null) {
                   setState(() {
                     _liveStage = OrderTrackingStage.fromDb(
                       rec['stage'] as String?,

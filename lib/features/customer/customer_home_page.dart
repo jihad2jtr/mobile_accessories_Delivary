@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/app_env.dart';
 import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
@@ -58,11 +61,25 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   };
 
   final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
   String _query = '';
   String? _selectedCategory;
   String? _selectedBrand;
   String? _activePageId;
   bool _isGrid = true;
+
+  void _onSearchChanged(String v) {
+    _searchDebounce?.cancel();
+    if (v.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (mounted && _query != v) {
+        setState(() => _query = v);
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -74,6 +91,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -100,7 +118,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
           CustomerStorePage(
             id: 'legacy-all',
             slug: 'all_products',
-            title: 'اكسسوارات ',
+            title: 'اكسسوارات',
             iconName: 'inventory_2',
             pageType: CustomerPageType.custom,
             excludedCategories: _otherProductCategories.toList(),
@@ -248,37 +266,13 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     final activeOfferProductId =
         ref.watch(activeOfferProvider).valueOrNull?.productId;
-    final cart = ref.watch(customerCartProvider);
-    final qtyOffers =
-        ref.watch(activeProductQuantityOffersProvider).valueOrNull ?? const [];
-    final invOffers =
-        ref.watch(activeInvoiceThresholdOffersProvider).valueOrNull ?? const [];
 
-    final needAllProducts =
-        (effectivePage?.isCustomCatalogPage ?? false) ||
-        cart.unlimitedIds.isNotEmpty;
+    final needAllProducts = effectivePage?.isCustomCatalogPage ?? false;
     final allProductsAsync = needAllProducts
         ? ref.watch(activeProductsProvider)
         : const AsyncValue<List<Product>>.data([]);
 
     final ctxVal = ctxAsync.valueOrNull;
-    final shopId = ctxVal?.shop?.id;
-    final shopProdDiscounts = (shopId != null && shopId.isNotEmpty)
-        ? (ref.watch(activeShopProductDiscountsProvider(shopId)).valueOrNull ??
-            const <ShopProductDiscount>[])
-        : const <ShopProductDiscount>[];
-
-    final cartSummary = ctxVal == null
-        ? null
-        : CustomerCartSummary.fromStock(
-            cart,
-            ctxVal.stock,
-            allProducts: allProductsAsync.valueOrNull,
-            quantityOffers: qtyOffers,
-            invoiceOffers: invOffers,
-            shop: ctxVal.shop,
-            shopProductDiscounts: shopProdDiscounts,
-          );
 
     return AppShell(
       showAppBar: false,
@@ -445,7 +439,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                             _selectedCategory = null;
                             _searchCtrl.clear();
                           }),
-                          onSearchChanged: (v) => setState(() => _query = v),
+                          onSearchChanged: _onSearchChanged,
                           onToggleView: () =>
                               setState(() => _isGrid = !_isGrid),
                           onCategorySelected: (_) {},
@@ -510,7 +504,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                             _selectedCategory = null;
                             _searchCtrl.clear();
                           }),
-                          onSearchChanged: (v) => setState(() => _query = v),
+                          onSearchChanged: _onSearchChanged,
                           onToggleView: () =>
                               setState(() => _isGrid = !_isGrid),
                           onCategorySelected: (b) =>
@@ -619,7 +613,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           _selectedCategory = null;
                           _searchCtrl.clear();
                         }),
-                        onSearchChanged: (v) => setState(() => _query = v),
+                        onSearchChanged: _onSearchChanged,
                         onToggleView: () => setState(() => _isGrid = !_isGrid),
                         onCategorySelected: (cat) =>
                             setState(() => _selectedCategory = cat),
@@ -775,47 +769,56 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                             i,
                                           ) {
                                             final row = filtered[i];
-                                            return CustomerProductGridCard(
-                                              row: row,
-                                              selectedQty: cart.qtyOf(
-                                                row.productId,
-                                              ),
-                                              unlimited: isUnlimited,
-                                              currency: displayCurrency,
-                                              usdSypRate: usdSypRate,
-                                              onOpenDetails: () =>
-                                                  CustomerProductDetailPage.open(
-                                                    context,
-                                                    row,
+                                            return RepaintBoundary(
+                                              child: Consumer(
+                                                builder: (context, cardRef, _) {
+                                                  final selectedQty = cardRef.watch(
+                                                    customerCartProvider.select(
+                                                      (c) => c.qtyOf(row.productId),
+                                                    ),
+                                                  );
+                                                  return CustomerProductGridCard(
+                                                    row: row,
+                                                    selectedQty: selectedQty,
                                                     unlimited: isUnlimited,
-                                                  ),
-                                              onAdd: () => row.isSeries
-                                                  ? CustomerProductDetailPage.open(
-                                                      context,
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    )
-                                                  : _addProduct(
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    ),
-                                              onRemove: () => row.isSeries
-                                                  ? CustomerProductDetailPage.open(
-                                                      context,
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    )
-                                                  : _removeProduct(row),
-                                              onQuantityTap: () => row.isSeries
-                                                  ? CustomerProductDetailPage.open(
-                                                      context,
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    )
-                                                  : _promptQuantity(
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    ),
+                                                    currency: displayCurrency,
+                                                    usdSypRate: usdSypRate,
+                                                    onOpenDetails: () =>
+                                                        CustomerProductDetailPage.open(
+                                                          context,
+                                                          row,
+                                                          unlimited: isUnlimited,
+                                                        ),
+                                                    onAdd: () => row.isSeries
+                                                        ? CustomerProductDetailPage.open(
+                                                            context,
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          )
+                                                        : _addProduct(
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          ),
+                                                    onRemove: () => row.isSeries
+                                                        ? CustomerProductDetailPage.open(
+                                                            context,
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          )
+                                                        : _removeProduct(row),
+                                                    onQuantityTap: () => row.isSeries
+                                                        ? CustomerProductDetailPage.open(
+                                                            context,
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          )
+                                                        : _promptQuantity(
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          ),
+                                                  );
+                                                },
+                                              ),
                                             );
                                           }, childCount: filtered.length),
                                         ),
@@ -834,47 +837,56 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                               const SizedBox(height: 10),
                                           itemBuilder: (context, i) {
                                             final row = filtered[i];
-                                            return CustomerProductListCard(
-                                              row: row,
-                                              selectedQty: cart.qtyOf(
-                                                row.productId,
-                                              ),
-                                              unlimited: isUnlimited,
-                                              currency: displayCurrency,
-                                              usdSypRate: usdSypRate,
-                                              onOpenDetails: () =>
-                                                  CustomerProductDetailPage.open(
-                                                    context,
-                                                    row,
+                                            return RepaintBoundary(
+                                              child: Consumer(
+                                                builder: (context, cardRef, _) {
+                                                  final selectedQty = cardRef.watch(
+                                                    customerCartProvider.select(
+                                                      (c) => c.qtyOf(row.productId),
+                                                    ),
+                                                  );
+                                                  return CustomerProductListCard(
+                                                    row: row,
+                                                    selectedQty: selectedQty,
                                                     unlimited: isUnlimited,
-                                                  ),
-                                              onAdd: () => row.isSeries
-                                                  ? CustomerProductDetailPage.open(
-                                                      context,
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    )
-                                                  : _addProduct(
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    ),
-                                              onRemove: () => row.isSeries
-                                                  ? CustomerProductDetailPage.open(
-                                                      context,
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    )
-                                                  : _removeProduct(row),
-                                              onQuantityTap: () => row.isSeries
-                                                  ? CustomerProductDetailPage.open(
-                                                      context,
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    )
-                                                  : _promptQuantity(
-                                                      row,
-                                                      unlimited: isUnlimited,
-                                                    ),
+                                                    currency: displayCurrency,
+                                                    usdSypRate: usdSypRate,
+                                                    onOpenDetails: () =>
+                                                        CustomerProductDetailPage.open(
+                                                          context,
+                                                          row,
+                                                          unlimited: isUnlimited,
+                                                        ),
+                                                    onAdd: () => row.isSeries
+                                                        ? CustomerProductDetailPage.open(
+                                                            context,
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          )
+                                                        : _addProduct(
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          ),
+                                                    onRemove: () => row.isSeries
+                                                        ? CustomerProductDetailPage.open(
+                                                            context,
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          )
+                                                        : _removeProduct(row),
+                                                    onQuantityTap: () => row.isSeries
+                                                        ? CustomerProductDetailPage.open(
+                                                            context,
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          )
+                                                        : _promptQuantity(
+                                                            row,
+                                                            unlimited: isUnlimited,
+                                                          ),
+                                                  );
+                                                },
+                                              ),
                                             );
                                           },
                                         ),
@@ -889,13 +901,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               ),
             ),
 
-            // شريط مختصر للانتقال السريع للسلة عند إضافة منتجات
-            if (cartSummary != null && !cartSummary.isEmpty)
-              _QuickCartStrip(
-                totalUnits: cartSummary.totalUnits,
-                totalAmount: cartSummary.total,
-                onOpenCart: () => context.go('/customer-cart'),
-              ),
+            // شريط مختصر للانتقال السريع للسلة عند إضافة منتجات (يستمع فقط لملخص السلة)
+            _QuickCartStrip(onOpenCart: () => context.go('/customer-cart')),
           ],
         ),
       ),
@@ -1009,15 +1016,12 @@ class _AmazonHeroTopShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final displayCurrency = ref.watch(customerCurrencyProvider);
     final isPhones = activePage?.isPhonesPage ?? false;
+    final isDark = CustomerColors.isDark(context);
     return Container(
       decoration: transparentBackground
           ? null
-          : const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFFF97316), Color(0xFFFB923C)],
-              ),
+          : BoxDecoration(
+              color: isDark ? CustomerColors.navyMid : CustomerColors.brandOrange,
             ),
       child: SafeArea(
         bottom: false,
@@ -1197,9 +1201,7 @@ class _HeaderWhiteBalancePill extends StatelessWidget {
         : (isCredit ? '+${Fmt.money(net)}' : 'مسدد');
     final Color fg = isDebt
         ? CustomerColors.danger
-        : (isCredit
-              ? CustomerColors.success
-              : CustomerColors.textPrimary(context));
+        : (isCredit ? CustomerColors.success : CustomerColors.navy);
 
     return Material(
       color: Colors.white.withValues(alpha: 0.94),
@@ -1240,7 +1242,12 @@ class _HeaderWhiteBalancePill extends StatelessWidget {
                             fontFamily: CustomerText.fontFamily,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: fg,
+                            color: isDebt
+                                ? CustomerColors.dangerColor(dCtx)
+                                : (isCredit
+                                    ? CustomerColors.successColor(dCtx)
+                                    : CustomerColors.textPrimary(dCtx)),
+                            fontFeatures: AppTypography.tabularFigures,
                           ),
                         ),
                       ],
@@ -1353,22 +1360,20 @@ class _HeaderWhiteNotificationBtn extends StatelessWidget {
 }
 
 class _QuickCartStrip extends ConsumerWidget {
-  const _QuickCartStrip({
-    required this.totalUnits,
-    required this.totalAmount,
-    required this.onOpenCart,
-  });
+  const _QuickCartStrip({required this.onOpenCart});
 
-  final int totalUnits;
-  final double totalAmount;
   final VoidCallback onOpenCart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final summary = ref.watch(customerCartSummaryProvider);
+    if (summary == null || summary.isEmpty) return const SizedBox.shrink();
+    final totalUnits = summary.totalUnits;
+    final totalAmount = summary.total;
     final displayCurrency = ref.watch(customerCurrencyProvider);
     final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: CustomerColors.navy,
         border: Border(
@@ -1392,10 +1397,11 @@ class _QuickCartStrip extends ConsumerWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
+                fontFeatures: AppTypography.tabularFigures,
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               'الإجمالي: ${Fmt.moneyInCurrency(totalAmount, currency: displayCurrency, usdSypRate: usdSypRate)}',
@@ -1406,6 +1412,7 @@ class _QuickCartStrip extends ConsumerWidget {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
+                fontFeatures: AppTypography.tabularFigures,
               ),
             ),
           ),

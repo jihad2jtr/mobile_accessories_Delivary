@@ -78,13 +78,16 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
     try {
       final client = ref.read(supabaseClientProvider);
       _realtimeChannel = client
-          .channel('live_map_vehicle_locations')
+          .channel(
+            'live_map_vehicle_locations_${DateTime.now().millisecondsSinceEpoch}',
+          )
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
             table: 'vehicle_live_locations',
             callback: (_) {
-              if (mounted) ref.invalidate(liveLocationsProvider);
+              if (!mounted) return;
+              ref.invalidate(liveLocationsProvider);
             },
           )
           .subscribe();
@@ -159,6 +162,8 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
         _moveMapSafe(pt, 16);
       }
 
+      if (!mounted) return;
+
       // إن كان لدى المندوب رحلة مفتوحة ولم يبدأ تتبع الخادم بعد، نفعّله تلقائياً
       if (_isDistributor) {
         final myCtx = ref.read(myContextProvider).valueOrNull;
@@ -170,6 +175,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
       }
 
       await _selfPosSub?.cancel();
+      if (!mounted) return;
       _selfPosSub = location.positionStream(distanceFilter: 5).listen(
         (pos) {
           if (!mounted) return;

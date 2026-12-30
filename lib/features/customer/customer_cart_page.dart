@@ -566,13 +566,29 @@ class _CartItemCard extends ConsumerWidget {
                 ],
                 if (line.nextTierHint != null) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    '💡 ${line.nextTierHint!}',
-                    style: CustomerText.caption(context).copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: CustomerColors.primaryText(context),
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.local_offer_outlined,
+                          size: 13,
+                          color: CustomerColors.primaryText(context),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          line.nextTierHint!,
+                          style: CustomerText.caption(context).copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: CustomerColors.primaryText(context),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 if (line.hasSeriesBreakdown) ...[

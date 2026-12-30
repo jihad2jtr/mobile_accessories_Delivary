@@ -45,6 +45,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
             schema: 'public',
             table: 'chat_conversations',
             callback: (_) {
+              if (!mounted) return;
               ref.invalidate(chatConversationsProvider);
               ref.invalidate(unreadChatCountProvider);
             },
@@ -128,7 +129,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: AppSearchField(
               controller: _searchCtrl,
-              hintText: 'ابحث باسم المحل أو العميل أو الهاتف...',
+              hintText: 'بحث باسم المحل أو العميل أو الهاتف',
               isCompact: true,
               onChanged: (v) => setState(() => _query = v),
               onClear: () {

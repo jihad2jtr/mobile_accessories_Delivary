@@ -20,39 +20,60 @@ import '../../state/tracking_controller.dart';
 import '../../widgets/app_widgets.dart';
 import '../shell/app_shell.dart';
 
-class DistributorHomePage extends ConsumerWidget {
+class DistributorHomePage extends ConsumerStatefulWidget {
   const DistributorHomePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DistributorHomePage> createState() =>
+      _DistributorHomePageState();
+}
+
+class _DistributorHomePageState extends ConsumerState<DistributorHomePage> {
+  String? _autoStartAttemptedRouteId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncAutoTracking(ref.read(myContextProvider).valueOrNull);
+    });
+  }
+
+  void _syncAutoTracking(MyContext? currentCtx) {
+    if (currentCtx == null) return;
+    final tracking = ref.read(trackingControllerProvider);
+    if (currentCtx.hasOpenRoute) {
+      final routeId = currentCtx.route!.id;
+      if (!tracking.active && _autoStartAttemptedRouteId != routeId) {
+        _autoStartAttemptedRouteId = routeId;
+        ref.read(trackingControllerProvider.notifier).start(routeId);
+      }
+    } else {
+      _autoStartAttemptedRouteId = null;
+      if (tracking.active) {
+        ref.read(trackingControllerProvider.notifier).stop();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profile = ref.watch(currentProfileProvider);
     final ctxAsync = ref.watch(myContextProvider);
-    final tracking = ref.watch(trackingControllerProvider);
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final offlineDrafts = ref.watch(offlineDraftsProvider);
 
-    // تفعيل التتبع تلقائياً في الخلفية فور توفر رحلة مفتوحة دون الحاجة لأي زر يدوي
+    // تفعيل التتبع تلقائياً في الخلفية مرة واحدة عند فتح الرحلة دون تكرار عند رفض GPS
     ref.listen(myContextProvider, (prev, next) {
-      final currentCtx = next.valueOrNull;
-      if (currentCtx != null && currentCtx.hasOpenRoute && !tracking.active) {
-        ref
-            .read(trackingControllerProvider.notifier)
-            .start(currentCtx.route!.id);
-      } else if (currentCtx != null &&
-          !currentCtx.hasOpenRoute &&
-          tracking.active) {
-        ref.read(trackingControllerProvider.notifier).stop();
-      }
+      _syncAutoTracking(next.valueOrNull);
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final currentCtx = ref.read(myContextProvider).valueOrNull;
-      if (currentCtx != null && currentCtx.hasOpenRoute && !tracking.active) {
-        ref
-            .read(trackingControllerProvider.notifier)
-            .start(currentCtx.route!.id);
-      }
-    });
+    final currentVehicleId = ctxAsync.valueOrNull?.vehicle?.id;
+    if (currentVehicleId != null) {
+      ref.listen(vehicleStockProvider(currentVehicleId), (_, _) {});
+    }
+    ref.listen(shopsProvider, (_, _) {});
 
     return AppShell(
       titleWidget: Row(
@@ -69,7 +90,7 @@ class DistributorHomePage extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.ofTextPrimary(context),
                   ),
                 ),
@@ -123,12 +144,6 @@ class DistributorHomePage extends ConsumerWidget {
             onRetry: () => ref.invalidate(myContextProvider),
           ),
           data: (ctx) {
-            // تخزين مسبق لمخزون السيارة والمحلات للعمل بدون إنترنت تلقائياً
-            if (ctx.hasVehicle) {
-              ref.watch(vehicleStockProvider(ctx.vehicle!.id));
-            }
-            ref.watch(shopsProvider);
-
             return ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -289,7 +304,7 @@ Future<void> _startRoute(BuildContext context, WidgetRef ref) async {
     if (context.mounted) {
       AppFeedback.success(
         context,
-        'تم بدء الرحلة بنجاح! يمكنك الآن إصدار الفواتير.',
+        'تم بدء الرحلة. يمكنك إصدار الفواتير الآن',
       );
     }
   } catch (e) {
@@ -329,7 +344,7 @@ Future<void> _endRoute(
     ref.read(trackingControllerProvider.notifier).stop();
     ref.invalidate(myContextProvider);
     if (context.mounted) {
-      AppFeedback.success(context, 'تم إنهاء الرحلة بنجاح.');
+      AppFeedback.success(context, 'تم إنهاء الرحلة');
     }
   } catch (e) {
     if (context.mounted) AppFeedback.fromError(context, e);
@@ -360,74 +375,48 @@ class _RouteControlCard extends StatelessWidget {
       key: const Key('distributor-route-control-card'),
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
+        color: AppColors.ofSurface(context),
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: 0.10),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: Border.all(
+          color: accent.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
+        boxShadow: AppColors.isDark(context) ? null : AppShadows.subtle,
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.ofSurface(context),
-            borderRadius: radius,
-            border: Border.all(
-              color: accent.withValues(alpha: 0.30),
-              width: 1.0,
-            ),
-          ),
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                top: -42,
-                end: -34,
-                child: Container(
-                  width: 126,
-                  height: 126,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.06),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final buttonWidth = constraints.maxWidth < 290
-                        ? 124.0
-                        : 136.0;
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final buttonWidth = constraints.maxWidth < 290 ? 124.0 : 136.0;
 
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: accent,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      isOpen ? 'رحلة مفتوحة' : 'رحلة التوزيع',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                isOpen ? 'رحلة مفتوحة' : 'رحلة التوزيع',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
                                         color: accent,
@@ -494,10 +483,7 @@ class _RouteControlCard extends StatelessWidget {
                   },
                 ),
               ),
-            ],
-          ),
         ),
-      ),
     );
   }
 }
@@ -532,13 +518,7 @@ class _RouteActionButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: radius,
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.28),
-              blurRadius: 12,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          boxShadow: AppColors.isDark(context) ? null : AppShadows.subtle,
         ),
         child: Material(
           color: AppColors.transparent,

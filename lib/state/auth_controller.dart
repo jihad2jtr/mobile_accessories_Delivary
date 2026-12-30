@@ -6,7 +6,10 @@ import '../core/errors/app_error.dart';
 import '../data/models/user_models.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/services/offline_invoice_service.dart';
+import '../features/customer/state/customer_cart_provider.dart';
 import 'core_providers.dart';
+import 'data_providers.dart';
+import 'tracking_controller.dart';
 
 /// حالة المصادقة والملف الشخصي الحالي.
 ///
@@ -47,11 +50,31 @@ class AuthController extends AsyncNotifier<Profile?> {
     }
   }
 
+  Future<void> _cleanupLocalSession({bool clearRemoteToken = false}) async {
+    try {
+      ref.read(trackingControllerProvider.notifier).stop();
+    } catch (_) {}
+    try {
+      await ref
+          .read(fcmServiceProvider)
+          .cleanupOnSignOut(clearRemoteToken: clearRemoteToken);
+    } catch (_) {}
+    try {
+      ref.read(customerCartProvider.notifier).clear();
+      ref.read(recentSubmittedRequestProvider.notifier).clear();
+    } catch (_) {}
+    try {
+      await const OfflineInvoiceService().clearCachedSession();
+    } catch (_) {}
+    invalidateSessionDataProviders(ref);
+  }
+
   Future<void> _reload() async {
     if (_disposed) return;
     final repo = ref.read(authRepositoryProvider);
     if (!repo.isSignedIn) {
-      state = const AsyncData(null);
+      await _cleanupLocalSession(clearRemoteToken: false);
+      if (!_disposed) state = const AsyncData(null);
       return;
     }
     final profile = await AsyncValue.guard(
@@ -103,9 +126,9 @@ class AuthController extends AsyncNotifier<Profile?> {
 
   Future<void> signOut() async {
     final repo = ref.read(authRepositoryProvider);
-    await const OfflineInvoiceService().clearCachedSession();
+    await _cleanupLocalSession(clearRemoteToken: true);
     await repo.signOut();
-    state = const AsyncData(null);
+    if (!_disposed) state = const AsyncData(null);
   }
 
   Future<void> refreshProfile() async {

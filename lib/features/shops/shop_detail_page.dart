@@ -76,138 +76,170 @@ class ShopDetailPage extends ConsumerWidget {
           ref.invalidate(shopInvoicesProvider(shopId));
           await ref.read(shopAccountProvider(shopId).future);
         },
-        child: ListView(
+        child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            if (shop != null) _ShopHeader(shop: shop),
-            if (shop != null && (isAdmin || shop.hasCustomDiscount)) ...[
-              const SizedBox(height: 12),
-              AppCard(
-                padding: const EdgeInsets.all(12),
-                onTap: isAdmin
-                    ? () => context.push('/shop/${shop.id}/discounts')
-                    : null,
-                child: Row(
-                  children: [
-                    const AppIconTile(
-                      icon: Icons.percent_rounded,
-                      color: AppColors.primary,
-                      size: 38,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              sliver: SliverList.list(
+                children: [
+                  if (shop != null) _ShopHeader(shop: shop),
+                  if (shop != null && (isAdmin || shop.hasCustomDiscount)) ...[
+                    const SizedBox(height: 12),
+                    AppCard(
+                      padding: const EdgeInsets.all(12),
+                      onTap: isAdmin
+                          ? () => context.push('/shop/${shop.id}/discounts')
+                          : null,
+                      child: Row(
                         children: [
-                          Text(
-                            'الحسم المخصص للمحل',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ofTextPrimary(context),
+                          const AppIconTile(
+                            icon: Icons.percent_rounded,
+                            color: AppColors.primary,
+                            size: 38,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'الحسم المخصص للمحل',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.ofTextPrimary(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  shop.hasCustomDiscount
+                                      ? shop.discountLabel
+                                      : 'لا يوجد حسم عام — اضغط لتخصيص الحسم أو أسعار المنتجات',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: shop.hasCustomDiscount
+                                        ? AppColors.ofSuccess(context)
+                                        : AppColors.ofTextSecondary(context),
+                                    fontWeight: shop.hasCustomDiscount
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            shop.hasCustomDiscount
-                                ? shop.discountLabel
-                                : 'لا يوجد حسم عام — اضغط لتخصيص الحسم أو أسعار المنتجات',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: shop.hasCustomDiscount
-                                  ? AppColors.ofSuccess(context)
-                                  : AppColors.ofTextSecondary(context),
-                              fontWeight: shop.hasCustomDiscount
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                          if (isAdmin)
+                            Icon(
+                              Icons.chevron_left_rounded,
+                              color: AppColors.ofMuted(context),
                             ),
-                          ),
                         ],
                       ),
                     ),
-                    if (isAdmin)
-                      Icon(
-                        Icons.chevron_left_rounded,
-                        color: AppColors.ofMuted(context),
-                      ),
                   ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            const SectionTitle(
-              'الحساب',
-              icon: Icons.account_balance_wallet_outlined,
-            ),
-            accountAsync.when(
-              loading: () => const SizedBox(height: 120, child: LoadingView()),
-              error: (e, _) => ErrorView(
-                message: describeError(e),
-                onRetry: () => ref.invalidate(shopAccountProvider(shopId)),
-              ),
-              data: (account) => UnifiedList(
-                footer: account.debtNote == null
-                    ? null
-                    : Text(
-                        'ملاحظة الدين: ${account.debtNote}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.ofTextSecondary(context),
+                  const SizedBox(height: 16),
+                  const SectionTitle(
+                    'الحساب',
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                  accountAsync.when(
+                    loading: () =>
+                        const SizedBox(height: 120, child: LoadingView()),
+                    error: (e, _) => ErrorView(
+                      message: describeError(e),
+                      onRetry: () =>
+                          ref.invalidate(shopAccountProvider(shopId)),
+                    ),
+                    data: (account) => UnifiedList(
+                      footer: account.debtNote == null
+                          ? null
+                          : Text(
+                              'ملاحظة الدين: ${account.debtNote}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.ofTextSecondary(context),
+                              ),
+                            ),
+                      children: [
+                        InfoRow(
+                          label: 'دين سابق',
+                          value: Fmt.moneyWithCurrency(account.previousDebt),
                         ),
-                      ),
-                children: [
-                  InfoRow(
-                    label: 'دين سابق',
-                    value: Fmt.moneyWithCurrency(account.previousDebt),
+                        InfoRow(
+                          label: 'إجمالي الفواتير',
+                          value: Fmt.moneyWithCurrency(account.invoicesTotal),
+                        ),
+                        InfoRow(
+                          label: 'المدفوع',
+                          value: Fmt.moneyWithCurrency(account.paidTotal),
+                          valueColor: AppColors.ofSuccess(context),
+                        ),
+                        InfoRow(
+                          label: 'غير المدفوع',
+                          value: Fmt.moneyWithCurrency(account.unpaidTotal),
+                          valueColor: AppColors.ofWarning(context),
+                        ),
+                        InfoRow(
+                          label: 'الرصيد الحالي',
+                          value: Fmt.moneyWithCurrency(account.currentDebt),
+                          valueColor: account.hasDebt
+                              ? AppColors.ofDanger(context)
+                              : AppColors.ofSuccess(context),
+                        ),
+                        InfoRow(
+                          label: 'عدد الفواتير',
+                          value: '${account.invoicesCount}',
+                        ),
+                      ],
+                    ),
                   ),
-                  InfoRow(
-                    label: 'إجمالي الفواتير',
-                    value: Fmt.moneyWithCurrency(account.invoicesTotal),
-                  ),
-                  InfoRow(
-                    label: 'المدفوع',
-                    value: Fmt.moneyWithCurrency(account.paidTotal),
-                    valueColor: AppColors.ofSuccess(context),
-                  ),
-                  InfoRow(
-                    label: 'غير المدفوع',
-                    value: Fmt.moneyWithCurrency(account.unpaidTotal),
-                    valueColor: AppColors.ofWarning(context),
-                  ),
-                  InfoRow(
-                    label: 'الرصيد الحالي',
-                    value: Fmt.moneyWithCurrency(account.currentDebt),
-                    valueColor: account.hasDebt
-                        ? AppColors.ofDanger(context)
-                        : AppColors.ofSuccess(context),
-                  ),
-                  InfoRow(
-                    label: 'عدد الفواتير',
-                    value: '${account.invoicesCount}',
+                  const SizedBox(height: 16),
+                  const SectionTitle(
+                    'فواتير المحل',
+                    icon: Icons.receipt_long_outlined,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-            const SectionTitle(
-              'فواتير المحل',
-              icon: Icons.receipt_long_outlined,
-            ),
-            invoicesAsync.when(
-              loading: () => const SizedBox(height: 120, child: LoadingView()),
-              error: (e, _) => ErrorView(
-                message: describeError(e),
-                onRetry: () => ref.invalidate(shopInvoicesProvider(shopId)),
-              ),
-              data: (invoices) => invoices.isEmpty
-                  ? const EmptyState(
-                      message: 'لا توجد فواتير لهذا المحل',
-                      icon: Icons.receipt_long_outlined,
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
+            ...invoicesAsync.when<List<Widget>>(
+              loading: () => const [
+                SliverToBoxAdapter(
+                  child: SizedBox(height: 120, child: LoadingView()),
+                ),
+              ],
+              error: (e, _) => [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ErrorView(
+                      message: describeError(e),
+                      onRetry: () =>
+                          ref.invalidate(shopInvoicesProvider(shopId)),
+                    ),
+                  ),
+                ),
+              ],
+              data: (invoices) {
+                if (invoices.isEmpty) {
+                  return const [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 32),
+                        child: EmptyState(
+                          message: 'لا توجد فواتير لهذا المحل',
+                          icon: Icons.receipt_long_outlined,
+                        ),
+                      ),
+                    ),
+                  ];
+                }
+                final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
+                return [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                    sliver: SliverList.separated(
                       itemCount: invoices.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 4),
                       itemBuilder: (context, i) {
@@ -215,12 +247,16 @@ class ShopDetailPage extends ConsumerWidget {
                         return InvoiceTile(
                           invoice: inv,
                           showDistributor: isAdmin,
+                          usdSypRate: usdSypRate,
                           onTap: () => context.push('/invoice/${inv.id}'),
                           onPreview: () =>
                               showInvoicePreviewDialog(context, ref, inv),
                         );
                       },
                     ),
+                  ),
+                ];
+              },
             ),
           ],
         ),

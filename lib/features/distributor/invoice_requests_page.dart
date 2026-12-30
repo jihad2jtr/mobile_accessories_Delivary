@@ -85,10 +85,16 @@ class DistributorInvoiceRequestsPage extends ConsumerWidget {
         return;
       }
 
+      final combinedNotes = [
+        if (req.notes != null && req.notes!.trim().isNotEmpty) req.notes!.trim(),
+        if (req.discountSummary != null && req.discountSummary!.trim().isNotEmpty)
+          'الحسم التلقائي: ${req.discountSummary!.trim()}',
+      ].join('\n');
+
       final invoiceId = await ref.read(salesRepositoryProvider).saveInvoice(
             shopId: req.shopId,
             routeId: ctx.route!.id,
-            discount: 0,
+            discount: req.discountAmount,
             paymentStatus: PaymentStatus.unpaid.db,
             paidAmount: 0,
             items: req.items
@@ -98,7 +104,7 @@ class DistributorInvoiceRequestsPage extends ConsumerWidget {
                       'unit_price': e.unitPrice,
                     })
                 .toList(),
-            notes: req.notes,
+            notes: combinedNotes.isEmpty ? null : combinedNotes,
           );
 
       await ref.read(salesRepositoryProvider).respondInvoiceRequest(
@@ -247,11 +253,14 @@ class _DistributorRequestCard extends StatelessWidget {
                 style: TextStyle(fontSize: 11, color: AppColors.ofMuted(context)),
               ),
               Text(
-                'الإجمالي: ${Fmt.money(req.estimatedTotal)}',
+                req.discountAmount > 0
+                    ? 'الصافي: ${Fmt.money(req.netEstimatedTotal)} (حسم ${Fmt.money(req.discountAmount)})'
+                    : 'الإجمالي: ${Fmt.money(req.netEstimatedTotal)}',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primary,
+                  fontFeatures: AppTypography.tabularFigures,
                 ),
               ),
             ],

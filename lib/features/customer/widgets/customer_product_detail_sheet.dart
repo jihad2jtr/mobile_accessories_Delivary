@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
@@ -35,8 +33,8 @@ class CustomerProductDetailPage extends ConsumerStatefulWidget {
       context: context,
       barrierDismissible: true,
       barrierLabel: 'إغلاق معاينة المنتج',
-      barrierColor: Colors.black.withValues(alpha: 0.62),
-      transitionDuration: const Duration(milliseconds: 220),
+      barrierColor: Colors.black.withValues(alpha: 0.78),
+      transitionDuration: const Duration(milliseconds: 190),
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         return CustomerProductDetailPage(row: row, unlimited: unlimited);
       },
@@ -44,7 +42,7 @@ class CustomerProductDetailPage extends ConsumerStatefulWidget {
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
+          reverseCurve: Curves.easeOutCubic,
         );
         return FadeTransition(
           opacity: curved,
@@ -65,9 +63,9 @@ class CustomerProductDetailPage extends ConsumerStatefulWidget {
 class _CustomerProductDetailPageState
     extends ConsumerState<CustomerProductDetailPage> {
   final TransformationController _zoomController = TransformationController();
+  final ValueNotifier<double> _scaleNotifier = ValueNotifier<double>(1.0);
   bool _useReal3d = false;
   bool _detailsExpanded = false;
-  double _currentScale = 1.0;
   final Map<String, int> _seriesDraft = <String, int>{};
 
   bool get _hasModel3d => (widget.row.model3dUrl?.trim().isNotEmpty ?? false);
@@ -95,26 +93,25 @@ class _CustomerProductDetailPageState
     _zoomController
       ..removeListener(_handleZoomChanged)
       ..dispose();
+    _scaleNotifier.dispose();
     super.dispose();
   }
 
   void _handleZoomChanged() {
     final scale = _zoomController.value.getMaxScaleOnAxis();
-    if ((scale - _currentScale).abs() > 0.04) {
-      setState(() => _currentScale = scale);
+    if ((scale - _scaleNotifier.value).abs() > 0.04) {
+      _scaleNotifier.value = scale;
     }
   }
 
   void _setScale(double targetScale) {
     final clamped = targetScale.clamp(1.0, 4.5);
-    setState(() {
-      _currentScale = clamped;
-      _zoomController.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
-    });
+    _scaleNotifier.value = clamped;
+    _zoomController.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
   }
 
   void _toggleDoubleTapZoom() {
-    if (_currentScale > 1.25) {
+    if (_scaleNotifier.value > 1.25) {
       _setScale(1.0);
     } else {
       _setScale(2.2);
@@ -417,11 +414,9 @@ class _CustomerProductDetailPageState
 
     return Material(
       type: MaterialType.transparency,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          color: Colors.black.withValues(alpha: 0.18),
-          child: SafeArea(
+      child: ColoredBox(
+        color: Colors.black.withValues(alpha: 0.12),
+        child: SafeArea(
             child: Column(
               children: [
                 // شريط التحكم العلوي العائم
@@ -450,7 +445,7 @@ class _CustomerProductDetailPageState
                               _useReal3d = !_useReal3d;
                               if (_useReal3d) {
                                 _zoomController.value = Matrix4.identity();
-                                _currentScale = 1.0;
+                                _scaleNotifier.value = 1.0;
                               }
                             });
                           },
@@ -508,12 +503,11 @@ class _CustomerProductDetailPageState
                                     horizontal: 24,
                                     vertical: 16,
                                   ),
-                                  child: Hero(
-                                    tag: 'customer-product-${row.productId}',
+                                  child: RepaintBoundary(
                                     child: AppProductThumbnail(
                                       imageUrl: row.imageUrl,
                                       size: 310,
-                                      borderRadius: 18,
+                                      borderRadius: 16,
                                       fit: BoxFit.contain,
                                       transparent: true,
                                     ),
@@ -523,91 +517,101 @@ class _CustomerProductDetailPageState
                             ),
                           ),
 
-                        // أزرار وتلميح التكبير العائمة (تظهر في وضع الصورة)
+                        // أزرار وتلميح التكبير العائمة (تحدث نفسها فقط دون إعادة بناء النافذة)
                         if (!_useReal3d || !_hasModel3d)
                           PositionedDirectional(
                             bottom: 10,
                             end: 16,
                             child: GestureDetector(
                               onTap: () {},
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.44),
-                                  borderRadius: CustomerRadius.borderPill,
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.2),
+                              child: ValueListenableBuilder<double>(
+                                valueListenable: _scaleNotifier,
+                                builder: (context, currentScale, _) =>
+                                    Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    InkWell(
-                                      onTap: () =>
-                                          _setScale(_currentScale + 0.6),
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.zoom_in_rounded,
-                                          size: 17,
-                                          color: Colors.white,
-                                        ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.56),
+                                    borderRadius: CustomerRadius.borderPill,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.2,
                                       ),
                                     ),
-                                    if (_currentScale > 1.08) ...[
-                                      InkWell(
-                                        onTap: () => _setScale(1.0),
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          child: Text(
-                                            '${_currentScale.toStringAsFixed(1)}x',
-                                            style: const TextStyle(
-                                              fontFamily: CustomerText.fontFamily,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
                                       InkWell(
                                         onTap: () =>
-                                            _setScale(_currentScale - 0.6),
+                                            _setScale(currentScale + 0.6),
                                         borderRadius: BorderRadius.circular(14),
                                         child: const Padding(
                                           padding: EdgeInsets.all(4),
                                           child: Icon(
-                                            Icons.zoom_out_rounded,
+                                            Icons.zoom_in_rounded,
                                             size: 17,
                                             color: Colors.white,
                                           ),
                                         ),
                                       ),
-                                    ] else
-                                      const Padding(
-                                        padding: EdgeInsetsDirectional.only(
-                                          start: 2,
-                                          end: 4,
-                                        ),
-                                        child: Text(
-                                          'انقر مرتين للتكبير',
-                                          style: TextStyle(
-                                            fontFamily: CustomerText.fontFamily,
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
+                                      if (currentScale > 1.08) ...[
+                                        InkWell(
+                                          onTap: () => _setScale(1.0),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            child: Text(
+                                              '${currentScale.toStringAsFixed(1)}x',
+                                              style: const TextStyle(
+                                                fontFamily:
+                                                    CustomerText.fontFamily,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                        InkWell(
+                                          onTap: () =>
+                                              _setScale(currentScale - 0.6),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(4),
+                                            child: Icon(
+                                              Icons.zoom_out_rounded,
+                                              size: 17,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ] else
+                                        const Padding(
+                                          padding: EdgeInsetsDirectional.only(
+                                            start: 2,
+                                            end: 4,
+                                          ),
+                                          child: Text(
+                                            'انقر مرتين للتكبير',
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  CustomerText.fontFamily,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -1033,8 +1037,7 @@ class _CustomerProductDetailPageState
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

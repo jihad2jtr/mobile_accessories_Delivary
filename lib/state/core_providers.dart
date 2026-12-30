@@ -53,9 +53,11 @@ final locationServiceProvider = Provider<LocationService>(
   (ref) => const LocationService(),
 );
 
-final fcmServiceProvider = Provider<FcmService>(
-  (ref) => FcmService(ref),
-);
+final fcmServiceProvider = Provider<FcmService>((ref) {
+  final service = FcmService(ref);
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 final productImageServiceProvider = Provider<ProductImageService>(
   (ref) => ProductImageService(ref.watch(supabaseClientProvider)),

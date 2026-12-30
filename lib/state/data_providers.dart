@@ -9,13 +9,14 @@ import '../data/models/fleet_models.dart';
 import '../data/models/sales_models.dart';
 import '../data/models/user_models.dart';
 import '../data/services/offline_invoice_service.dart';
+import '../features/customer/state/customer_cart_provider.dart';
 import 'core_providers.dart';
 
 // ==========================================================
 //  سياق المندوب ولوحة الإدارة
 // ==========================================================
 
-final myContextProvider = FutureProvider.autoDispose<MyContext>((ref) async {
+final myContextProvider = FutureProvider<MyContext>((ref) async {
   const cache = OfflineInvoiceService();
   try {
     final ctx = await ref.watch(salesRepositoryProvider).myContext();
@@ -35,7 +36,7 @@ final myContextProvider = FutureProvider.autoDispose<MyContext>((ref) async {
   }
 });
 
-final dashboardStatsProvider = FutureProvider.autoDispose<DashboardStats>(
+final dashboardStatsProvider = FutureProvider<DashboardStats>(
   (ref) => ref.watch(salesRepositoryProvider).dashboardStats(),
 );
 
@@ -43,12 +44,11 @@ final dashboardStatsProvider = FutureProvider.autoDispose<DashboardStats>(
 //  الإشعارات
 // ==========================================================
 
-final notificationsProvider =
-    FutureProvider.autoDispose<List<AppNotification>>(
+final notificationsProvider = FutureProvider<List<AppNotification>>(
   (ref) => ref.watch(salesRepositoryProvider).listNotifications(),
 );
 
-final unreadNotificationsProvider = FutureProvider.autoDispose<int>(
+final unreadNotificationsProvider = FutureProvider<int>(
   (ref) => ref.watch(salesRepositoryProvider).unreadNotificationsCount(),
 );
 
@@ -56,16 +56,15 @@ final unreadNotificationsProvider = FutureProvider.autoDispose<int>(
 //  المنتجات والمخزون
 // ==========================================================
 
-final productsProvider = FutureProvider.autoDispose<List<Product>>(
+final productsProvider = FutureProvider<List<Product>>(
   (ref) => ref.watch(catalogRepositoryProvider).listProducts(),
 );
 
-final activeProductsProvider = FutureProvider.autoDispose<List<Product>>(
+final activeProductsProvider = FutureProvider<List<Product>>(
   (ref) => ref.watch(catalogRepositoryProvider).listProducts(onlyActive: true),
 );
 
-final centralStockProvider =
-    FutureProvider.autoDispose<List<CentralStockRow>>(
+final centralStockProvider = FutureProvider<List<CentralStockRow>>(
   (ref) => ref.watch(catalogRepositoryProvider).listCentralStock(),
 );
 
@@ -130,7 +129,7 @@ final routePointsProvider = FutureProvider.autoDispose
 //  المحلات والمستخدمون والفواتير
 // ==========================================================
 
-final shopsProvider = FutureProvider.autoDispose<List<Shop>>((ref) async {
+final shopsProvider = FutureProvider<List<Shop>>((ref) async {
   const cache = OfflineInvoiceService();
   try {
     final list = await ref.watch(salesRepositoryProvider).listShops();
@@ -145,7 +144,7 @@ final shopsProvider = FutureProvider.autoDispose<List<Shop>>((ref) async {
   }
 });
 
-final distributorsProvider = FutureProvider.autoDispose<List<Profile>>(
+final distributorsProvider = FutureProvider<List<Profile>>(
   (ref) => ref.watch(authRepositoryProvider).listDistributors(),
 );
 
@@ -179,7 +178,7 @@ final pendingInvoicesProvider =
 });
 
 /// كل فواتير الإدارة (للمراجعة والعرض).
-final allInvoicesProvider = FutureProvider.autoDispose<List<Invoice>>(
+final allInvoicesProvider = FutureProvider<List<Invoice>>(
   (ref) => ref.watch(salesRepositoryProvider).listInvoices(limit: 200),
 );
 
@@ -244,25 +243,23 @@ final distributionLinesProvider =
   (ref) => ref.watch(fleetRepositoryProvider).listLines(),
 );
 
-final customerLineContextProvider =
-    FutureProvider.autoDispose<CustomerLineContext>(
+final customerLineContextProvider = FutureProvider<CustomerLineContext>(
   (ref) => ref.watch(salesRepositoryProvider).customerLineContext(),
 );
 
-final invoiceRequestsProvider =
-    FutureProvider.autoDispose<List<InvoiceRequest>>(
+final invoiceRequestsProvider = FutureProvider<List<InvoiceRequest>>(
   (ref) => ref.watch(salesRepositoryProvider).listInvoiceRequests(),
 );
 
-final whatsappSignupPhoneProvider = FutureProvider.autoDispose<String>(
+final whatsappSignupPhoneProvider = FutureProvider<String>(
   (ref) => ref.watch(authRepositoryProvider).getWhatsappSignupPhone(),
 );
 
-final usdSypRateProvider = FutureProvider.autoDispose<double>(
+final usdSypRateProvider = FutureProvider<double>(
   (ref) => ref.watch(authRepositoryProvider).getUsdSypRate(),
 );
 
-final appUpdateConfigProvider = FutureProvider.autoDispose<AppUpdateConfig>(
+final appUpdateConfigProvider = FutureProvider<AppUpdateConfig>(
   (ref) => ref.watch(authRepositoryProvider).getAppUpdateConfig(),
 );
 
@@ -278,7 +275,7 @@ final offersProvider = FutureProvider.autoDispose<List<AppOffer>>(
   (ref) => ref.watch(catalogRepositoryProvider).listOffers(),
 );
 
-final activeOfferProvider = FutureProvider.autoDispose<AppOffer?>(
+final activeOfferProvider = FutureProvider<AppOffer?>(
   (ref) async {
     final list = await ref
         .watch(catalogRepositoryProvider)
@@ -299,7 +296,7 @@ final phonesProvider = FutureProvider.autoDispose<List<PhoneItem>>(
   (ref) => ref.watch(catalogRepositoryProvider).listPhones(),
 );
 
-final activePhonesProvider = FutureProvider.autoDispose<List<PhoneItem>>(
+final activePhonesProvider = FutureProvider<List<PhoneItem>>(
   (ref) => ref.watch(catalogRepositoryProvider).listPhones(onlyActive: true),
 );
 
@@ -313,7 +310,7 @@ final productQuantityOffersProvider =
 );
 
 final activeProductQuantityOffersProvider =
-    FutureProvider.autoDispose<List<ProductQuantityOffer>>((ref) async {
+    FutureProvider<List<ProductQuantityOffer>>((ref) async {
   try {
     return await ref
         .watch(catalogRepositoryProvider)
@@ -329,7 +326,7 @@ final invoiceThresholdOffersProvider =
 );
 
 final activeInvoiceThresholdOffersProvider =
-    FutureProvider.autoDispose<List<InvoiceThresholdOffer>>((ref) async {
+    FutureProvider<List<InvoiceThresholdOffer>>((ref) async {
   try {
     return await ref
         .watch(catalogRepositoryProvider)
@@ -346,8 +343,9 @@ final shopProductDiscountsProvider = FutureProvider.autoDispose
       .listShopProductDiscounts(shopId: shopId);
 });
 
-final activeShopProductDiscountsProvider = FutureProvider.autoDispose
-    .family<List<ShopProductDiscount>, String>((ref, shopId) async {
+final activeShopProductDiscountsProvider =
+    FutureProvider.family<List<ShopProductDiscount>, String>(
+        (ref, shopId) async {
   try {
     return await ref
         .watch(catalogRepositoryProvider)
@@ -367,7 +365,7 @@ final customerStorePagesProvider =
 );
 
 final visibleCustomerStorePagesProvider =
-    FutureProvider.autoDispose<List<CustomerStorePage>>((ref) async {
+    FutureProvider<List<CustomerStorePage>>((ref) async {
   try {
     return await ref
         .watch(catalogRepositoryProvider)
@@ -419,8 +417,7 @@ final trackingEventsProvider = FutureProvider.autoDispose
 //  الشات مع العملاء
 // ==========================================================
 
-final chatConversationsProvider =
-    FutureProvider.autoDispose<List<ChatConversation>>(
+final chatConversationsProvider = FutureProvider<List<ChatConversation>>(
   (ref) => ref.watch(chatRepositoryProvider).listConversations(),
 );
 
@@ -440,7 +437,7 @@ final customerMyConversationProvider =
 );
 
 final unreadChatCountProvider =
-    FutureProvider.autoDispose.family<int, bool>((ref, isCustomer) async {
+    FutureProvider.family<int, bool>((ref, isCustomer) async {
   try {
     return await ref
         .watch(chatRepositoryProvider)
@@ -449,4 +446,58 @@ final unreadChatCountProvider =
     return 0;
   }
 });
+
+/// ملخص سلة العميل المشترك والمخزّن مؤقتاً (يُحسب مرة واحدة ويُستخدم في الشريط السفلي والصفحة الرئيسية).
+final customerCartSummaryProvider = Provider<CustomerCartSummary?>((ref) {
+  final ctx = ref.watch(customerLineContextProvider).valueOrNull;
+  if (ctx == null) return null;
+  final cart = ref.watch(customerCartProvider);
+  final allProducts = cart.unlimitedIds.isNotEmpty
+      ? ref.watch(activeProductsProvider).valueOrNull
+      : null;
+  final qtyOffers =
+      ref.watch(activeProductQuantityOffersProvider).valueOrNull ?? const [];
+  final invOffers =
+      ref.watch(activeInvoiceThresholdOffersProvider).valueOrNull ?? const [];
+  final shopId = ctx.shop?.id;
+  final shopProdDiscounts = (shopId != null && shopId.isNotEmpty)
+      ? (ref.watch(activeShopProductDiscountsProvider(shopId)).valueOrNull ??
+          const <ShopProductDiscount>[])
+      : const <ShopProductDiscount>[];
+
+  return CustomerCartSummary.fromStock(
+    cart,
+    ctx.stock,
+    allProducts: allProducts,
+    quantityOffers: qtyOffers,
+    invoiceOffers: invOffers,
+    shop: ctx.shop,
+    shopProductDiscounts: shopProdDiscounts,
+  );
+});
+
+/// مسح ذاكرة المزودات المرتبطة بالجلسة عند تسجيل الخروج أو تبديل الحساب.
+void invalidateSessionDataProviders(Ref ref) {
+  ref.invalidate(myContextProvider);
+  ref.invalidate(dashboardStatsProvider);
+  ref.invalidate(notificationsProvider);
+  ref.invalidate(unreadNotificationsProvider);
+  ref.invalidate(productsProvider);
+  ref.invalidate(activeProductsProvider);
+  ref.invalidate(centralStockProvider);
+  ref.invalidate(shopsProvider);
+  ref.invalidate(distributorsProvider);
+  ref.invalidate(allInvoicesProvider);
+  ref.invalidate(invoiceRequestsProvider);
+  ref.invalidate(customerLineContextProvider);
+  ref.invalidate(customerPagesConfigProvider);
+  ref.invalidate(activeOfferProvider);
+  ref.invalidate(activePhonesProvider);
+  ref.invalidate(activeProductQuantityOffersProvider);
+  ref.invalidate(activeInvoiceThresholdOffersProvider);
+  ref.invalidate(activeShopProductDiscountsProvider);
+  ref.invalidate(visibleCustomerStorePagesProvider);
+  ref.invalidate(chatConversationsProvider);
+  ref.invalidate(unreadChatCountProvider);
+}
 

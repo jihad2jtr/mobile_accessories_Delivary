@@ -11,6 +11,7 @@ final customerCurrencyProvider =
 
 class CustomerCurrencyController extends Notifier<AppCurrency> {
   static const _prefKey = 'customer_display_currency';
+  bool _userModified = false;
 
   @override
   AppCurrency build() {
@@ -22,13 +23,14 @@ class CustomerCurrencyController extends Notifier<AppCurrency> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(_prefKey);
-      if (saved != null) {
+      if (saved != null && !_userModified) {
         state = AppCurrency.fromDb(saved);
       }
     } catch (_) {}
   }
 
   Future<void> setCurrency(AppCurrency currency) async {
+    _userModified = true;
     if (state == currency) return;
     state = currency;
     try {

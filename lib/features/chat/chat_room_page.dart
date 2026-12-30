@@ -105,9 +105,23 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
       _pendingAttachLabel = 'طلب فاتورة محدد للإرسال';
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _markRead();
       _subscribeRealtime();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatRoomPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversationId != widget.conversationId) {
+      if (_channel != null) {
+        ref.read(supabaseClientProvider).removeChannel(_channel!);
+        _channel = null;
+      }
+      _markRead();
+      _subscribeRealtime();
+    }
   }
 
   void _markRead() {
@@ -169,10 +183,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollCtrl.hasClients) return;
+      if (!mounted || !_scrollCtrl.hasClients) return;
       _scrollCtrl.animateTo(
         _scrollCtrl.position.maxScrollExtent + 120,
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
       );
     });
@@ -189,7 +203,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   }
 
   Future<void> _sendTextOrAttachment(ChatConversation? conv) async {
-    if (_sending) return;
+    if (_sending || _uploadingImage) return;
     final text = _textCtrl.text.trim();
     final hasInvoice =
         _pendingInvoiceId != null && _pendingInvoiceId!.isNotEmpty;
@@ -217,16 +231,15 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             recipientCustomerId: conv?.customerId,
             senderIsCustomer: isCustomer,
           );
+      if (!mounted) return;
       _textCtrl.clear();
-      if (mounted) {
-        setState(() {
-          _replyTo = null;
-          _pendingInvoiceId = null;
-          _pendingRequestId = null;
-          _pendingAttachLabel = null;
-          _sending = false;
-        });
-      }
+      setState(() {
+        _replyTo = null;
+        _pendingInvoiceId = null;
+        _pendingRequestId = null;
+        _pendingAttachLabel = null;
+        _sending = false;
+      });
       ref.invalidate(chatMessagesProvider(widget.conversationId));
       ref.invalidate(chatConversationsProvider);
       _scrollToBottom();
@@ -242,22 +255,25 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     ImageSource source,
     ChatConversation? conv,
   ) async {
+    if (_sending || _uploadingImage) return;
     final picker = ImagePicker();
     final file = await picker.pickImage(source: source, imageQuality: 85);
     if (file == null || !mounted) return;
 
+    final captionSnapshot = _textCtrl.text.trim();
     setState(() => _uploadingImage = true);
     try {
       final bytes = await file.readAsBytes();
       final url = await ref
           .read(productImageServiceProvider)
           .processAndUploadImage(bytes);
+      if (!mounted) return;
       final profile = ref.read(currentProfileProvider);
       await ref.read(chatRepositoryProvider).sendMessage(
             conversationId: widget.conversationId,
             messageType: ChatMessageType.image,
             imageUrl: url,
-            body: _textCtrl.text.trim().isEmpty ? null : _textCtrl.text.trim(),
+            body: captionSnapshot.isEmpty ? null : captionSnapshot,
             replyToMessageId: _replyTo?.id,
             recipientCustomerId: conv?.customerId,
             senderIsCustomer: profile?.isCustomer ?? false,
@@ -831,7 +847,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                       maxLines: 4,
                       textInputAction: TextInputAction.newline,
                       decoration: InputDecoration(
-                        hintText: 'اكتب رسالتك هنا...',
+                        hintText: 'اكتب رسالة',
                         isDense: true,
                         filled: true,
                         fillColor: AppColors.ofSurfaceSubtle(context),
@@ -852,7 +868,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: _sending ? null : () => _sendTextOrAttachment(conv),
+                      onTap: (_sending || _uploadingImage)
+                          ? null
+                          : () => _sendTextOrAttachment(conv),
                       child: SizedBox(
                         width: 42,
                         height: 42,

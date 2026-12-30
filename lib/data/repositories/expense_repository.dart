@@ -72,7 +72,7 @@ class ExpenseRepository {
           'p_vehicle_id': vehicleId,
           'p_route_id': routeId,
           'p_expense_date': dateStr,
-          if (distributorId != null) 'p_distributor_id': distributorId,
+          'p_distributor_id': ?distributorId,
         },
       );
       if (res is Map<String, dynamic>) {

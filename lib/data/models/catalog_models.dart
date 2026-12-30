@@ -751,9 +751,11 @@ class CustomerStorePage {
   bool get isStockPage => pageType == CustomerPageType.stock;
   bool get isCustomCatalogPage => pageType == CustomerPageType.custom;
 
+  static final RegExp _wsRegex = RegExp(r'\s+');
+
   static String normalizeCategory(String raw) => raw
       .trim()
-      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(_wsRegex, ' ')
       .replaceAll('أ', 'ا')
       .replaceAll('إ', 'ا')
       .replaceAll('آ', 'ا')

@@ -241,9 +241,37 @@ String? resolveAuthRedirect({
     return '/home';
   }
 
+  // الحسابات المحظورة تبقى في صفحتها الرئيسية حيث تعرض شاشة الحظر فقط.
+  if (profile.isPermanentlyBanned) {
+    final bannedHome = profile.isAdmin
+        ? '/dashboard'
+        : (profile.isCustomer ? '/customer-home' : '/home');
+    return location == bannedHome ? null : bannedHome;
+  }
+
   // صفحات المندوب الخاصة غير متاحة للإدارة.
   if (profile.isAdmin && (location == '/invoices' || location == '/stock')) {
     return '/dashboard';
+  }
+
+  // الصفحات الإدارية غير متاحة للمندوب.
+  if (profile.isDistributor &&
+      (location == '/dashboard' ||
+          location == '/central-stock' ||
+          location == '/orders' ||
+          location == '/fleet' ||
+          location == '/more' ||
+          location == '/users' ||
+          location == '/app-updates' ||
+          location == '/customer-pages-settings' ||
+          location == '/broadcast-notifications' ||
+          location == '/offers' ||
+          location == '/exchange-rate' ||
+          location == '/whatsapp-settings' ||
+          location == '/warranties' ||
+          location == '/stock-movements' ||
+          location.endsWith('/discounts'))) {
+    return '/home';
   }
 
   // العميل يُحصر في صفحاته + الإشعارات + التتبع + الشات فقط.

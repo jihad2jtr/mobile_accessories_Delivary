@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as dev;
 import 'dart:io';
@@ -46,27 +47,83 @@ class FcmService {
   bool _listenersAttached = false;
   Future<void>? _initializing;
   RealtimeChannel? _realtimeChannel;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onOpenedSub;
+  StreamSubscription<String>? _onRegisteredSub;
+  String? _pendingTapPayload;
   final Map<String, DateTime> _recentShownKeys = {};
 
-  bool _shouldSkipDuplicate(String key) {
-    final now = DateTime.now();
-    _recentShownKeys.removeWhere(
-      (_, ts) => now.difference(ts) > const Duration(seconds: 8),
-    );
-    if (_recentShownKeys.containsKey(key)) return true;
-    _recentShownKeys[key] = now;
-    return false;
-  }
-
-  String _dedupKey({
+  bool _shouldSkipDuplicate({
     String? notificationId,
     required String type,
     required String title,
     required String body,
   }) {
+    final now = DateTime.now();
+    _recentShownKeys.removeWhere(
+      (_, ts) => now.difference(ts) > const Duration(seconds: 10),
+    );
     final cleanId = notificationId?.trim() ?? '';
-    if (cleanId.isNotEmpty) return 'id:$cleanId';
-    return 'sig:$type|${title.trim()}|${body.trim()}';
+    final idKey = cleanId.isNotEmpty ? 'id:$cleanId' : null;
+    final sigKey = 'sig:$type|${title.trim()}|${body.trim()}';
+
+    final alreadyShown =
+        (idKey != null && _recentShownKeys.containsKey(idKey)) ||
+        _recentShownKeys.containsKey(sigKey);
+
+    if (idKey != null) _recentShownKeys[idKey] = now;
+    _recentShownKeys[sigKey] = now;
+    return alreadyShown;
+  }
+
+  /// تنظيف الاشتراكات وقناة التحديث اللحظي عند إغلاق المزود.
+  void dispose() {
+    _onMessageSub?.cancel();
+    _onMessageSub = null;
+    _onOpenedSub?.cancel();
+    _onOpenedSub = null;
+    _onRegisteredSub?.cancel();
+    _onRegisteredSub = null;
+    _listenersAttached = false;
+    _removeRealtimeChannel();
+  }
+
+  void _removeRealtimeChannel() {
+    if (_realtimeChannel == null) return;
+    try {
+      _ref.read(supabaseClientProvider).removeChannel(_realtimeChannel!);
+    } catch (_) {}
+    _realtimeChannel = null;
+  }
+
+  /// تنظيف رمز الجهاز والمواضيع وقناة التحديث اللحظي عند تسجيل الخروج لمنع تسرب إشعارات الحساب السابق.
+  Future<void> cleanupOnSignOut({bool clearRemoteToken = true}) async {
+    _pendingTapPayload = null;
+    _recentShownKeys.clear();
+    _removeRealtimeChannel();
+
+    if (clearRemoteToken) {
+      try {
+        await _ref.read(authRepositoryProvider).saveFcmToken('');
+      } catch (_) {}
+    }
+
+    try {
+      await Future.wait([
+        _fcm.unsubscribeFromTopic('admins'),
+        _fcm.unsubscribeFromTopic('distributors'),
+        _fcm.unsubscribeFromTopic('customers'),
+      ]);
+    } catch (_) {}
+  }
+
+  /// تنفيذ التنقل المؤجل لإشعار فتح التطبيق من حالة الإغلاق بعد اكتمال المصادقة وشاشة البداية.
+  void flushPendingNavigation() {
+    final pending = _pendingTapPayload;
+    if (pending == null) return;
+    if (_ref.read(currentProfileProvider) == null) return;
+    _pendingTapPayload = null;
+    _onNotificationTapped(pending);
   }
 
   /// تهيئة إشعارات فايربيس وقنوات أندرويد وربطها بالتنبيهات.
@@ -123,14 +180,18 @@ class FcmService {
       await _fcm.register();
       await syncToken();
 
-      // التعامل مع فتح التطبيق من إشعار وهو مغلق تماماً
+      // التعامل مع فتح التطبيق من إشعار وهو مغلق تماماً (تأجيل حتى اكتمال المصادقة)
       final initialMessage = await _fcm.getInitialMessage();
       if (initialMessage != null) {
-        _onNotificationTapped(jsonEncode(initialMessage.data));
+        final payload = jsonEncode(initialMessage.data);
+        if (_ref.read(currentProfileProvider) != null &&
+            _ref.read(splashAnimationDoneProvider)) {
+          _onNotificationTapped(payload);
+        } else {
+          _pendingTapPayload = payload;
+        }
       }
 
-      // ربط التنبيهات الحية من Supabase ليظهر كل تنبيه كإشعار فوري
-      listenToDatabaseAlerts();
       _initialized = true;
     } catch (e) {
       dev.log('FCM Initialization error: $e');
@@ -144,7 +205,8 @@ class FcmService {
     if (_listenersAttached) return;
 
     // استقبال إشعارات فايربيس والتطبيق في الواجهة الأمامية.
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+    _onMessageSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (_ref.read(currentProfileProvider) == null) return;
       final notification = message.notification;
       final android = message.notification?.android;
 
@@ -153,14 +215,13 @@ class FcmService {
         final body = notification.body ?? '';
         final type = (message.data['type']?.toString()) ?? 'info';
         final notifIdStr = message.data['notification_id']?.toString();
-        final dedupKey = _dedupKey(
+
+        if (!_shouldSkipDuplicate(
           notificationId: notifIdStr,
           type: type,
           title: title,
           body: body,
-        );
-
-        if (!_shouldSkipDuplicate(dedupKey)) {
+        )) {
           final imgUrl =
               android?.imageUrl ??
               (message.data['image_url']?.toString().trim());
@@ -188,13 +249,21 @@ class FcmService {
     });
 
     // النقر على الإشعار من شريط التنبيهات.
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+    _onOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((
+      RemoteMessage message,
+    ) {
       dev.log('FCM Message clicked: ${message.data}');
-      _onNotificationTapped(jsonEncode(message.data));
+      final payload = jsonEncode(message.data);
+      if (_ref.read(currentProfileProvider) != null) {
+        _onNotificationTapped(payload);
+      } else {
+        _pendingTapPayload = payload;
+      }
     });
 
     // الاستماع لتحديث رمز الجهاز وحفظه.
-    _fcm.onRegistered.listen((newToken) {
+    _onRegisteredSub = _fcm.onRegistered.listen((newToken) {
+      if (_ref.read(currentProfileProvider) == null) return;
       dev.log('FCM onRegistered Token: $newToken');
       _ref.read(authRepositoryProvider).saveFcmToken(newToken);
     });
@@ -227,21 +296,20 @@ class FcmService {
               dev.log('New database alert received: $record');
 
               final profile = _ref.read(currentProfileProvider);
+              if (profile == null) return;
               final targetRole = (record['target_role'] as String?) ?? 'all';
               final recipientId = record['recipient_id'] as String?;
 
               bool shouldNotify = false;
               if (recipientId != null) {
-                shouldNotify = recipientId == profile?.id;
+                shouldNotify = recipientId == profile.id;
               } else if (targetRole == 'all') {
                 shouldNotify = true;
-              } else if (targetRole == 'admin' && (profile?.isAdmin ?? false)) {
+              } else if (targetRole == 'admin' && profile.isAdmin) {
                 shouldNotify = true;
-              } else if (targetRole == 'distributor' &&
-                  (profile?.isDistributor ?? false)) {
+              } else if (targetRole == 'distributor' && profile.isDistributor) {
                 shouldNotify = true;
-              } else if (targetRole == 'customer' &&
-                  (profile?.isCustomer ?? false)) {
+              } else if (targetRole == 'customer' && profile.isCustomer) {
                 shouldNotify = true;
               }
 
@@ -255,14 +323,13 @@ class FcmService {
                     ? Map<String, dynamic>.from(record['data'] as Map)
                     : <String, dynamic>{};
                 final type = (record['type'] as String?) ?? 'info';
-                final dedupKey = _dedupKey(
+
+                if (!_shouldSkipDuplicate(
                   notificationId: record['id']?.toString(),
                   type: type,
                   title: title,
                   body: body,
-                );
-
-                if (!_shouldSkipDuplicate(dedupKey)) {
+                )) {
                   final imgUrl =
                       (record['image_url'] as String?) ??
                       (dataMap['image_url'] as String?);

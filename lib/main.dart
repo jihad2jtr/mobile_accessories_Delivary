@@ -135,13 +135,22 @@ class _MasarAppState extends ConsumerState<MasarApp>
     final preloads = <Future<void>>[
       _preload('notifications', () => ref.read(notificationsProvider.future)),
       _preload('unread', () => ref.read(unreadNotificationsProvider.future)),
-      _preload('context', () => ref.read(myContextProvider.future)),
+      if (profile.isCustomer)
+        _preload(
+          'customer_context',
+          () => ref.read(customerLineContextProvider.future),
+        )
+      else
+        _preload('context', () => ref.read(myContextProvider.future)),
       if (profile.isAdmin)
         _preload('dashboard', () => ref.read(dashboardStatsProvider.future))
       else
         _preload('products', () => ref.read(activeProductsProvider.future)),
     ];
     await Future.wait(preloads);
+    if (mounted && ref.read(splashAnimationDoneProvider)) {
+      fcm.flushPendingNavigation();
+    }
   }
 
   Future<void> _preload<T>(String label, Future<T> Function() load) async {
@@ -161,9 +170,20 @@ class _MasarAppState extends ConsumerState<MasarApp>
     ref.listen<Profile?>(currentProfileProvider, (previous, next) {
       if (previous?.id != next?.id) _queueStartupAutomation();
     });
+    ref.listen<bool>(splashAnimationDoneProvider, (previous, next) {
+      if (next && ref.read(currentProfileProvider) != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(fcmServiceProvider).flushPendingNavigation();
+        });
+      }
+    });
 
     if (profile != null) {
-      ref.listen(myContextProvider, (_, _) {});
+      if (profile.isCustomer) {
+        ref.listen(customerLineContextProvider, (_, _) {});
+      } else {
+        ref.listen(myContextProvider, (_, _) {});
+      }
       ref.listen(notificationsProvider, (_, _) {});
       ref.listen(unreadNotificationsProvider, (_, _) {});
       if (profile.isAdmin) {

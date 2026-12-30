@@ -217,17 +217,6 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const record: NotificationRecord = body.record ?? body;
 
-    // حماية ضد إرسال العميل لإشعارات جماعية أو لعملاء آخرين
-    if (callerRole === "customer") {
-      const targetRole = String(record.target_role ?? "");
-      if (targetRole !== "admin" && targetRole !== "distributor") {
-        return jsonResponse(
-          { error: "Customers may only notify admins or distributors" },
-          403,
-        );
-      }
-    }
-
     const saRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
     if (!saRaw) {
       return jsonResponse(
@@ -243,9 +232,22 @@ Deno.serve(async (req) => {
     if (record.recipient_id) {
       const { data: profile } = await supabase
         .from("profiles")
-        .select("fcm_token")
+        .select("role, fcm_token")
         .eq("id", record.recipient_id)
         .maybeSingle();
+
+      // منع إرسال العميل إشعاراً لعميل آخر (التحقق من دور المستلم الفعلي)
+      if (
+        callerRole === "customer" &&
+        profile &&
+        profile.role !== "admin" &&
+        profile.role !== "distributor"
+      ) {
+        return jsonResponse(
+          { error: "Customers may only notify admins or distributors" },
+          403,
+        );
+      }
 
       targetToken = profile?.fcm_token ?? null;
       if (!targetToken) {
@@ -255,6 +257,22 @@ Deno.serve(async (req) => {
         );
       }
     } else {
+      // البث الجماعي (Topic):
+      // - العميل والمندوب يُسمح لهما فقط بإشعار الإدارة (admins) في سياق الطلبات/الشات
+      // - البث للعملاء (customers) أو الكل (all_users) حصري للإدارة أو الـ Webhook الداخلي
+      if (
+        !isInternalWebhook &&
+        callerRole !== "admin" &&
+        callerRole !== "service_role"
+      ) {
+        if (record.target_role !== "admin") {
+          return jsonResponse(
+            { error: "Only admins may send broadcast topic notifications" },
+            403,
+          );
+        }
+      }
+
       switch (record.target_role) {
         case "admin":
           targetTopic = "admins";

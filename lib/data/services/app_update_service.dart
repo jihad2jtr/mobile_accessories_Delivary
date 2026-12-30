@@ -50,8 +50,10 @@ class AppUpdateService {
 
   static const _channel = MethodChannel('com.masar.masar/app_updater');
 
-  /// الحد الأدنى لحجم ملف APK الصالح: 60 ميجابايت.
-  static const int minValidApkBytes = 60 * 1024 * 1024;
+  /// الحد الأدنى لحجم ملف APK الصالح: 5 ميجابايت (يدعم APK مقسّمة حسب المعمارية).
+  static const int minValidApkBytes = 5 * 1024 * 1024;
+
+  static String? _cachedVersion;
 
   /// حالة التحميل الحية المشتركة بين شاشة الحظر، نافذة البحث عن تحديثات، والخلفية.
   static final ValueNotifier<AppUpdateDownloadState> downloadState =
@@ -91,10 +93,13 @@ class AppUpdateService {
       _targetVersionOf(config).replaceAll(RegExp(r'[^0-9a-zA-Z._-]'), '_');
 
   Future<String> getCurrentVersion() async {
-    if (kIsWeb || !Platform.isAndroid) return '1.0.0';
+    if (_cachedVersion != null) return _cachedVersion!;
+    if (kIsWeb || !Platform.isAndroid) return _cachedVersion = '1.0.0';
     try {
       final v = await _channel.invokeMethod<String>('getVersionName');
-      return (v != null && v.trim().isNotEmpty) ? v.trim() : '1.0.0';
+      final resolved = (v != null && v.trim().isNotEmpty) ? v.trim() : '1.0.0';
+      _cachedVersion = resolved;
+      return resolved;
     } catch (_) {
       return '1.0.0';
     }
@@ -190,6 +195,16 @@ class AppUpdateService {
       } catch (_) {}
     }
 
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || uri.scheme.toLowerCase() != 'https') {
+      downloadState.value = AppUpdateDownloadState(
+        isDownloading: false,
+        targetVersion: targetVersion,
+        error: 'رابط التحديث يجب أن يستخدم اتصالاً آمناً (HTTPS)',
+      );
+      return null;
+    }
+
     downloadState.value = AppUpdateDownloadState(
       isDownloading: true,
       progress: 0.0,
@@ -198,15 +213,16 @@ class AppUpdateService {
     onProgress?.call(0.0);
 
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 20);
+      ..connectionTimeout = const Duration(seconds: 20)
+      ..autoUncompress = false;
     try {
-      final req = await client.getUrl(Uri.parse(rawUrl));
-      final res = await req.close();
+      final req = await client.getUrl(uri);
+      final res = await req.close().timeout(const Duration(seconds: 25));
       if (res.statusCode != 200) {
         downloadState.value = AppUpdateDownloadState(
           isDownloading: false,
           targetVersion: targetVersion,
-          error: 'فشل تحميل التحديث (رمز الاستجابة ${res.statusCode}).',
+          error: 'فشل تحميل التحديث (رمز الاستجابة ${res.statusCode})',
         );
         return null;
       }
@@ -216,7 +232,7 @@ class AppUpdateService {
         downloadState.value = AppUpdateDownloadState(
           isDownloading: false,
           targetVersion: targetVersion,
-          error: 'رابط التحديث لا يشير إلى ملف APK مباشر.',
+          error: 'رابط التحديث لا يشير إلى ملف APK مباشر',
         );
         return null;
       }
@@ -226,25 +242,34 @@ class AppUpdateService {
         downloadState.value = AppUpdateDownloadState(
           isDownloading: false,
           targetVersion: targetVersion,
-          error: 'حجم ملف التحديث أقل من الحد الأدنى المسموح (60 ميجابايت).',
+          error: 'حجم ملف التحديث أقل من الحد الأدنى المسموح (5 ميجابايت)',
         );
         return null;
       }
 
       var received = 0;
+      double lastReportedProgress = -1;
+      var lastEmitMs = 0;
       final sink = partFile.openWrite();
       try {
-        await for (final chunk in res) {
+        await for (final chunk in res.timeout(const Duration(seconds: 30))) {
           sink.add(chunk);
           received += chunk.length;
           final p = totalBytes > 0
               ? (received / totalBytes).clamp(0.0, 0.99)
               : null;
-          downloadState.value = downloadState.value.copyWith(
-            isDownloading: true,
-            progress: () => p,
-          );
-          onProgress?.call(p);
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          final shouldEmit = (nowMs - lastEmitMs) >= 150 ||
+              (p != null && (p - lastReportedProgress).abs() >= 0.01);
+          if (shouldEmit) {
+            lastEmitMs = nowMs;
+            if (p != null) lastReportedProgress = p;
+            downloadState.value = downloadState.value.copyWith(
+              isDownloading: true,
+              progress: () => p,
+            );
+            onProgress?.call(p);
+          }
         }
         await sink.flush();
       } finally {

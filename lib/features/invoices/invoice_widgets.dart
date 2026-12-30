@@ -61,18 +61,21 @@ class InvoiceTile extends ConsumerWidget {
     required this.onTap,
     this.showDistributor = false,
     this.onPreview,
+    this.usdSypRate,
   });
 
   final Invoice invoice;
   final VoidCallback onTap;
   final bool showDistributor;
   final VoidCallback? onPreview;
+  final double? usdSypRate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusColor = AppColors.invoiceStatus(invoice.status.db);
     final statusBg = AppColors.invoiceStatusBg(invoice.status.db);
-    final currentRate = ref.watch(usdSypRateProvider).valueOrNull;
+    final currentRate =
+        usdSypRate ?? ref.watch(usdSypRateProvider).valueOrNull;
     final effectiveRate = invoice.effectiveRate(currentRate);
     final formattedTotal = Fmt.moneyInCurrency(
       invoice.total,
@@ -80,65 +83,66 @@ class InvoiceTile extends ConsumerWidget {
       usdSypRate: effectiveRate,
     );
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2.5),
-      decoration: BoxDecoration(
-        color: AppColors.ofSurface(context),
-        borderRadius: AppRadius.borderSm,
-        border: Border.all(color: AppColors.ofBorder(context), width: 0.9),
-        boxShadow: AppShadows.subtle,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Directionality(
-        // ترتيب LTR يضمن أن الجزء الملوّن يكون دائماً في الطرف الأيسر (الجزء الأخير للمستطيل)
-        textDirection: TextDirection.ltr,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. الجزء الملوّن (الطرف الأيسر): تفاصيل الفاتورة
-              _OrderStatusSide(
-                invoice: invoice,
-                statusColor: statusColor,
-                statusBg: statusBg,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onTap();
-                },
-              ),
-              // 2. الجزء غير الملوّن: معاينة وطباعة الفاتورة
-              Expanded(
-                child: Material(
-                  color: AppColors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      if (onPreview != null) {
-                        onPreview!();
-                      } else {
-                        onTap();
-                      }
-                    },
-                    child: Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // السطر العلوي: اسم المحل
-                            Text(
-                              invoice.shopName ?? 'محل غير معروف',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.ofTextPrimary(context),
-                                letterSpacing: -0.1,
+    return RepaintBoundary(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2.5),
+        decoration: BoxDecoration(
+          color: AppColors.ofSurface(context),
+          borderRadius: AppRadius.borderSm,
+          border: Border.all(color: AppColors.ofBorder(context), width: 0.9),
+          boxShadow: AppShadows.subtle,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Directionality(
+          // ترتيب LTR يضمن أن الجزء الملوّن يكون دائماً في الطرف الأيسر (الجزء الأخير للمستطيل)
+          textDirection: TextDirection.ltr,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // 1. الجزء الملوّن (الطرف الأيسر): تفاصيل الفاتورة
+                _OrderStatusSide(
+                  invoice: invoice,
+                  statusColor: statusColor,
+                  statusBg: statusBg,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onTap();
+                  },
+                ),
+                // 2. الجزء غير الملوّن: معاينة وطباعة الفاتورة
+                Expanded(
+                  child: Material(
+                    color: AppColors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (onPreview != null) {
+                          onPreview!();
+                        } else {
+                          onTap();
+                        }
+                      },
+                      child: Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // السطر العلوي: اسم المحل
+                              Text(
+                                invoice.shopName ?? 'محل غير معروف',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.ofTextPrimary(context),
+                                ),
                               ),
-                            ),
                             const SizedBox(height: 2),
                             // السطر الأوسط: رقم الفاتورة والوقت والمندوب
                             Row(
@@ -206,6 +210,7 @@ class InvoiceTile extends ConsumerWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -255,13 +260,14 @@ class _OrderStatusSide extends StatelessWidget {
         onTap: onTap,
         child: Container(
           width: 76,
+          constraints: const BoxConstraints(minHeight: 72),
           decoration: BoxDecoration(
             border: Border(
               left: BorderSide(color: statusColor, width: 3.5),
-              right: const BorderSide(color: AppColors.divider, width: 1),
+              right: BorderSide(color: AppColors.ofDivider(context), width: 1),
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -275,9 +281,8 @@ class _OrderStatusSide extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: statusColor,
-                  letterSpacing: -0.2,
                 ),
               ),
               Text(
@@ -294,6 +299,7 @@ class _OrderStatusSide extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

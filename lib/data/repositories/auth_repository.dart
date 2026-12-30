@@ -305,9 +305,9 @@ class AuthRepository {
   }) async {
     final data = await _client.rpc('admin_set_user_restrictions', params: {
       'p_user_id': userId,
-      if (blockOrders != null) 'p_block_orders': blockOrders,
-      if (blockPhones != null) 'p_block_phones': blockPhones,
-      if (isBanned != null) 'p_is_banned': isBanned,
+      'p_block_orders': ?blockOrders,
+      'p_block_phones': ?blockPhones,
+      'p_is_banned': ?isBanned,
     });
     return Profile.fromJson(Map<String, dynamic>.from(data as Map));
   }

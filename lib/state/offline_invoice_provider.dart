@@ -58,6 +58,7 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
   Future<void> addDraft(OfflineInvoiceDraft draft) async {
     if (_userId == null) return;
     await ensureLoaded();
+    if (!mounted) return;
     final next = [draft, ...state.where((d) => d.localId != draft.localId)];
     state = next;
     await _service.saveDrafts(_userId, next);
@@ -66,20 +67,21 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
   Future<void> removeDraft(String localId) async {
     if (_userId == null) return;
     await ensureLoaded();
+    if (!mounted) return;
     final next = state.where((d) => d.localId != localId).toList();
     state = next;
     await _service.saveDrafts(_userId, next);
   }
 
-  Future<void> _setDraftError(String localId, String? error) async {
+  Future<void> _updateDraft(
+    String localId,
+    OfflineInvoiceDraft Function(OfflineInvoiceDraft) transform,
+  ) async {
     if (_userId == null) return;
     await ensureLoaded();
+    if (!mounted) return;
     final next = state
-        .map(
-          (d) => d.localId == localId
-              ? d.copyWith(lastError: error, clearError: error == null)
-              : d,
-        )
+        .map((d) => d.localId == localId ? transform(d) : d)
         .toList();
     state = next;
     await _service.saveDrafts(_userId, next);
@@ -88,12 +90,12 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
   /// رفع مسودة واحدة إلى السيرفر. يعيد `true` عند النجاح.
   Future<bool> syncOne(String localId) async {
     if (_userId == null || _isSyncing) return false;
-    await ensureLoaded();
-    final idx = state.indexWhere((d) => d.localId == localId);
-    if (idx == -1) return false;
-
     _isSyncing = true;
     try {
+      await ensureLoaded();
+      if (!mounted) return false;
+      final idx = state.indexWhere((d) => d.localId == localId);
+      if (idx == -1) return false;
       return await _uploadDraft(state[idx]);
     } finally {
       _isSyncing = false;
@@ -105,24 +107,25 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
     if (_userId == null || _isSyncing) {
       return (synced: 0, failed: 0);
     }
-    await ensureLoaded();
-    if (state.isEmpty) {
-      return (synced: 0, failed: 0);
-    }
-
     _isSyncing = true;
     var synced = 0;
     var failed = 0;
     try {
+      await ensureLoaded();
+      if (!mounted || state.isEmpty) {
+        return (synced: 0, failed: 0);
+      }
       final snapshot = List<OfflineInvoiceDraft>.from(state);
       for (final draft in snapshot) {
+        if (!mounted) break;
         final ok = await _uploadDraft(draft);
         if (ok) {
           synced++;
         } else {
           failed++;
-          // إذا كان السبب انقطاع الإنترنت، نتوقف عن محاولة البقية
-          final updated = state.where((d) => d.localId == draft.localId).firstOrNull;
+          if (!mounted) break;
+          final updated =
+              state.where((d) => d.localId == draft.localId).firstOrNull;
           if (updated?.lastError == 'لا يوجد نت، حاول مرة أخرى') {
             break;
           }
@@ -147,28 +150,44 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
           )
           .toList();
 
-      final invoiceId = await sales.saveInvoice(
-        shopId: draft.shopId,
-        routeId: draft.routeId,
-        discount: draft.discount,
-        paymentStatus: draft.paymentStatus,
-        paidAmount: draft.paidAmount,
-        notes: draft.notes,
-        items: apiItems,
-      );
+      // إذا تم إنشاء الفاتورة على السيرفر سابقاً وفشل الاعتماد فقط، لا ننشئ فاتورة مكررة
+      var invoiceId = draft.serverInvoiceId;
+      if (invoiceId == null || invoiceId.isEmpty) {
+        invoiceId = await sales.saveInvoice(
+          shopId: draft.shopId,
+          routeId: draft.routeId,
+          discount: draft.discount,
+          paymentStatus: draft.paymentStatus,
+          paidAmount: draft.paidAmount,
+          notes: draft.notes,
+          adminNote: draft.adminNote,
+          currency: draft.currency,
+          exchangeRate: draft.exchangeRate,
+          items: apiItems,
+        );
+        await _updateDraft(
+          draft.localId,
+          (d) => d.copyWith(serverInvoiceId: invoiceId, clearError: true),
+        );
+      }
 
       if (draft.thenApprove) {
         await sales.approveInvoice(invoiceId);
       }
 
       await removeDraft(draft.localId);
-      if (_userId != null) {
-        _ref.invalidate(myInvoicesProvider(_userId));
+      if (mounted) {
+        if (_userId != null) {
+          _ref.invalidate(myInvoicesProvider(_userId));
+        }
+        _ref.invalidate(myContextProvider);
       }
-      _ref.invalidate(myContextProvider);
       return true;
     } catch (e) {
-      await _setDraftError(draft.localId, describeError(e));
+      await _updateDraft(
+        draft.localId,
+        (d) => d.copyWith(lastError: describeError(e)),
+      );
       return false;
     }
   }

@@ -21,6 +21,10 @@ class OfflineInvoiceDraft {
     required this.items,
     required this.createdAt,
     this.notes,
+    this.adminNote,
+    this.currency = 'USD',
+    this.exchangeRate,
+    this.serverInvoiceId,
     this.lastError,
   });
 
@@ -33,6 +37,10 @@ class OfflineInvoiceDraft {
   final String paymentStatus;
   final double paidAmount;
   final String? notes;
+  final String? adminNote;
+  final String currency;
+  final double? exchangeRate;
+  final String? serverInvoiceId;
   final bool thenApprove;
   final List<Map<String, dynamic>> items;
   final DateTime createdAt;
@@ -53,7 +61,11 @@ class OfflineInvoiceDraft {
         (sum, item) => sum + ((item['quantity'] as num?)?.toInt() ?? 0),
       );
 
-  OfflineInvoiceDraft copyWith({String? lastError, bool clearError = false}) {
+  OfflineInvoiceDraft copyWith({
+    String? serverInvoiceId,
+    String? lastError,
+    bool clearError = false,
+  }) {
     return OfflineInvoiceDraft(
       localId: localId,
       userId: userId,
@@ -64,6 +76,10 @@ class OfflineInvoiceDraft {
       paymentStatus: paymentStatus,
       paidAmount: paidAmount,
       notes: notes,
+      adminNote: adminNote,
+      currency: currency,
+      exchangeRate: exchangeRate,
+      serverInvoiceId: serverInvoiceId ?? this.serverInvoiceId,
       thenApprove: thenApprove,
       items: items,
       createdAt: createdAt,
@@ -81,6 +97,10 @@ class OfflineInvoiceDraft {
         'payment_status': paymentStatus,
         'paid_amount': paidAmount,
         'notes': notes,
+        'admin_note': adminNote,
+        'currency': currency,
+        'exchange_rate': exchangeRate,
+        'server_invoice_id': serverInvoiceId,
         'then_approve': thenApprove,
         'items': items,
         'created_at': createdAt.toIso8601String(),
@@ -99,6 +119,10 @@ class OfflineInvoiceDraft {
       paymentStatus: (json['payment_status'] as String?) ?? 'unpaid',
       paidAmount: (json['paid_amount'] as num?)?.toDouble() ?? 0,
       notes: json['notes'] as String?,
+      adminNote: json['admin_note'] as String?,
+      currency: (json['currency'] as String?) ?? 'USD',
+      exchangeRate: (json['exchange_rate'] as num?)?.toDouble(),
+      serverInvoiceId: json['server_invoice_id'] as String?,
       thenApprove: (json['then_approve'] as bool?) ?? true,
       items: rawItems
           .map((e) => Map<String, dynamic>.from(e as Map))
@@ -156,6 +180,18 @@ class OfflineInvoiceService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_profileCacheKey);
     await prefs.remove(_myContextCacheKey);
+    await prefs.remove(_shopsCacheKey);
+    final dynamicKeys = prefs
+        .getKeys()
+        .where(
+          (k) =>
+              k.startsWith(_stockCachePrefix) ||
+              k.startsWith(_routeCachePrefix),
+        )
+        .toList();
+    for (final k in dynamicKeys) {
+      await prefs.remove(k);
+    }
   }
 
   Future<void> cacheMyContext(MyContext ctx) async {
@@ -232,9 +268,17 @@ class OfflineInvoiceService {
     if (raw == null || raw.isEmpty) return const [];
     try {
       final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((e) => OfflineInvoiceDraft.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
+      final parsed = <OfflineInvoiceDraft>[];
+      for (final item in list) {
+        try {
+          parsed.add(
+            OfflineInvoiceDraft.fromJson(Map<String, dynamic>.from(item as Map)),
+          );
+        } catch (_) {
+          // تجاهل عنصر تالف واحد دون فقدان بقية المسودات
+        }
+      }
+      return parsed;
     } catch (_) {
       return const [];
     }
@@ -255,9 +299,13 @@ class OfflineInvoiceService {
             'name': s.name,
             'phone': s.phone,
             'address': s.address,
+            'area': s.area,
             'latitude': s.latitude,
             'longitude': s.longitude,
             'previous_debt': s.previousDebt,
+            'discount_type': s.discountType,
+            'discount_value': s.discountValue,
+            'discount_note': s.discountNote,
             'line_id': s.lineId,
           },
         )
@@ -302,7 +350,11 @@ class OfflineInvoiceService {
                   ? r.imageUrl
                   : null,
               'model_3d_url': r.model3dUrl,
-              'min_stock_alert': r.minStock,
+              'min_stock': r.minStock,
+              'min_order_qty': r.minOrderQty,
+              'is_series': r.isSeries,
+              'series_models': r.seriesModels,
+              'series_step_qty': r.seriesStepQty,
               'default_price': r.defaultPrice,
               'discount_price': r.discountPrice,
             },

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -33,11 +34,24 @@ class ProductsPage extends ConsumerStatefulWidget {
 
 class _ProductsPageState extends ConsumerState<ProductsPage> {
   final _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
   String _query = '';
   bool _onlyActive = false;
 
+  void _onSearchChanged(String v) {
+    _searchDebounce?.cancel();
+    if (v.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (mounted && _query != v) setState(() => _query = v);
+    });
+  }
+
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -65,8 +79,8 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: AppSearchField(
               controller: _searchCtrl,
-              hintText: 'ابحث بالاسم أو الرمز أو الباركود...',
-              onChanged: (v) => setState(() => _query = v),
+              hintText: 'ابحث بالاسم أو الرمز أو الباركود',
+              onChanged: _onSearchChanged,
               suffixWidget: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -381,12 +395,22 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   Product? _duplicateBarcodeProduct;
   Product? _duplicateSkuProduct;
   List<String> _existingCategories = [];
+  bool _wasNameEmpty = true;
+
+  void _onNameChanged() {
+    final nowEmpty = _name.text.trim().isEmpty;
+    if (nowEmpty != _wasNameEmpty) {
+      _wasNameEmpty = nowEmpty;
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _imageUrl = widget.product?.imageUrl;
-    _name.addListener(() => setState(() {}));
+    _wasNameEmpty = _name.text.trim().isEmpty;
+    _name.addListener(_onNameChanged);
     _barcode.addListener(_checkBarcodeDuplicate);
     _sku.addListener(_checkSkuDuplicate);
 
@@ -402,6 +426,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
 
   @override
   void dispose() {
+    _name.removeListener(_onNameChanged);
     _name.dispose();
     _barcode.dispose();
     _sku.dispose();
@@ -414,6 +439,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     _seriesStepQty.dispose();
     _seriesModelCtrl.dispose();
     _urlCtrl.dispose();
+    _model3dCtrl.dispose();
     super.dispose();
   }
 
