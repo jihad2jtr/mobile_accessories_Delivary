@@ -93,7 +93,9 @@ void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
         reverseCurve: Curves.easeOutCubic,
       );
       return ScaleTransition(
-        alignment: AlignmentDirectional.topStart,
+        alignment: AlignmentDirectional.topStart.resolve(
+          Directionality.of(context),
+        ),
         scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
         child: FadeTransition(opacity: curved, child: child),
       );
@@ -493,9 +495,9 @@ class _CustomerBottomBar extends ConsumerWidget {
         0;
 
     final cartSummary = ref.watch(customerCartSummaryProvider);
-    final cartCount =
-        cartSummary?.totalUnits ??
-        ref.watch(customerCartProvider.select((c) => c.totalRawUnits));
+    final int cartCount = cartSummary != null
+        ? cartSummary.totalUnits
+        : ref.watch(customerCartProvider.select((c) => c.totalRawUnits));
 
     return Container(
       decoration: BoxDecoration(
