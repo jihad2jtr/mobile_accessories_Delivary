@@ -139,7 +139,7 @@ void main() {
 
       expect(find.text('أكسسوارات'), findsOneWidget);
       expect(find.text('أسعار الجوالات'), findsNothing);
-      expect(find.text('اكسسوارات '), findsWidgets);
+      expect(find.text('اكسسوارات'), findsWidgets);
     },
   );
 
