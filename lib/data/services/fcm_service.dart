@@ -46,6 +46,28 @@ class FcmService {
   bool _listenersAttached = false;
   Future<void>? _initializing;
   RealtimeChannel? _realtimeChannel;
+  final Map<String, DateTime> _recentShownKeys = {};
+
+  bool _shouldSkipDuplicate(String key) {
+    final now = DateTime.now();
+    _recentShownKeys.removeWhere(
+      (_, ts) => now.difference(ts) > const Duration(seconds: 8),
+    );
+    if (_recentShownKeys.containsKey(key)) return true;
+    _recentShownKeys[key] = now;
+    return false;
+  }
+
+  String _dedupKey({
+    String? notificationId,
+    required String type,
+    required String title,
+    required String body,
+  }) {
+    final cleanId = notificationId?.trim() ?? '';
+    if (cleanId.isNotEmpty) return 'id:$cleanId';
+    return 'sig:$type|${title.trim()}|${body.trim()}';
+  }
 
   /// تهيئة إشعارات فايربيس وقنوات أندرويد وربطها بالتنبيهات.
   /// تُمنع التشغيلات المتوازية وتُسمح بإعادة المحاولة بعد الفشل.
@@ -127,23 +149,40 @@ class FcmService {
       final android = message.notification?.android;
 
       if (notification != null && !kIsWeb) {
-        final imgUrl =
-            android?.imageUrl ??
-            (message.data['image_url']?.toString().trim());
-        showLocalNotification(
-          id: notification.hashCode,
-          title: notification.title ?? 'تنبيه جديد',
-          body: notification.body ?? '',
-          payload: jsonEncode(message.data),
-          icon: android?.smallIcon,
-          imageUrl: (imgUrl?.isEmpty ?? true) ? null : imgUrl,
+        final title = notification.title ?? 'تنبيه جديد';
+        final body = notification.body ?? '';
+        final type = (message.data['type']?.toString()) ?? 'info';
+        final notifIdStr = message.data['notification_id']?.toString();
+        final dedupKey = _dedupKey(
+          notificationId: notifIdStr,
+          type: type,
+          title: title,
+          body: body,
         );
+
+        if (!_shouldSkipDuplicate(dedupKey)) {
+          final imgUrl =
+              android?.imageUrl ??
+              (message.data['image_url']?.toString().trim());
+          final localId = int.tryParse(notifIdStr ?? '') ?? notification.hashCode;
+          showLocalNotification(
+            id: localId,
+            title: title,
+            body: body,
+            payload: jsonEncode(message.data),
+            icon: android?.smallIcon,
+            imageUrl: (imgUrl?.isEmpty ?? true) ? null : imgUrl,
+          );
+        }
 
         _ref.invalidate(notificationsProvider);
         _ref.invalidate(unreadNotificationsProvider);
-        if (message.data['type'] == 'chat') {
+        if (type == 'chat') {
           _ref.invalidate(chatConversationsProvider);
           _ref.invalidate(unreadChatCountProvider);
+        } else if (type == 'invoice_tracking') {
+          _ref.invalidate(invoiceRequestsProvider);
+          _ref.invalidate(trackingEventsProvider);
         }
       }
     });
@@ -192,8 +231,8 @@ class FcmService {
               final recipientId = record['recipient_id'] as String?;
 
               bool shouldNotify = false;
-              if (recipientId != null && recipientId == profile?.id) {
-                shouldNotify = true;
+              if (recipientId != null) {
+                shouldNotify = recipientId == profile?.id;
               } else if (targetRole == 'all') {
                 shouldNotify = true;
               } else if (targetRole == 'admin' && (profile?.isAdmin ?? false)) {
@@ -216,24 +255,33 @@ class FcmService {
                     ? Map<String, dynamic>.from(record['data'] as Map)
                     : <String, dynamic>{};
                 final type = (record['type'] as String?) ?? 'info';
-                final imgUrl =
-                    (record['image_url'] as String?) ??
-                    (dataMap['image_url'] as String?);
-                final payloadJson = jsonEncode({
-                  'type': type,
-                  'notification_id': id,
-                  ...dataMap,
-                });
-
-                showLocalNotification(
-                  id: id,
+                final dedupKey = _dedupKey(
+                  notificationId: record['id']?.toString(),
+                  type: type,
                   title: title,
                   body: body,
-                  payload: payloadJson,
-                  imageUrl: (imgUrl?.trim().isEmpty ?? true)
-                      ? null
-                      : imgUrl!.trim(),
                 );
+
+                if (!_shouldSkipDuplicate(dedupKey)) {
+                  final imgUrl =
+                      (record['image_url'] as String?) ??
+                      (dataMap['image_url'] as String?);
+                  final payloadJson = jsonEncode({
+                    'type': type,
+                    'notification_id': id,
+                    ...dataMap,
+                  });
+
+                  showLocalNotification(
+                    id: id,
+                    title: title,
+                    body: body,
+                    payload: payloadJson,
+                    imageUrl: (imgUrl?.trim().isEmpty ?? true)
+                        ? null
+                        : imgUrl!.trim(),
+                  );
+                }
 
                 _ref.invalidate(notificationsProvider);
                 _ref.invalidate(unreadNotificationsProvider);

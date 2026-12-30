@@ -79,6 +79,7 @@ create or replace function public.tracking_stage_label(p_stage text)
 returns text
 language sql
 immutable
+set search_path = public
 as $$
   select case p_stage
     when 'received'         then 'تم استلام الطلب'
@@ -640,7 +641,7 @@ begin
     jsonb_build_object(
       'conversation_id', p_conversation_id,
       'message_id', v_msg.id,
-      'message_type', v_type
+      'chat_message_type', v_type
     )
   );
 
@@ -798,7 +799,8 @@ begin
       jsonb_build_object(
         'conversation_id', v_conv.id,
         'message_id', v_new_msg.id,
-        'message_type', v_src.message_type
+        'chat_message_type', v_src.message_type,
+        'forwarded', true
       )
     );
 

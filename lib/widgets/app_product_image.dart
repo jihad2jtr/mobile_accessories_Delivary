@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -6,11 +7,42 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 
+/// كاش ذاكرة محدود (LRU) لصور Base64 المفكوكة لمنع إعادة فك التشفير والوميض في كل build().
+class _Base64ImageCache {
+  static const int _maxEntries = 150;
+  static final LinkedHashMap<String, MemoryImage> _cache =
+      LinkedHashMap<String, MemoryImage>();
+
+  static MemoryImage? getOrDecode(String dataUri) {
+    final existing = _cache.remove(dataUri);
+    if (existing != null) {
+      _cache[dataUri] = existing;
+      return existing;
+    }
+
+    try {
+      final commaIndex = dataUri.indexOf(',');
+      if (commaIndex == -1) return null;
+      final base64Data = dataUri.substring(commaIndex + 1);
+      final Uint8List bytes = base64Decode(base64Data);
+      if (bytes.isEmpty) return null;
+      final provider = MemoryImage(bytes);
+      _cache[dataUri] = provider;
+      if (_cache.length > _maxEntries) {
+        _cache.remove(_cache.keys.first);
+      }
+      return provider;
+    } catch (e) {
+      debugPrint('Error decoding base64 product image: $e');
+      return null;
+    }
+  }
+}
+
 /// ويدجت عرض صورة المنتج:
-/// - يدعم روابط الويب (HTTPS / HTTP)
-/// - يدعم الصور المضمنة بصيغة Base64 Data URI (data:image/...)
-/// - يستخدم كاش للذاكرة والقرص للصور الشبكية
-/// - يظهر بديلاً أنيقاً (Placeholder) في حال عدم توفر الصورة أو حدوث خطأ
+/// - يدعم روابط الويب (HTTPS / HTTP) مع كاش قرص وذاكرة ودون تشويه أبعاد
+/// - يدعم الصور المضمنة بصيغة Base64 Data URI عبر كاش LRU بدون وميض (gaplessPlayback)
+/// - يظهر بديلاً هادئاً (Placeholder) دون مؤشرات تحميل دوّارة تبطئ التمرير
 class AppProductThumbnail extends StatelessWidget {
   const AppProductThumbnail({
     super.key,
@@ -37,61 +69,43 @@ class AppProductThumbnail extends StatelessWidget {
       return _buildPlaceholder();
     }
 
-    // صورة Base64 Data URI
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cachePx = (size * dpr).round().clamp(32, 1200);
+
+    // صورة Base64 Data URI (مع كاش LRU + gaplessPlayback لمنع الوميض تماماً)
     if (url.startsWith('data:image')) {
-      try {
-        final commaIndex = url.indexOf(',');
-        if (commaIndex != -1) {
-          final base64Data = url.substring(commaIndex + 1);
-          final bytes = base64Decode(base64Data);
-          return _buildMemoryImage(context, bytes);
-        }
-      } catch (e) {
-        debugPrint('Error decoding base64 product image: $e');
+      final provider = _Base64ImageCache.getOrDecode(url);
+      if (provider != null) {
+        return _buildFrame(
+          context,
+          child: Image(
+            image: ResizeImage.resizeIfNeeded(cachePx, null, provider),
+            width: size,
+            height: size,
+            fit: fit,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+          ),
+        );
       }
       return _buildPlaceholder();
     }
 
-    // صورة عبر رابط ويب
+    // صورة عبر رابط ويب (memCacheWidth فقط للحفاظ على نسبة العرض للارتفاع)
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: Container(
+      return _buildFrame(
+        context,
+        child: CachedNetworkImage(
+          imageUrl: url,
           width: size,
           height: size,
-          decoration: transparent
-              ? const BoxDecoration(color: AppColors.transparent)
-              : BoxDecoration(
-                  color: color.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(borderRadius),
-                  border: Border.all(
-                    color: AppColors.ofBorder(context).withValues(alpha: 0.8),
-                    width: 0.8,
-                  ),
-                ),
-          child: CachedNetworkImage(
-            imageUrl: url,
-            width: size,
-            height: size,
-            fit: fit,
-            memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                .round(),
-            memCacheHeight: (size * MediaQuery.devicePixelRatioOf(context))
-                .round(),
-            progressIndicatorBuilder: (context, url, progress) {
-              return Center(
-                child: SizedBox(
-                  width: size * 0.4,
-                  height: size * 0.4,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    value: progress.progress,
-                  ),
-                ),
-              );
-            },
-            errorWidget: (context, url, error) => _buildPlaceholder(),
-          ),
+          fit: fit,
+          memCacheWidth: cachePx,
+          fadeInDuration: const Duration(milliseconds: 120),
+          fadeOutDuration: Duration.zero,
+          placeholder: (context, _) => _buildLoadingWell(context),
+          errorWidget: (context, url, error) => _buildPlaceholder(),
         ),
       );
     }
@@ -99,30 +113,35 @@ class AppProductThumbnail extends StatelessWidget {
     return _buildPlaceholder();
   }
 
-  Widget _buildMemoryImage(BuildContext context, Uint8List bytes) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: transparent
-            ? const BoxDecoration(color: AppColors.transparent)
-            : BoxDecoration(
-                color: color.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(borderRadius),
-                border: Border.all(
-                  color: AppColors.ofBorder(context).withValues(alpha: 0.8),
-                  width: 0.8,
-                ),
-              ),
-        child: Image.memory(
-          bytes,
-          width: size,
-          height: size,
-          fit: fit,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+  Widget _buildFrame(BuildContext context, {required Widget child}) {
+    final radius = BorderRadius.circular(borderRadius);
+    if (transparent) {
+      return ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(width: size, height: size, child: child),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.ofSurfaceSubtle(context),
+        borderRadius: radius,
+        border: Border.all(
+          color: AppColors.ofBorder(context).withValues(alpha: 0.8),
+          width: 0.8,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+
+  Widget _buildLoadingWell(BuildContext context) {
+    return ColoredBox(
+      color: transparent
+          ? AppColors.ofSurfaceSubtle(context).withValues(alpha: 0.45)
+          : AppColors.ofSurfaceSubtle(context),
     );
   }
 
@@ -136,18 +155,18 @@ class AppProductThumbnail extends StatelessWidget {
               borderRadius: BorderRadius.circular(borderRadius),
             )
           : BoxDecoration(
-              color: color.withValues(alpha: 0.1),
+              color: color.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(borderRadius),
               border: Border.all(
-                color: color.withValues(alpha: 0.25),
+                color: color.withValues(alpha: 0.22),
                 width: 0.8,
               ),
             ),
       child: Center(
         child: Icon(
           Icons.inventory_2_outlined,
-          color: color.withValues(alpha: 0.7),
-          size: size * 0.5,
+          color: color.withValues(alpha: 0.65),
+          size: (size * 0.46).clamp(14.0, 44.0),
         ),
       ),
     );

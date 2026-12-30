@@ -119,26 +119,48 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void _subscribeRealtime() {
     try {
       final client = ref.read(supabaseClientProvider);
+      final filter = PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'conversation_id',
+        value: widget.conversationId,
+      );
       _channel = client
           .channel(
             'chat_room_${widget.conversationId}_${DateTime.now().millisecondsSinceEpoch}',
           )
           .onPostgresChanges(
-            event: PostgresChangeEvent.all,
+            event: PostgresChangeEvent.insert,
             schema: 'public',
             table: 'chat_messages',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'conversation_id',
-              value: widget.conversationId,
-            ),
-            callback: (_) {
+            filter: filter,
+            callback: (payload) {
+              if (!mounted) return;
               ref.invalidate(chatMessagesProvider(widget.conversationId));
               ref.invalidate(
                 chatConversationDetailProvider(widget.conversationId),
               );
-              _markRead();
-              _scrollToBottom();
+              final myId = ref.read(currentProfileProvider)?.id;
+              final senderId = payload.newRecord['sender_id']?.toString();
+              if (senderId != null && senderId != myId) {
+                _markRead();
+              }
+              final isNearBottom = !_scrollCtrl.hasClients ||
+                  (_scrollCtrl.position.maxScrollExtent - _scrollCtrl.offset) <
+                      200;
+              if (isNearBottom || senderId == myId) {
+                _scrollToBottom();
+              }
+            },
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'chat_messages',
+            filter: filter,
+            callback: (_) {
+              if (!mounted) return;
+              // تحديث علامات القراءة فقط دون إعادة استدعاء _markRead أو سحب التمرير للأسفل
+              ref.invalidate(chatMessagesProvider(widget.conversationId));
             },
           )
           .subscribe();

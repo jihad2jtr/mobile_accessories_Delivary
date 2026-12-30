@@ -92,10 +92,14 @@ class ProductImageService {
     }
   }
 
+  /// دالة مساعدة لتشغيل ضغط الصورة على Isolate مستقل عبر compute()
+  static (Uint8List bytes, bool isPng) _compressInIsolate(Uint8List rawBytes) =>
+      compressImage(rawBytes);
+
   /// معالجة ورفع صورة المنتج إلى Supabase Storage مع توفير بديل تلقائي Base64 في حال عدم إنشاء الوعاء
   Future<String> processAndUploadImage(Uint8List rawBytes) async {
-    // 1) ضغط ومعالجة الصورة أولاً مع مراعاة صيغة PNG والشفافية
-    final (compressedBytes, isPng) = compressImage(rawBytes);
+    // 1) ضغط ومعالجة الصورة على خيط خلفي لمنع تجميد واجهة المستخدم
+    final (compressedBytes, isPng) = await compute(_compressInIsolate, rawBytes);
     final ext = isPng ? 'png' : 'jpg';
     final contentType = isPng ? 'image/png' : 'image/jpeg';
 

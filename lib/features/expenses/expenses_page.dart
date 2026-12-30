@@ -44,7 +44,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final now = DateTime.now();
     return switch (_dateRange) {
       'today' => DateTime(now.year, now.month, now.day, 23, 59, 59),
-      'week' => now,
+      'week' => DateTime(now.year, now.month, now.day, 23, 59, 59),
       'month' => DateTime(now.year, now.month + 1, 0, 23, 59, 59),
       _ => null,
     };

@@ -99,11 +99,11 @@ class ChatRepository {
     // إرسال إشعار Push فوري
     try {
       final preview = switch (msg.messageType) {
-        ChatMessageType.image => msg.body ?? '📷 صورة',
+        ChatMessageType.image => msg.body ?? 'صورة',
         ChatMessageType.invoice =>
-          '🧾 ${msg.invoiceSnapshot?.referenceLabel ?? 'فاتورة'}${msg.body != null ? ' — ${msg.body}' : ''}',
+          '${msg.invoiceSnapshot?.referenceLabel ?? 'فاتورة'}${msg.body != null ? ' — ${msg.body}' : ''}',
         ChatMessageType.invoiceRequest =>
-          '🧾 ${msg.invoiceSnapshot?.referenceLabel ?? 'طلب فاتورة'}${msg.body != null ? ' — ${msg.body}' : ''}',
+          '${msg.invoiceSnapshot?.referenceLabel ?? 'طلب فاتورة'}${msg.body != null ? ' — ${msg.body}' : ''}',
         _ => msg.body ?? '',
       };
 
@@ -121,7 +121,7 @@ class ChatRepository {
             'data': {
               'conversation_id': conversationId,
               'message_id': msg.id,
-              'message_type': msg.messageType.db,
+              'chat_message_type': msg.messageType.db,
             },
           },
         },

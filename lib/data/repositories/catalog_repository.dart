@@ -36,24 +36,30 @@ class CatalogRepository {
     final clean = barcode.trim();
     if (clean.isEmpty) return null;
     try {
-      final rows = await _client.from('products').select().eq('barcode', clean);
+      final rows = await _client
+          .from('products')
+          .select()
+          .ilike('barcode', clean)
+          .limit(5);
       for (final r in rows) {
         final p = Product.fromJson(r);
         if (excludeId != null && p.id == excludeId) continue;
-        return p;
+        if (p.barcode?.trim().toLowerCase() == clean.toLowerCase()) {
+          return p;
+        }
       }
+      return null;
     } catch (_) {
-      // في حال لم يكن عمود barcode موجوداً بعد في جدول قاعدة البيانات
-    }
-    // فحص إضافي عبر قائمة المنتجات النشطة للتأكد من عدم التكرار
-    final all = await listProducts();
-    for (final p in all) {
-      if (excludeId != null && p.id == excludeId) continue;
-      if (p.barcode?.trim().toLowerCase() == clean.toLowerCase()) {
-        return p;
+      // احتياطي فقط إذا تعذّر الاستعلام المباشر على عمود barcode
+      final all = await listProducts();
+      for (final p in all) {
+        if (excludeId != null && p.id == excludeId) continue;
+        if (p.barcode?.trim().toLowerCase() == clean.toLowerCase()) {
+          return p;
+        }
       }
+      return null;
     }
-    return null;
   }
 
   /// البحث عن منتج بواسطة رمز المنتج SKU (للتحقق من التكرار)
@@ -61,21 +67,29 @@ class CatalogRepository {
     final clean = sku.trim();
     if (clean.isEmpty) return null;
     try {
-      final rows = await _client.from('products').select().eq('sku', clean);
+      final rows = await _client
+          .from('products')
+          .select()
+          .ilike('sku', clean)
+          .limit(5);
       for (final r in rows) {
         final p = Product.fromJson(r);
         if (excludeId != null && p.id == excludeId) continue;
-        return p;
+        if (p.sku?.trim().toLowerCase() == clean.toLowerCase()) {
+          return p;
+        }
       }
-    } catch (_) {}
-    final all = await listProducts();
-    for (final p in all) {
-      if (excludeId != null && p.id == excludeId) continue;
-      if (p.sku?.trim().toLowerCase() == clean.toLowerCase()) {
-        return p;
+      return null;
+    } catch (_) {
+      final all = await listProducts();
+      for (final p in all) {
+        if (excludeId != null && p.id == excludeId) continue;
+        if (p.sku?.trim().toLowerCase() == clean.toLowerCase()) {
+          return p;
+        }
       }
+      return null;
     }
-    return null;
   }
 
   Future<Product> createProduct(Product product, String ownerId) async {
@@ -482,7 +496,7 @@ class CatalogRepository {
       'title': title,
       'body': body,
       'data': {
-        if (offerId != null) 'offer_id': offerId,
+        'offer_id': ?offerId,
       },
     });
     try {

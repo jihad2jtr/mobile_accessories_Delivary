@@ -1,13 +1,14 @@
 // Supabase Edge Function: send-push-notification
-// تُستدعى عبر Database Webhook عند INSERT على جدول public.notifications
+// تُستدعى عبر التطبيق (بجلسة مستخدم معتمدة) أو عبر Database Webhook (pg_net)
 // المتغيرات المطلوبة في Supabase Edge Function Secrets:
 //   FIREBASE_SERVICE_ACCOUNT = محتوى ملف Service Account JSON من Firebase Console
+//   PUSH_WEBHOOK_SECRET      = مفتاح سري مشترك مع pg_net/Vault للـ Database Trigger
 // (تتوفر SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY تلقائياً داخل Supabase Edge Functions)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 interface NotificationRecord {
-  id?: number;
+  id?: number | string;
   target_role?: string;
   recipient_id?: string | null;
   type?: string;
@@ -15,6 +16,60 @@ interface NotificationRecord {
   body?: string | null;
   image_url?: string | null;
   data?: Record<string, unknown>;
+}
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-push-webhook-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const FCM_RESERVED_EXACT_KEYS = new Set([
+  "from",
+  "notification",
+  "collapse_key",
+  "message_type",
+]);
+
+function isFcmReservedKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return (
+    FCM_RESERVED_EXACT_KEYS.has(lower) ||
+    lower.startsWith("google.") ||
+    lower.startsWith("gcm.")
+  );
+}
+
+function sanitizeFcmData(
+  record: NotificationRecord,
+  imageUrl: string | null,
+): Record<string, string> {
+  const notifId =
+    record.id ??
+    (record.data && record.data["notification_id"] != null
+      ? record.data["notification_id"]
+      : "");
+
+  const stringData: Record<string, string> = {
+    type: String(record.type ?? "info"),
+    notification_id: String(notifId ?? ""),
+  };
+  if (imageUrl) {
+    stringData["image_url"] = imageUrl;
+  }
+
+  if (record.data && typeof record.data === "object") {
+    for (const [rawKey, v] of Object.entries(record.data)) {
+      if (v === null || v === undefined) continue;
+      // إعادة تسمية المفتاح المحجوز message_type تلقائياً لدعم النسخ القديمة من التطبيق
+      const key =
+        rawKey.toLowerCase() === "message_type" ? "chat_message_type" : rawKey;
+      if (isFcmReservedKey(key)) continue;
+      stringData[key] = typeof v === "object" ? JSON.stringify(v) : String(v);
+    }
+  }
+  return stringData;
 }
 
 function base64UrlEncode(input: Uint8Array | string): string {
@@ -82,16 +137,102 @@ async function getGoogleAccessToken(serviceAccount: {
   return tokenJson.access_token;
 }
 
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
+function isUnregisteredFcmError(fcmJson: unknown): boolean {
+  if (!fcmJson || typeof fcmJson !== "object") return false;
+  const err = (fcmJson as Record<string, unknown>).error;
+  if (!err || typeof err !== "object") return false;
+  const errObj = err as Record<string, unknown>;
+  if (errObj.status === "NOT_FOUND") return true;
+  if (Array.isArray(errObj.details)) {
+    return errObj.details.some(
+      (d) =>
+        d &&
+        typeof d === "object" &&
+        (d as Record<string, unknown>).errorCode === "UNREGISTERED",
+    );
+  }
+  return false;
+}
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS_HEADERS });
+  }
+
   try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
+
+    // 1) التحقق من الهوية: إما عبر سر الـ Webhook الداخلي أو جلسة مستخدم معتمدة
+    const webhookSecret = Deno.env.get("PUSH_WEBHOOK_SECRET");
+    const reqSecret = req.headers.get("x-push-webhook-secret");
+    const isInternalWebhook =
+      Boolean(webhookSecret) &&
+      Boolean(reqSecret) &&
+      reqSecret === webhookSecret;
+
+    let callerRole: string | null = null;
+    if (!isInternalWebhook) {
+      const authHeader = req.headers.get("authorization") ?? "";
+      const token = authHeader.toLowerCase().startsWith("bearer ")
+        ? authHeader.slice(7).trim()
+        : "";
+      if (!token) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+
+      if (token === serviceRoleKey) {
+        callerRole = "service_role";
+      } else {
+        const { data: userRes, error: authErr } =
+          await supabase.auth.getUser(token);
+        if (authErr || !userRes?.user) {
+          return jsonResponse({ error: "Invalid session token" }, 401);
+        }
+        const { data: callerProfile } = await supabase
+          .from("profiles")
+          .select("role, is_active, is_banned")
+          .eq("id", userRes.user.id)
+          .maybeSingle();
+
+        if (
+          !callerProfile ||
+          callerProfile.is_active === false ||
+          callerProfile.is_banned === true
+        ) {
+          return jsonResponse({ error: "Forbidden account" }, 403);
+        }
+        callerRole = callerProfile.role as string;
+      }
+    }
+
     const body = await req.json();
     const record: NotificationRecord = body.record ?? body;
 
+    // حماية ضد إرسال العميل لإشعارات جماعية أو لعملاء آخرين
+    if (callerRole === "customer") {
+      const targetRole = String(record.target_role ?? "");
+      if (targetRole !== "admin" && targetRole !== "distributor") {
+        return jsonResponse(
+          { error: "Customers may only notify admins or distributors" },
+          403,
+        );
+      }
+    }
+
     const saRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
     if (!saRaw) {
-      return new Response(
-        JSON.stringify({ error: "Missing FIREBASE_SERVICE_ACCOUNT secret" }),
-        { status: 500 },
+      return jsonResponse(
+        { error: "Missing FIREBASE_SERVICE_ACCOUNT secret" },
+        500,
       );
     }
     const sa = JSON.parse(saRaw);
@@ -100,10 +241,6 @@ Deno.serve(async (req) => {
     let targetTopic: string | null = null;
 
     if (record.recipient_id) {
-      const supabase = createClient(
-        Deno.env.get("SUPABASE_URL")!,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      );
       const { data: profile } = await supabase
         .from("profiles")
         .select("fcm_token")
@@ -112,9 +249,9 @@ Deno.serve(async (req) => {
 
       targetToken = profile?.fcm_token ?? null;
       if (!targetToken) {
-        return new Response(
-          JSON.stringify({ skipped: true, reason: "No fcm_token for user" }),
-          { status: 200 },
+        return jsonResponse(
+          { skipped: true, reason: "No fcm_token for user" },
+          200,
         );
       }
     } else {
@@ -143,18 +280,7 @@ Deno.serve(async (req) => {
         : "") ||
       null;
 
-    const stringData: Record<string, string> = {
-      type: String(record.type ?? "info"),
-      notification_id: String(record.id ?? ""),
-    };
-    if (imageUrl) {
-      stringData["image_url"] = imageUrl;
-    }
-    if (record.data && typeof record.data === "object") {
-      for (const [k, v] of Object.entries(record.data)) {
-        if (v !== null && v !== undefined) stringData[k] = String(v);
-      }
-    }
+    const stringData = sanitizeFcmData(record, imageUrl);
 
     const notificationPayload: Record<string, string> = {
       title: record.title ?? "تنبيه جديد",
@@ -196,14 +322,38 @@ Deno.serve(async (req) => {
     });
     const fcmJson = await fcmRes.json();
 
-    return new Response(JSON.stringify({ ok: fcmRes.ok, fcm: fcmJson }), {
-      status: fcmRes.ok ? 200 : 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    if (!fcmRes.ok) {
+      console.error(
+        `FCM send failed (status=${fcmRes.status}, type=${record.type ?? "info"}, recipient=${record.recipient_id ?? targetTopic}):`,
+        JSON.stringify(fcmJson),
+      );
+
+      // تنظيف الرموز المنتهية/المحذوفة تلقائياً بدلاً من إرجاع 500
+      if (record.recipient_id && isUnregisteredFcmError(fcmJson)) {
+        await supabase
+          .from("profiles")
+          .update({ fcm_token: null })
+          .eq("id", record.recipient_id)
+          .eq("fcm_token", targetToken);
+
+        return jsonResponse(
+          {
+            ok: false,
+            skipped: true,
+            reason: "Stale FCM token cleared",
+            fcm: fcmJson,
+          },
+          200,
+        );
+      }
+    }
+
+    return jsonResponse(
+      { ok: fcmRes.ok, fcm: fcmJson },
+      fcmRes.ok ? 200 : 500,
+    );
   } catch (e) {
-    return new Response(JSON.stringify({ error: String(e) }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    console.error("send-push-notification unhandled error:", e);
+    return jsonResponse({ error: String(e) }, 500);
   }
 });

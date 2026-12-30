@@ -297,7 +297,10 @@ class OfflineInvoiceService {
               'barcode': r.barcode,
               'category': r.category,
               'description': r.description,
-              'image_url': r.imageUrl,
+              'image_url': (r.imageUrl != null &&
+                      !r.imageUrl!.trimLeft().startsWith('data:image'))
+                  ? r.imageUrl
+                  : null,
               'model_3d_url': r.model3dUrl,
               'min_stock_alert': r.minStock,
               'default_price': r.defaultPrice,
