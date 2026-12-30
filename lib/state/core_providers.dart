@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/catalog_repository.dart';
+import '../data/repositories/chat_repository.dart';
 import '../data/repositories/expense_repository.dart';
 import '../data/repositories/fleet_repository.dart';
 import '../data/repositories/sales_repository.dart';
@@ -36,6 +37,10 @@ final salesRepositoryProvider = Provider<SalesRepository>(
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
   (ref) => ExpenseRepository(ref.watch(supabaseClientProvider)),
+);
+
+final chatRepositoryProvider = Provider<ChatRepository>(
+  (ref) => ChatRepository(ref.watch(supabaseClientProvider)),
 );
 
 // ---------------- الخدمات ----------------

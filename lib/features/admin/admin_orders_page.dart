@@ -15,6 +15,7 @@ import '../../widgets/app_widgets.dart';
 import '../invoices/invoice_preview_dialog.dart';
 import '../invoices/invoice_widgets.dart';
 import '../shell/app_shell.dart';
+import '../tracking/order_tracking_widgets.dart';
 
 enum _AdminOrderTab { pending, all, customerRequests }
 
@@ -371,6 +372,8 @@ class _AdminRequestCardState extends ConsumerState<_AdminRequestCard> {
             ),
           ],
           const Divider(height: 16),
+          OrderTrackingMiniBar(stage: req.trackingStage),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -381,12 +384,64 @@ class _AdminRequestCardState extends ConsumerState<_AdminRequestCard> {
                   color: AppColors.ofMuted(context),
                 ),
               ),
-              Text(
-                'الإجمالي: ${Fmt.money(req.estimatedTotal)}',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (req.discountAmount > 0)
+                    Text(
+                      'حسم: -${Fmt.money(req.discountAmount)}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ofSuccess(context),
+                      ),
+                    ),
+                  Text(
+                    'الإجمالي: ${Fmt.money(req.netEstimatedTotal)}',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => showUpdateTrackingStageSheet(
+                            context,
+                            ref,
+                            currentStage: req.trackingStage,
+                            requestId: req.id,
+                            invoiceId: req.invoiceId,
+                            titleLabel: req.shopName ?? 'الطلب',
+                          ),
+                  icon: const Icon(Icons.timeline_rounded, size: 16),
+                  label: const Text('تحديث التتبع'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final uri = Uri(
+                      path: '/track-order',
+                      queryParameters: {
+                        'requestId': req.id,
+                        if (req.invoiceId != null) 'invoiceId': req.invoiceId!,
+                      },
+                    ).toString();
+                    context.push(uri);
+                  },
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                  label: const Text('عرض السجل'),
                 ),
               ),
             ],

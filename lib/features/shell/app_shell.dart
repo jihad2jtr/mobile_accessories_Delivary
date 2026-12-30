@@ -482,6 +482,8 @@ class _CustomerBottomBar extends ConsumerWidget {
     final isHome = location == '/customer-home';
     final isRequests = location == '/customer-requests';
     final isCart = location == '/customer-cart';
+    final isChat = location == '/customer-chat' || location.startsWith('/chat/');
+    final unreadChat = ref.watch(unreadChatCountProvider(true)).valueOrNull ?? 0;
 
     final pendingCount =
         ref
@@ -533,7 +535,6 @@ class _CustomerBottomBar extends ConsumerWidget {
                         if (!isHome) context.go('/customer-home');
                       },
                     ),
-                    const SizedBox(width: 84),
                     _CustomerNavItem(
                       icon: isRequests
                           ? Icons.receipt_long_rounded
@@ -545,6 +546,33 @@ class _CustomerBottomBar extends ConsumerWidget {
                       onTap: () {
                         HapticFeedback.selectionClick();
                         if (!isRequests) context.go('/customer-requests');
+                      },
+                    ),
+                    const SizedBox(width: 72),
+                    _CustomerNavItem(
+                      icon: isChat
+                          ? Icons.chat_bubble_rounded
+                          : Icons.chat_bubble_outline_rounded,
+                      label: 'المحادثة',
+                      badgeCount: unreadChat,
+                      badgeColor: CustomerColors.danger,
+                      isSelected: isChat,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (!isChat) context.push('/customer-chat');
+                      },
+                    ),
+                    _CustomerNavItem(
+                      icon: location == '/notifications'
+                          ? Icons.notifications_rounded
+                          : Icons.notifications_outlined,
+                      label: 'الإشعارات',
+                      isSelected: location == '/notifications',
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (location != '/notifications') {
+                          context.push('/notifications');
+                        }
                       },
                     ),
                   ],
@@ -1264,6 +1292,21 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       onTap: () => _navigate('/customer-cart'),
                     ),
                   ],
+                  if (!isCustomer)
+                    _CompactDrawerTile(
+                      icon: Icons.forum_outlined,
+                      title: 'محادثات العملاء',
+                      badgeText:
+                          (ref.watch(unreadChatCountProvider(false)).valueOrNull ??
+                                  0) >
+                              0
+                          ? '${ref.watch(unreadChatCountProvider(false)).valueOrNull}'
+                          : null,
+                      badgeColor: AppColors.primary,
+                      badgeBgColor: AppColors.primarySoft,
+                      isSelected: location == '/chats',
+                      onTap: () => _navigate('/chats', push: true),
+                    ),
                   if (!homeRoutes.contains('/notifications'))
                     _CompactDrawerTile(
                       icon: Icons.notifications_rounded,
@@ -1959,6 +2002,19 @@ class _CustomerDropdownMenuCard extends ConsumerWidget {
                     badgeColor: CustomerColors.brandOrange,
                     isSelected: currentLocation == '/customer-cart',
                     onTap: () => onNavigate('/customer-cart'),
+                  ),
+                  _CustomerMenuTile(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: 'محادثة الإدارة',
+                    badgeText:
+                        (ref.watch(unreadChatCountProvider(true)).valueOrNull ??
+                                0) >
+                            0
+                        ? '${ref.watch(unreadChatCountProvider(true)).valueOrNull}'
+                        : null,
+                    badgeColor: CustomerColors.danger,
+                    isSelected: currentLocation == '/customer-chat',
+                    onTap: () => onNavigate('/customer-chat', push: true),
                   ),
                   _CustomerMenuTile(
                     icon: Icons.notifications_rounded,

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:developer' as dev;
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -125,16 +127,24 @@ class FcmService {
       final android = message.notification?.android;
 
       if (notification != null && !kIsWeb) {
+        final imgUrl =
+            android?.imageUrl ??
+            (message.data['image_url']?.toString().trim());
         showLocalNotification(
           id: notification.hashCode,
           title: notification.title ?? 'تنبيه جديد',
           body: notification.body ?? '',
           payload: jsonEncode(message.data),
           icon: android?.smallIcon,
+          imageUrl: (imgUrl?.isEmpty ?? true) ? null : imgUrl,
         );
 
         _ref.invalidate(notificationsProvider);
         _ref.invalidate(unreadNotificationsProvider);
+        if (message.data['type'] == 'chat') {
+          _ref.invalidate(chatConversationsProvider);
+          _ref.invalidate(unreadChatCountProvider);
+        }
       }
     });
 
@@ -202,16 +212,38 @@ class FcmService {
                     DateTime.now().millisecondsSinceEpoch;
                 final title = (record['title'] as String?) ?? 'تنبيه جديد';
                 final body = (record['body'] as String?) ?? '';
+                final dataMap = record['data'] is Map
+                    ? Map<String, dynamic>.from(record['data'] as Map)
+                    : <String, dynamic>{};
+                final type = (record['type'] as String?) ?? 'info';
+                final imgUrl =
+                    (record['image_url'] as String?) ??
+                    (dataMap['image_url'] as String?);
+                final payloadJson = jsonEncode({
+                  'type': type,
+                  'notification_id': id,
+                  ...dataMap,
+                });
 
                 showLocalNotification(
                   id: id,
                   title: title,
                   body: body,
-                  payload: record['type'] as String?,
+                  payload: payloadJson,
+                  imageUrl: (imgUrl?.trim().isEmpty ?? true)
+                      ? null
+                      : imgUrl!.trim(),
                 );
 
                 _ref.invalidate(notificationsProvider);
                 _ref.invalidate(unreadNotificationsProvider);
+                if (type == 'chat') {
+                  _ref.invalidate(chatConversationsProvider);
+                  _ref.invalidate(unreadChatCountProvider);
+                } else if (type == 'invoice_tracking') {
+                  _ref.invalidate(invoiceRequestsProvider);
+                  _ref.invalidate(trackingEventsProvider);
+                }
               }
             },
           )
@@ -221,15 +253,55 @@ class FcmService {
     }
   }
 
-  /// إظهار إشعار محلي منبثق فوري (Heads-up Notification)
+  Future<Uint8List?> _downloadImageBytes(String url) async {
+    if (kIsWeb) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null || (!uri.isScheme('http') && !uri.isScheme('https'))) {
+      return null;
+    }
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final req = await client.getUrl(uri).timeout(const Duration(seconds: 4));
+      final res = await req.close().timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return null;
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in res) {
+        builder.add(chunk);
+        if (builder.length > 4 * 1024 * 1024) return null;
+      }
+      final bytes = builder.takeBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// إظهار إشعار محلي منبثق فوري (Heads-up Notification) مع دعم الصور (BigPicture)
   Future<void> showLocalNotification({
     required int id,
     required String title,
     required String body,
     String? payload,
     String? icon,
+    String? imageUrl,
   }) async {
     try {
+      StyleInformation? styleInfo;
+      if (imageUrl != null && imageUrl.trim().isNotEmpty) {
+        final bytes = await _downloadImageBytes(imageUrl.trim());
+        if (bytes != null) {
+          final bitmap = ByteArrayAndroidBitmap(bytes);
+          styleInfo = BigPictureStyleInformation(
+            bitmap,
+            largeIcon: bitmap,
+            contentTitle: title,
+            summaryText: body,
+          );
+        }
+      }
+
       await _local.show(
         id: id,
         title: title,
@@ -240,6 +312,7 @@ class FcmService {
             _channel.name,
             channelDescription: _channel.description,
             icon: icon ?? '@mipmap/ic_launcher',
+            styleInformation: styleInfo,
             importance: Importance.max,
             priority: Priority.high,
             playSound: true,
@@ -270,7 +343,19 @@ class FcmService {
         }
       }
 
-      if (type == 'invoice_request') {
+      if (type == 'chat' && data['conversation_id'] != null) {
+        router.push('/chat/${data['conversation_id']}');
+        return;
+      } else if (type == 'invoice_tracking') {
+        if (profile?.isCustomer == true) {
+          router.go('/customer-requests');
+          return;
+        }
+        if (data['invoice_id'] != null) {
+          router.push('/invoice/${data['invoice_id']}');
+          return;
+        }
+      } else if (type == 'invoice_request') {
         if (profile?.isAdmin == true) {
           router.go('/orders?tab=requests');
           return;
@@ -353,9 +438,9 @@ class FcmService {
             'title': title,
             'body': body,
             'target_role': targetRole,
-            if (recipientId != null) 'recipient_id': recipientId,
+            'recipient_id': ?recipientId,
             'type': type,
-            if (data != null) 'data': data,
+            'data': ?data,
           },
         },
       );

@@ -7,6 +7,7 @@ import 'package:model_viewer_plus/model_viewer_plus.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/ui_helpers.dart';
 import '../../../data/models/catalog_models.dart';
+import '../../../data/services/pricing_engine.dart';
 import '../../../state/currency_controller.dart';
 import '../../../state/data_providers.dart';
 import '../../../widgets/app_product_image.dart';
@@ -120,7 +121,8 @@ class _CustomerProductDetailPageState
     }
   }
 
-  static const int _seriesModelStep = 10;
+  int get _seriesModelStep =>
+      widget.row.seriesStepQty < 1 ? 1 : widget.row.seriesStepQty;
 
   void _setSeriesModelQty(String model, int value) {
     setState(() {
@@ -133,6 +135,100 @@ class _CustomerProductDetailPageState
         _seriesDraft[model] = snapped;
       }
     });
+  }
+
+  Widget _buildQuantityOffersBox(
+    BuildContext context,
+    VehicleStockRow row,
+    int currentQty,
+  ) {
+    final allQtyOffers =
+        ref.watch(activeProductQuantityOffersProvider).valueOrNull ?? const [];
+    final tiers = allQtyOffers
+        .where((o) => o.isActive && o.productId == row.productId)
+        .toList()
+      ..sort((a, b) => a.minQuantity.compareTo(b.minQuantity));
+    if (tiers.isEmpty) return const SizedBox.shrink();
+
+    final displayCurrency = ref.watch(customerCurrencyProvider);
+    final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: CustomerColors.successBg(context),
+        borderRadius: CustomerRadius.borderSm,
+        border: Border.all(
+          color: CustomerColors.success.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.local_offer_rounded,
+                size: 14,
+                color: CustomerColors.successColor(context),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                'عروض الكمية على هذا المنتج',
+                style: CustomerText.caption(context).copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: CustomerColors.successColor(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 5,
+            children: [
+              for (final tier in tiers)
+                Builder(
+                  builder: (_) {
+                    final achieved = currentQty >= tier.minQuantity;
+                    final eff = tier.applyToPrice(row.effectivePrice);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: achieved
+                            ? CustomerColors.success
+                            : CustomerColors.card(context),
+                        borderRadius: CustomerRadius.borderPill,
+                        border: Border.all(
+                          color: achieved
+                              ? CustomerColors.success
+                              : CustomerColors.border(context),
+                        ),
+                      ),
+                      child: Text(
+                        '${tier.minQuantity}+ قطعة ← ${Fmt.moneyInCurrency(eff, currency: displayCurrency, usdSypRate: usdSypRate)}',
+                        style: TextStyle(
+                          fontFamily: CustomerText.fontFamily,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: achieved
+                              ? Colors.white
+                              : CustomerColors.textPrimary(context),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildSeriesSelectorSection(BuildContext context, VehicleStockRow row) {
@@ -182,7 +278,7 @@ class _CustomerProductDetailPageState
                   borderRadius: CustomerRadius.borderPill,
                 ),
                 child: Text(
-                  'الحد الأدنى: $minQty',
+                  'الحد الأدنى: $minQty · خطوة: +$_seriesModelStep',
                   style: TextStyle(
                     fontFamily: CustomerText.fontFamily,
                     fontSize: 10.5,
@@ -683,6 +779,12 @@ class _CustomerProductDetailPageState
                           if (_isSeriesProduct)
                             _buildSeriesSelectorSection(context, row),
 
+                          _buildQuantityOffersBox(
+                            context,
+                            row,
+                            _isSeriesProduct ? _seriesTotalQty : qty,
+                          ),
+
                           Divider(
                             height: 14,
                             thickness: 0.7,
@@ -722,17 +824,59 @@ class _CustomerProductDetailPageState
                                             final usdSypRate = ref
                                                 .watch(usdSypRateProvider)
                                                 .valueOrNull;
+                                            final qtyOffers = ref
+                                                    .watch(
+                                                      activeProductQuantityOffersProvider,
+                                                    )
+                                                    .valueOrNull ??
+                                                const [];
+                                            final shopId = ref
+                                                .watch(
+                                                  customerLineContextProvider,
+                                                )
+                                                .valueOrNull
+                                                ?.shop
+                                                ?.id;
+                                            final shopDiscs = (shopId != null &&
+                                                    shopId.isNotEmpty)
+                                                ? (ref
+                                                        .watch(
+                                                          activeShopProductDiscountsProvider(
+                                                            shopId,
+                                                          ),
+                                                        )
+                                                        .valueOrNull ??
+                                                    const [])
+                                                : const <ShopProductDiscount>[];
+                                            final activeQty = _isSeriesProduct
+                                                ? (_seriesTotalQty > 0
+                                                    ? _seriesTotalQty
+                                                    : 1)
+                                                : (qty > 0 ? qty : 1);
+                                            final priced =
+                                                PricingEngine.priceLine(
+                                              productId: row.productId,
+                                              quantity: activeQty,
+                                              defaultPrice: row.defaultPrice,
+                                              discountPrice: row.discountPrice,
+                                              quantityOffers: qtyOffers,
+                                              shopProductDiscounts: shopDiscs,
+                                            );
+                                            final shownAmount = _isSeriesProduct
+                                                ? (_seriesTotalQty > 0
+                                                    ? _seriesTotalQty *
+                                                        priced
+                                                            .effectiveUnitPrice
+                                                    : priced.effectiveUnitPrice)
+                                                : (qty > 0
+                                                    ? qty *
+                                                        priced
+                                                            .effectiveUnitPrice
+                                                    : priced
+                                                        .effectiveUnitPrice);
                                             return Text(
                                               Fmt.moneyInCurrency(
-                                                _isSeriesProduct
-                                                    ? (_seriesTotalQty > 0
-                                                        ? _seriesTotalQty *
-                                                            row.effectivePrice
-                                                        : row.effectivePrice)
-                                                    : (qty > 0
-                                                        ? qty *
-                                                            row.effectivePrice
-                                                        : row.effectivePrice),
+                                                shownAmount,
                                                 currency: displayCurrency,
                                                 usdSypRate: usdSypRate,
                                               ),

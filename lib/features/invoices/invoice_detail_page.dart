@@ -14,6 +14,7 @@ import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
+import '../tracking/order_tracking_widgets.dart';
 import 'invoice_preview_dialog.dart';
 import 'print_flow.dart';
 
@@ -173,6 +174,89 @@ class _Body extends ConsumerWidget {
               _StatusHeader(
                 invoice: invoice,
                 formattedTotal: fmtMoney(invoice.total),
+              ),
+              const SizedBox(height: 12),
+              AppCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OrderTrackingMiniBar(stage: invoice.trackingStage),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => showUpdateTrackingStageSheet(
+                              context,
+                              ref,
+                              currentStage: invoice.trackingStage,
+                              invoiceId: invoice.id,
+                              titleLabel: 'فاتورة ${invoice.numberLabel}',
+                            ),
+                            icon: const Icon(Icons.timeline_rounded, size: 16),
+                            label: const Text('تحديث التتبع'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              final uri = Uri(
+                                path: '/track-order',
+                                queryParameters: {'invoiceId': invoice.id},
+                              ).toString();
+                              context.push(uri);
+                            },
+                            icon: const Icon(Icons.track_changes_rounded, size: 16),
+                            label: const Text('شاشة التتبع'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isAdmin && invoice.shopId.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: () async {
+                          try {
+                            final users =
+                                await ref.read(usersProvider.future);
+                            final customer = users
+                                .where(
+                                  (u) =>
+                                      u.isCustomer &&
+                                      u.shopId == invoice.shopId,
+                                )
+                                .firstOrNull;
+                            if (!context.mounted) return;
+                            if (customer == null) {
+                              AppFeedback.info(
+                                context,
+                                'لا يوجد حساب عميل مرتبط بهذا المحل لفتح الشات',
+                              );
+                              return;
+                            }
+                            final conv = await ref
+                                .read(chatRepositoryProvider)
+                                .getOrCreateConversation(customer.id);
+                            if (context.mounted) {
+                              context.push(
+                                '/chat/${conv.id}?attachInvoiceId=${invoice.id}',
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) AppFeedback.fromError(context, e);
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.send_to_mobile_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('تحديد وإرسال الفاتورة في شات العميل'),
+                      ),
+                    ],
+                  ],
+                ),
               ),
               if (invoice.isCancelled) ...[
                 const SizedBox(height: 12),

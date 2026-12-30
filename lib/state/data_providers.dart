@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/enums.dart';
 import '../core/errors/app_error.dart';
 import '../data/models/catalog_models.dart';
+import '../data/models/chat_models.dart';
 import '../data/models/expense_models.dart';
 import '../data/models/fleet_models.dart';
 import '../data/models/sales_models.dart';
@@ -301,4 +302,151 @@ final phonesProvider = FutureProvider.autoDispose<List<PhoneItem>>(
 final activePhonesProvider = FutureProvider.autoDispose<List<PhoneItem>>(
   (ref) => ref.watch(catalogRepositoryProvider).listPhones(onlyActive: true),
 );
+
+// ==========================================================
+//  عروض الكميات + عروض الفاتورة + حسومات المحلات
+// ==========================================================
+
+final productQuantityOffersProvider =
+    FutureProvider.autoDispose<List<ProductQuantityOffer>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listProductQuantityOffers(),
+);
+
+final activeProductQuantityOffersProvider =
+    FutureProvider.autoDispose<List<ProductQuantityOffer>>((ref) async {
+  try {
+    return await ref
+        .watch(catalogRepositoryProvider)
+        .listProductQuantityOffers(onlyActive: true);
+  } catch (_) {
+    return const [];
+  }
+});
+
+final invoiceThresholdOffersProvider =
+    FutureProvider.autoDispose<List<InvoiceThresholdOffer>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listInvoiceThresholdOffers(),
+);
+
+final activeInvoiceThresholdOffersProvider =
+    FutureProvider.autoDispose<List<InvoiceThresholdOffer>>((ref) async {
+  try {
+    return await ref
+        .watch(catalogRepositoryProvider)
+        .listInvoiceThresholdOffers(onlyActive: true);
+  } catch (_) {
+    return const [];
+  }
+});
+
+final shopProductDiscountsProvider = FutureProvider.autoDispose
+    .family<List<ShopProductDiscount>, String>((ref, shopId) {
+  return ref
+      .watch(catalogRepositoryProvider)
+      .listShopProductDiscounts(shopId: shopId);
+});
+
+final activeShopProductDiscountsProvider = FutureProvider.autoDispose
+    .family<List<ShopProductDiscount>, String>((ref, shopId) async {
+  try {
+    return await ref
+        .watch(catalogRepositoryProvider)
+        .listShopProductDiscounts(shopId: shopId, onlyActive: true);
+  } catch (_) {
+    return const [];
+  }
+});
+
+// ==========================================================
+//  صفحات المتجر الديناميكية للعميل
+// ==========================================================
+
+final customerStorePagesProvider =
+    FutureProvider.autoDispose<List<CustomerStorePage>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listCustomerStorePages(),
+);
+
+final visibleCustomerStorePagesProvider =
+    FutureProvider.autoDispose<List<CustomerStorePage>>((ref) async {
+  try {
+    return await ref
+        .watch(catalogRepositoryProvider)
+        .listCustomerStorePages(onlyVisible: true);
+  } catch (_) {
+    return const [];
+  }
+});
+
+// ==========================================================
+//  الإشعارات العامة المرسلة
+// ==========================================================
+
+final broadcastNotificationsProvider =
+    FutureProvider.autoDispose<List<AppNotification>>(
+  (ref) => ref.watch(salesRepositoryProvider).listBroadcastNotifications(),
+);
+
+// ==========================================================
+//  تتبع الفواتير والطلبات
+// ==========================================================
+
+class TrackingQuery {
+  const TrackingQuery({this.requestId, this.invoiceId});
+
+  final String? requestId;
+  final String? invoiceId;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrackingQuery &&
+          requestId == other.requestId &&
+          invoiceId == other.invoiceId;
+
+  @override
+  int get hashCode => Object.hash(requestId, invoiceId);
+}
+
+final trackingEventsProvider = FutureProvider.autoDispose
+    .family<List<InvoiceTrackingEvent>, TrackingQuery>((ref, query) {
+  return ref.watch(salesRepositoryProvider).listTrackingEvents(
+        requestId: query.requestId,
+        invoiceId: query.invoiceId,
+      );
+});
+
+// ==========================================================
+//  الشات مع العملاء
+// ==========================================================
+
+final chatConversationsProvider =
+    FutureProvider.autoDispose<List<ChatConversation>>(
+  (ref) => ref.watch(chatRepositoryProvider).listConversations(),
+);
+
+final chatConversationDetailProvider = FutureProvider.autoDispose
+    .family<ChatConversation?, String>((ref, conversationId) {
+  return ref.watch(chatRepositoryProvider).getConversationById(conversationId);
+});
+
+final chatMessagesProvider = FutureProvider.autoDispose
+    .family<List<ChatMessage>, String>((ref, conversationId) {
+  return ref.watch(chatRepositoryProvider).listMessages(conversationId);
+});
+
+final customerMyConversationProvider =
+    FutureProvider.autoDispose<ChatConversation>(
+  (ref) => ref.watch(chatRepositoryProvider).getOrCreateConversation(),
+);
+
+final unreadChatCountProvider =
+    FutureProvider.autoDispose.family<int, bool>((ref, isCustomer) async {
+  try {
+    return await ref
+        .watch(chatRepositoryProvider)
+        .totalUnreadCount(isCustomer: isCustomer);
+  } catch (_) {
+    return 0;
+  }
+});
 

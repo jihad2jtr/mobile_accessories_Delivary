@@ -10,6 +10,7 @@ import '../../data/models/sales_models.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../shell/app_shell.dart';
+import '../tracking/order_tracking_widgets.dart';
 import 'design/customer_design_system.dart';
 import 'state/customer_cart_provider.dart';
 import 'widgets/customer_invoice_pdf_actions.dart';
@@ -27,10 +28,26 @@ class CustomerRequestsPage extends ConsumerStatefulWidget {
 
 class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
   InvoiceRequestStatus? _statusFilter;
+  bool _showInvoicesTab = false;
 
   Future<void> _refresh() async {
     ref.invalidate(invoiceRequestsProvider);
+    final shopId = ref.read(customerLineContextProvider).valueOrNull?.shop?.id;
+    if (shopId != null && shopId.isNotEmpty) {
+      ref.invalidate(shopInvoicesProvider(shopId));
+    }
     await ref.read(invoiceRequestsProvider.future);
+  }
+
+  void _openTracking({String? requestId, String? invoiceId}) {
+    final uri = Uri(
+      path: '/track-order',
+      queryParameters: {
+        if (requestId != null && requestId.isNotEmpty) 'requestId': requestId,
+        if (invoiceId != null && invoiceId.isNotEmpty) 'invoiceId': invoiceId,
+      },
+    ).toString();
+    context.push(uri);
   }
 
   @override
@@ -60,10 +77,49 @@ class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
       ],
       body: ColoredBox(
         color: CustomerColors.canvas(context),
-        child: RefreshIndicator(
-          color: CustomerColors.brandOrange,
-          onRefresh: _refresh,
-          child: async.when(
+        child: Column(
+          children: [
+            // التبديل بين الطلبات والفواتير المعتمدة لتتبع الكل
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: CustomerColors.card(context),
+                  borderRadius: CustomerRadius.borderMd,
+                  border: Border.all(color: CustomerColors.border(context)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _OrderFilterChip(
+                        label: 'طلباتي',
+                        selected: !_showInvoicesTab,
+                        onTap: () => setState(() => _showInvoicesTab = false),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _OrderFilterChip(
+                        label: 'فواتيري وتتبعها',
+                        selected: _showInvoicesTab,
+                        onTap: () => setState(() => _showInvoicesTab = true),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: _showInvoicesTab
+                  ? _CustomerShopInvoicesTab(
+                      shopId: ctxVal?.shop?.id,
+                      onTrack: (inv) => _openTracking(invoiceId: inv.id),
+                    )
+                  : RefreshIndicator(
+                      color: CustomerColors.brandOrange,
+                      onRefresh: _refresh,
+                      child: async.when(
             loading: () =>
                 CustomerStateView.loading(message: 'جاري تحميل طلباتك...'),
             error: (e, _) => ListView(
@@ -183,6 +239,10 @@ class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
                           return _OrderCard(
                             req: req,
                             onOpenDetails: () => _openOrderDetails(req),
+                            onTrack: () => _openTracking(
+                              requestId: req.id,
+                              invoiceId: req.invoiceId,
+                            ),
                           );
                         },
                       ),
@@ -191,6 +251,9 @@ class _CustomerRequestsPageState extends ConsumerState<CustomerRequestsPage> {
               );
             },
           ),
+        ),
+            ),
+          ],
         ),
       ),
     );
@@ -302,10 +365,15 @@ class _OrderFilterChip extends StatelessWidget {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.req, required this.onOpenDetails});
+  const _OrderCard({
+    required this.req,
+    required this.onOpenDetails,
+    required this.onTrack,
+  });
 
   final InvoiceRequest req;
   final VoidCallback onOpenDetails;
+  final VoidCallback onTrack;
 
   String get _shortOrderNumber {
     final clean = req.id.replaceAll('-', '');
@@ -413,7 +481,11 @@ class _OrderCard extends StatelessWidget {
 
           const Divider(height: 18),
 
-          // الصف السفلي: عدد المنتجات + الإجمالي + زر طباعة PDF وزر التفاصيل
+          // شريط تتبع حالة الفاتورة الاحترافي
+          OrderTrackingMiniBar(stage: req.trackingStage),
+          const SizedBox(height: 10),
+
+          // الصف السفلي: عدد المنتجات + الإجمالي + زر التتبع + PDF + التفاصيل
           Row(
             children: [
               Expanded(
@@ -428,7 +500,7 @@ class _OrderCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      Fmt.moneyWithCurrency(req.estimatedTotal),
+                      Fmt.moneyWithCurrency(req.netEstimatedTotal),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: CustomerText.price(context, size: 15.5),
@@ -443,6 +515,42 @@ class _OrderCard extends StatelessWidget {
                   runSpacing: 6,
                   alignment: WrapAlignment.end,
                   children: [
+                    InkWell(
+                      onTap: onTrack,
+                      borderRadius: CustomerRadius.borderSm,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: CustomerColors.primarySoft(context),
+                          borderRadius: CustomerRadius.borderSm,
+                          border: Border.all(
+                            color: CustomerColors.brandOrange
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.timeline_rounded,
+                              size: 14,
+                              color: CustomerColors.brandOrange,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'تتبع',
+                              style: CustomerText.caption(context).copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: CustomerColors.brandOrangeDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     if (req.status != InvoiceRequestStatus.rejected)
                       CustomerPdfQuickPrintButton(req: req),
                     Container(
@@ -915,6 +1023,155 @@ class _EditRequestDialogState extends ConsumerState<_EditRequestDialog> {
           onPressed: _busy ? null : _save,
         ),
       ],
+    );
+  }
+}
+
+/// تبويب فواتير المحل للعميل مع شريط التتبع الاحترافي وإمكانية متابعة كل فاتورة.
+class _CustomerShopInvoicesTab extends ConsumerWidget {
+  const _CustomerShopInvoicesTab({
+    required this.shopId,
+    required this.onTrack,
+  });
+
+  final String? shopId;
+  final ValueChanged<Invoice> onTrack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (shopId == null || shopId!.isEmpty) {
+      return CustomerStateView.empty(
+        icon: Icons.storefront_outlined,
+        title: 'لا يوجد محل مرتبط',
+        subtitle: 'تواصل مع الإدارة لربط حسابك بمحل لمتابعة فواتيرك.',
+      );
+    }
+
+    final async = ref.watch(shopInvoicesProvider(shopId!));
+
+    return RefreshIndicator(
+      color: CustomerColors.brandOrange,
+      onRefresh: () async {
+        ref.invalidate(shopInvoicesProvider(shopId!));
+        await ref.read(shopInvoicesProvider(shopId!).future);
+      },
+      child: async.when(
+        loading: () =>
+            CustomerStateView.loading(message: 'جاري تحميل فواتيرك...'),
+        error: (e, _) => CustomerStateView.error(
+          message: describeError(e),
+          onRetry: () => ref.invalidate(shopInvoicesProvider(shopId!)),
+        ),
+        data: (invoices) {
+          if (invoices.isEmpty) {
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.55,
+                  child: CustomerStateView.empty(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'لا توجد فواتير مسجلة بعد',
+                    subtitle:
+                        'ستظهر هنا جميع الفواتير المعتمدة لمحلك مع إمكانية تتبع حالتها خطوة بخطوة.',
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+            itemCount: invoices.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (_, i) {
+              final inv = invoices[i];
+              return CustomerCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => onTrack(inv),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'فاتورة ${inv.numberLabel}',
+                                style: CustomerText.cardTitle(context).copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                Fmt.dateTime(inv.createdAt),
+                                style: CustomerText.caption(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CustomerStatusBadge(
+                          label: inv.paymentStatus.label,
+                          color: inv.paymentStatus == PaymentStatus.paid
+                              ? CustomerColors.successColor(context)
+                              : (inv.paymentStatus == PaymentStatus.partial
+                                  ? CustomerColors.warningColor(context)
+                                  : CustomerColors.dangerColor(context)),
+                          backgroundColor:
+                              inv.paymentStatus == PaymentStatus.paid
+                                  ? CustomerColors.successBg(context)
+                                  : (inv.paymentStatus == PaymentStatus.partial
+                                      ? CustomerColors.warningBg(context)
+                                      : CustomerColors.dangerBg(context)),
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 18),
+                    OrderTrackingMiniBar(stage: inv.trackingStage),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (inv.discount > 0)
+                                Text(
+                                  'حسم: -${Fmt.moneyWithCurrency(inv.discount)}',
+                                  style: CustomerText.caption(context).copyWith(
+                                    color: CustomerColors.successColor(context),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              Text(
+                                Fmt.moneyWithCurrency(inv.total),
+                                style: CustomerText.price(context, size: 16),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CustomerButton(
+                          label: 'تتبع الفاتورة',
+                          icon: Icons.timeline_rounded,
+                          height: 36,
+                          fontSize: 12,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          onPressed: () => onTrack(inv),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

@@ -19,6 +19,7 @@ class Product {
     this.isSeries = false,
     this.seriesModels = const [],
     this.minOrderQty = 1,
+    this.seriesStepQty = 10,
     this.createdAt,
     this.updatedAt,
   });
@@ -38,6 +39,7 @@ class Product {
   final bool isSeries;
   final List<String> seriesModels;
   final int minOrderQty;
+  final int seriesStepQty;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -73,6 +75,8 @@ class Product {
       isSeries: (json['is_series'] as bool?) ?? false,
       seriesModels: _parseStringList(json['series_models']),
       minOrderQty: (Fmt.toInt(json['min_order_qty']) ?? 1).clamp(1, 1000000),
+      seriesStepQty:
+          (Fmt.toInt(json['series_step_qty']) ?? 10).clamp(1, 1000000),
       createdAt: Fmt.parse(json['created_at']),
       updatedAt: Fmt.parse(json['updated_at']),
     );
@@ -95,6 +99,7 @@ class Product {
         'is_series': isSeries,
         'series_models': isSeries ? seriesModels : const <String>[],
         'min_order_qty': minOrderQty < 1 ? 1 : minOrderQty,
+        'series_step_qty': seriesStepQty < 1 ? 10 : seriesStepQty,
       };
 
   Map<String, dynamic> toUpdate() => toInsert();
@@ -113,6 +118,7 @@ class Product {
     bool? isSeries,
     List<String>? seriesModels,
     int? minOrderQty,
+    int? seriesStepQty,
   }) =>
       Product(
         id: id ?? this.id,
@@ -120,14 +126,17 @@ class Product {
         sku: sku ?? this.sku,
         barcode: barcode ?? this.barcode,
         imageUrl: imageUrl ?? this.imageUrl,
+        model3dUrl: model3dUrl,
         category: category ?? this.category,
         defaultPrice: defaultPrice ?? this.defaultPrice,
+        discountPrice: discountPrice,
         minStock: minStock ?? this.minStock,
         isActive: isActive ?? this.isActive,
         notes: notes ?? this.notes,
         isSeries: isSeries ?? this.isSeries,
         seriesModels: seriesModels ?? this.seriesModels,
         minOrderQty: minOrderQty ?? this.minOrderQty,
+        seriesStepQty: seriesStepQty ?? this.seriesStepQty,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );
@@ -207,6 +216,7 @@ class VehicleStockRow {
     this.isSeries = false,
     this.seriesModels = const [],
     this.minOrderQty = 1,
+    this.seriesStepQty = 10,
     this.productCreatedAt,
     this.updatedAt,
   });
@@ -228,6 +238,7 @@ class VehicleStockRow {
   final bool isSeries;
   final List<String> seriesModels;
   final int minOrderQty;
+  final int seriesStepQty;
   final DateTime? productCreatedAt;
   final DateTime? updatedAt;
 
@@ -271,6 +282,8 @@ class VehicleStockRow {
       seriesModels: Product._parseStringList(productMap['series_models']),
       minOrderQty:
           (Fmt.toInt(productMap['min_order_qty']) ?? 1).clamp(1, 1000000),
+      seriesStepQty:
+          (Fmt.toInt(productMap['series_step_qty']) ?? 10).clamp(1, 1000000),
       productCreatedAt:
           Fmt.parse(productMap['created_at']) ?? Fmt.parse(json['created_at']),
       updatedAt:
@@ -509,5 +522,330 @@ class PhoneItem {
         'ram': ram.trim(),
         'storage': storage.trim(),
         'is_active': isActive,
+      };
+}
+
+/// عرض حسم على الكمية لمنتج محدد (مثال: 100 قطعة ← سعر 0.90$)
+class ProductQuantityOffer {
+  const ProductQuantityOffer({
+    required this.id,
+    required this.productId,
+    required this.minQuantity,
+    required this.discountType,
+    required this.discountValue,
+    this.title,
+    this.isActive = true,
+    this.productName,
+    this.productDefaultPrice,
+    this.productImageUrl,
+    this.createdAt,
+  });
+
+  final String id;
+  final String productId;
+  final int minQuantity;
+  final OfferDiscountType discountType;
+  final double discountValue;
+  final String? title;
+  final bool isActive;
+  final String? productName;
+  final double? productDefaultPrice;
+  final String? productImageUrl;
+  final DateTime? createdAt;
+
+  /// حساب سعر القطعة بعد تطبيق هذا العرض على السعر الأساسي.
+  double applyToPrice(double basePrice) {
+    final result = switch (discountType) {
+      OfferDiscountType.fixedPrice => discountValue,
+      OfferDiscountType.percent =>
+        basePrice * (1 - (discountValue.clamp(0, 100) / 100)),
+      OfferDiscountType.fixedAmount => basePrice - discountValue,
+    };
+    return double.parse(result.clamp(0, double.infinity).toStringAsFixed(2));
+  }
+
+  String shortBadge([double? basePrice]) {
+    if (basePrice != null && basePrice > 0) {
+      final eff = applyToPrice(basePrice);
+      return '$minQuantity+ ← ${Fmt.moneyWithCurrency(eff)}';
+    }
+    return switch (discountType) {
+      OfferDiscountType.fixedPrice =>
+        '$minQuantity+ بسعر ${Fmt.moneyWithCurrency(discountValue)}',
+      OfferDiscountType.percent =>
+        '$minQuantity+ حسم ${Fmt.formatClean(discountValue)}%',
+      OfferDiscountType.fixedAmount =>
+        '$minQuantity+ حسم ${Fmt.moneyWithCurrency(discountValue)}/قطعة',
+    };
+  }
+
+  factory ProductQuantityOffer.fromJson(Map<String, dynamic> json) {
+    final prod = json['products'];
+    final prodMap = prod is Map ? Map<String, dynamic>.from(prod) : null;
+    return ProductQuantityOffer(
+      id: json['id'] as String,
+      productId: json['product_id'] as String,
+      minQuantity: (Fmt.toInt(json['min_quantity']) ?? 1).clamp(1, 1000000),
+      discountType: OfferDiscountType.fromDb(json['discount_type'] as String?),
+      discountValue: Fmt.toDouble(json['discount_value']) ?? 0,
+      title: json['title'] as String?,
+      isActive: (json['is_active'] as bool?) ?? true,
+      productName:
+          (prodMap?['name'] as String?) ?? (json['product_name'] as String?),
+      productDefaultPrice: Fmt.toDouble(prodMap?['default_price']),
+      productImageUrl: prodMap?['image_url'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+    );
+  }
+}
+
+/// عرض حسم عند وصول إجمالي الفاتورة لرقم محدد (مثال: 500$ ← حسم 25$)
+class InvoiceThresholdOffer {
+  const InvoiceThresholdOffer({
+    required this.id,
+    required this.title,
+    required this.minInvoiceTotal,
+    required this.discountType,
+    required this.discountValue,
+    this.isActive = true,
+    this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final double minInvoiceTotal;
+  final InvoiceOfferDiscountType discountType;
+  final double discountValue;
+  final bool isActive;
+  final DateTime? createdAt;
+
+  double computeDiscount(double subtotal) {
+    if (subtotal < minInvoiceTotal || subtotal <= 0) return 0;
+    final raw = switch (discountType) {
+      InvoiceOfferDiscountType.fixedAmount => discountValue,
+      InvoiceOfferDiscountType.percent =>
+        subtotal * (discountValue.clamp(0, 100) / 100),
+    };
+    return double.parse(raw.clamp(0, subtotal).toStringAsFixed(2));
+  }
+
+  String get discountBadge => switch (discountType) {
+        InvoiceOfferDiscountType.fixedAmount =>
+          'حسم ${Fmt.moneyWithCurrency(discountValue)}',
+        InvoiceOfferDiscountType.percent =>
+          'حسم ${Fmt.formatClean(discountValue)}%',
+      };
+
+  factory InvoiceThresholdOffer.fromJson(Map<String, dynamic> json) =>
+      InvoiceThresholdOffer(
+        id: json['id'] as String,
+        title: (json['title'] as String?) ?? '',
+        minInvoiceTotal: Fmt.toDouble(json['min_invoice_total']) ?? 0,
+        discountType:
+            InvoiceOfferDiscountType.fromDb(json['discount_type'] as String?),
+        discountValue: Fmt.toDouble(json['discount_value']) ?? 0,
+        isActive: (json['is_active'] as bool?) ?? true,
+        createdAt: Fmt.parse(json['created_at']),
+      );
+}
+
+/// سعر أو حسم مخصص لمنتج محدد لصالح محل محدد
+class ShopProductDiscount {
+  const ShopProductDiscount({
+    required this.id,
+    required this.shopId,
+    required this.productId,
+    required this.discountType,
+    required this.discountValue,
+    this.isActive = true,
+    this.note,
+    this.productName,
+    this.productDefaultPrice,
+    this.productImageUrl,
+    this.createdAt,
+  });
+
+  final String id;
+  final String shopId;
+  final String productId;
+  final OfferDiscountType discountType;
+  final double discountValue;
+  final bool isActive;
+  final String? note;
+  final String? productName;
+  final double? productDefaultPrice;
+  final String? productImageUrl;
+  final DateTime? createdAt;
+
+  double applyToPrice(double currentPrice) {
+    final result = switch (discountType) {
+      OfferDiscountType.fixedPrice => discountValue,
+      OfferDiscountType.percent =>
+        currentPrice * (1 - (discountValue.clamp(0, 100) / 100)),
+      OfferDiscountType.fixedAmount => currentPrice - discountValue,
+    };
+    return double.parse(result.clamp(0, double.infinity).toStringAsFixed(2));
+  }
+
+  String get summaryLabel => switch (discountType) {
+        OfferDiscountType.fixedPrice =>
+          'سعر خاص: ${Fmt.moneyWithCurrency(discountValue)}',
+        OfferDiscountType.percent =>
+          'حسم خاص: ${Fmt.formatClean(discountValue)}%',
+        OfferDiscountType.fixedAmount =>
+          'حسم خاص: ${Fmt.moneyWithCurrency(discountValue)}/قطعة',
+      };
+
+  factory ShopProductDiscount.fromJson(Map<String, dynamic> json) {
+    final prod = json['products'];
+    final prodMap = prod is Map ? Map<String, dynamic>.from(prod) : null;
+    return ShopProductDiscount(
+      id: json['id'] as String,
+      shopId: json['shop_id'] as String,
+      productId: json['product_id'] as String,
+      discountType: OfferDiscountType.fromDb(json['discount_type'] as String?),
+      discountValue: Fmt.toDouble(json['discount_value']) ?? 0,
+      isActive: (json['is_active'] as bool?) ?? true,
+      note: json['note'] as String?,
+      productName: prodMap?['name'] as String?,
+      productDefaultPrice: Fmt.toDouble(prodMap?['default_price']),
+      productImageUrl: prodMap?['image_url'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+    );
+  }
+}
+
+/// صفحة ديناميكية في متجر العميل (تُدار من الأدمن مع تخصيص التصنيفات والمنتجات)
+class CustomerStorePage {
+  const CustomerStorePage({
+    required this.id,
+    required this.title,
+    this.slug,
+    this.subtitle,
+    this.iconName = 'category',
+    this.pageType = CustomerPageType.custom,
+    this.categories = const [],
+    this.excludedCategories = const [],
+    this.productIds = const [],
+    this.allowUnlimitedOrder = true,
+    this.sortOrder = 0,
+    this.isVisible = true,
+    this.isSystem = false,
+  });
+
+  final String id;
+  final String? slug;
+  final String title;
+  final String? subtitle;
+  final String iconName;
+  final CustomerPageType pageType;
+  final List<String> categories;
+  final List<String> excludedCategories;
+  final List<String> productIds;
+  final bool allowUnlimitedOrder;
+  final int sortOrder;
+  final bool isVisible;
+  final bool isSystem;
+
+  bool get isPhonesPage => pageType == CustomerPageType.phones;
+  bool get isStockPage => pageType == CustomerPageType.stock;
+  bool get isCustomCatalogPage => pageType == CustomerPageType.custom;
+
+  static String normalizeCategory(String raw) => raw
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .toLowerCase();
+
+  /// يتحقق هل يطابق المنتج (أو صف المخزون) إعدادات هذه الصفحة.
+  bool matchesItem({
+    required String productId,
+    required String? category,
+    required bool isSeries,
+  }) {
+    final normCat = category == null ? '' : normalizeCategory(category);
+    final hasExplicitInclude = categories.isNotEmpty || productIds.isNotEmpty;
+
+    if (hasExplicitInclude) {
+      if (productIds.contains(productId)) return true;
+      for (final c in categories) {
+        final nc = normalizeCategory(c);
+        if (nc == 'سيريهات' && isSeries) return true;
+        if (nc.isNotEmpty && nc == normCat) return true;
+      }
+      return false;
+    }
+
+    if (excludedCategories.isNotEmpty && normCat.isNotEmpty) {
+      for (final ex in excludedCategories) {
+        if (normalizeCategory(ex) == normCat) return false;
+      }
+    }
+    return true;
+  }
+
+  CustomerStorePage copyWith({
+    String? id,
+    String? slug,
+    String? title,
+    String? subtitle,
+    String? iconName,
+    CustomerPageType? pageType,
+    List<String>? categories,
+    List<String>? excludedCategories,
+    List<String>? productIds,
+    bool? allowUnlimitedOrder,
+    int? sortOrder,
+    bool? isVisible,
+    bool? isSystem,
+  }) =>
+      CustomerStorePage(
+        id: id ?? this.id,
+        slug: slug ?? this.slug,
+        title: title ?? this.title,
+        subtitle: subtitle ?? this.subtitle,
+        iconName: iconName ?? this.iconName,
+        pageType: pageType ?? this.pageType,
+        categories: categories ?? this.categories,
+        excludedCategories: excludedCategories ?? this.excludedCategories,
+        productIds: productIds ?? this.productIds,
+        allowUnlimitedOrder: allowUnlimitedOrder ?? this.allowUnlimitedOrder,
+        sortOrder: sortOrder ?? this.sortOrder,
+        isVisible: isVisible ?? this.isVisible,
+        isSystem: isSystem ?? this.isSystem,
+      );
+
+  factory CustomerStorePage.fromJson(Map<String, dynamic> json) =>
+      CustomerStorePage(
+        id: json['id'] as String,
+        slug: json['slug'] as String?,
+        title: (json['title'] as String?) ?? '',
+        subtitle: json['subtitle'] as String?,
+        iconName: (json['icon_name'] as String?) ?? 'category',
+        pageType: CustomerPageType.fromDb(json['page_type'] as String?),
+        categories: Product._parseStringList(json['categories']),
+        excludedCategories:
+            Product._parseStringList(json['excluded_categories']),
+        productIds: Product._parseStringList(json['product_ids']),
+        allowUnlimitedOrder: (json['allow_unlimited_order'] as bool?) ?? true,
+        sortOrder: Fmt.toInt(json['sort_order']) ?? 0,
+        isVisible: (json['is_visible'] as bool?) ?? true,
+        isSystem: (json['is_system'] as bool?) ?? false,
+      );
+
+  Map<String, dynamic> toPayload() => {
+        if (slug != null && slug!.trim().isNotEmpty) 'slug': slug!.trim(),
+        'title': title.trim(),
+        'subtitle': (subtitle?.trim().isEmpty ?? true) ? null : subtitle!.trim(),
+        'icon_name': iconName,
+        'page_type': pageType.db,
+        'categories': categories,
+        'excluded_categories': excludedCategories,
+        'product_ids': productIds,
+        'allow_unlimited_order': allowUnlimitedOrder,
+        'sort_order': sortOrder,
+        'is_visible': isVisible,
       };
 }

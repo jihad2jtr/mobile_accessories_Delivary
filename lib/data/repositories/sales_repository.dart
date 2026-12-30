@@ -102,6 +102,22 @@ class SalesRepository {
     });
   }
 
+  /// تحديث الحسم العام المخصص لمحل (الإدارة فقط)
+  Future<Shop> updateShopDiscount({
+    required String shopId,
+    required ShopDiscountType discountType,
+    required double discountValue,
+    String? discountNote,
+  }) async {
+    final res = await _client.rpc('admin_update_shop_discount', params: {
+      'p_shop_id': shopId,
+      'p_discount_type': discountType.db,
+      'p_discount_value': discountValue,
+      'p_discount_note': discountNote,
+    });
+    return Shop.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
   // ==========================================================
   //  الفواتير
   // ==========================================================
@@ -263,6 +279,20 @@ class SalesRepository {
     bool onlyUnread = false,
     int limit = 100,
   }) async {
+    try {
+      final rows = await _client.rpc('list_my_notifications', params: {
+        'p_only_unread': onlyUnread,
+        'p_limit': limit,
+      });
+      if (rows is List) {
+        return rows
+            .whereType<Map>()
+            .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+    } catch (_) {
+      // fallback إذا لم تُنفَّذ هجرة الملف 41 بعد
+    }
     var query = _client.from('notifications').select();
     if (onlyUnread) query = query.eq('is_read', false);
     final rows =
@@ -271,6 +301,10 @@ class SalesRepository {
   }
 
   Future<int> unreadNotificationsCount() async {
+    try {
+      final res = await _client.rpc('get_my_unread_notifications_count');
+      if (res is num) return res.toInt();
+    } catch (_) {}
     final res = await _client
         .from('notifications')
         .select('id')
@@ -280,15 +314,81 @@ class SalesRepository {
   }
 
   Future<void> markNotificationRead(int id) async {
+    try {
+      await _client.rpc('mark_my_notification_read', params: {
+        'p_notification_id': id,
+      });
+      return;
+    } catch (_) {}
     await _client.from('notifications').update({'is_read': true}).eq('id', id);
   }
 
   Future<void> markAllNotificationsRead({required bool isAdminUser}) async {
-    var query = _client.from('notifications').update({'is_read': true}).eq('is_read', false);
+    try {
+      await _client.rpc('mark_all_my_notifications_read');
+      return;
+    } catch (_) {}
+    var query = _client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('is_read', false);
     if (isAdminUser) {
       query = query.eq('target_role', 'admin');
     }
     await query;
+  }
+
+  /// إرسال إشعار عام (أو لمستخدم محدد) مع صورة اختيارية + Push فوري.
+  Future<AppNotification> adminSendBroadcastNotification({
+    required String title,
+    required String body,
+    String targetRole = 'all',
+    String? imageUrl,
+    String? recipientId,
+    Map<String, dynamic>? extraData,
+  }) async {
+    final res = await _client.rpc('admin_send_broadcast_notification', params: {
+      'p_title': title.trim(),
+      'p_body': body.trim(),
+      'p_target_role': targetRole,
+      'p_image_url': (imageUrl?.trim().isEmpty ?? true) ? null : imageUrl!.trim(),
+      'p_recipient_id': recipientId,
+      'p_data': extraData ?? const <String, dynamic>{},
+    });
+    final notif = AppNotification.fromJson(Map<String, dynamic>.from(res as Map));
+
+    await _sendPush(
+      targetRole: notif.targetRole,
+      recipientId: notif.recipientId,
+      type: notif.type,
+      title: notif.title,
+      body: notif.body ?? '',
+      imageUrl: notif.imageUrl,
+      data: {
+        'notification_id': notif.id,
+        if (notif.imageUrl != null) 'image_url': notif.imageUrl,
+        ...?extraData,
+      },
+    );
+
+    return notif;
+  }
+
+  /// سجل الإشعارات العامة المرسلة من الإدارة.
+  Future<List<AppNotification>> listBroadcastNotifications({int limit = 50}) async {
+    try {
+      final rows = await _client
+          .from('notifications')
+          .select()
+          .inFilter('type', const ['broadcast', 'admin_message'])
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return rows
+          .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   // ==========================================================
@@ -323,6 +423,7 @@ class SalesRepository {
     required String type,
     required String title,
     required String body,
+    String? imageUrl,
     Map<String, dynamic>? data,
   }) async {
     try {
@@ -335,6 +436,7 @@ class SalesRepository {
             'type': type,
             'title': title,
             'body': body,
+            if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
             'data': ?data,
           },
         },
@@ -520,5 +622,76 @@ class SalesRepository {
       'p_items': items,
       'p_notes': notes,
     });
+  }
+
+  // ==========================================================
+  //  نظام تتبع الفواتير والطلبات (مراحل + سجل أحداث + إشعار فوري)
+  // ==========================================================
+  Future<void> updateOrderTrackingStage({
+    required OrderTrackingStage stage,
+    String? requestId,
+    String? invoiceId,
+    String? note,
+  }) async {
+    final res = await _client.rpc('update_order_tracking_stage', params: {
+      'p_stage': stage.db,
+      'p_request_id': requestId,
+      'p_invoice_id': invoiceId,
+      'p_note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
+    });
+
+    // إرسال إشعار Push لكل عملاء المحل المرتبطين بالفاتورة
+    try {
+      if (res is Map) {
+        final rawIds = res['customer_ids'];
+        final stageLabel =
+            (res['stage_label'] as String?) ?? stage.label;
+        if (rawIds is List) {
+          for (final id in rawIds) {
+            final cid = id?.toString();
+            if (cid == null || cid.isEmpty) continue;
+            await _sendPush(
+              targetRole: 'customer',
+              recipientId: cid,
+              type: 'invoice_tracking',
+              title: 'تحديث حالة الفاتورة — $stageLabel',
+              body: (note?.trim().isNotEmpty ?? false)
+                  ? note!.trim()
+                  : stage.description,
+              data: {
+                'stage': stage.db,
+                'request_id': ?requestId,
+                'invoice_id': ?invoiceId,
+              },
+            );
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<List<InvoiceTrackingEvent>> listTrackingEvents({
+    String? requestId,
+    String? invoiceId,
+  }) async {
+    if (requestId == null && invoiceId == null) return [];
+    try {
+      var query = _client.from('invoice_tracking_events').select();
+      if (requestId != null && invoiceId != null) {
+        query = query.or('request_id.eq.$requestId,invoice_id.eq.$invoiceId');
+      } else if (requestId != null) {
+        query = query.eq('request_id', requestId);
+      } else if (invoiceId != null) {
+        query = query.eq('invoice_id', invoiceId);
+      }
+      final rows = await query.order('created_at', ascending: true);
+      return rows
+          .map(
+            (e) => InvoiceTrackingEvent.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 }

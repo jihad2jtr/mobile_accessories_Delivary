@@ -359,6 +359,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   late final _minOrderQty = TextEditingController(
     text: widget.product == null ? '1' : '${widget.product!.minOrderQty}',
   );
+  late final _seriesStepQty = TextEditingController(
+    text: widget.product == null ? '10' : '${widget.product!.seriesStepQty}',
+  );
   final _seriesModelCtrl = TextEditingController();
   late final _urlCtrl = TextEditingController();
   late final _model3dCtrl = TextEditingController(
@@ -408,6 +411,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     _discountPrice.dispose();
     _minStock.dispose();
     _minOrderQty.dispose();
+    _seriesStepQty.dispose();
     _seriesModelCtrl.dispose();
     _urlCtrl.dispose();
     super.dispose();
@@ -849,6 +853,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     }
 
     final parsedMinOrderQty = int.tryParse(_minOrderQty.text.trim()) ?? 1;
+    final parsedSeriesStepQty = int.tryParse(_seriesStepQty.text.trim()) ?? 10;
     if (_isSeries) {
       if (_seriesModels.isEmpty) {
         AppFeedback.info(
@@ -859,6 +864,13 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
       }
       if (parsedMinOrderQty < 1) {
         AppFeedback.info(context, 'الحد الأدنى للطلب يجب أن يكون 1 على الأقل');
+        return;
+      }
+      if (parsedSeriesStepQty < 1) {
+        AppFeedback.info(
+          context,
+          'عدد القطع لكل ضغطة في السيري يجب أن يكون 1 على الأقل',
+        );
         return;
       }
     }
@@ -881,6 +893,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
         isSeries: _isSeries,
         seriesModels: _isSeries ? _seriesModels : const <String>[],
         minOrderQty: parsedMinOrderQty < 1 ? 1 : parsedMinOrderQty,
+        seriesStepQty: parsedSeriesStepQty < 1 ? 10 : parsedSeriesStepQty,
       ),
     );
   }
@@ -1282,16 +1295,62 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           ),
           if (_isSeries) ...[
             const SizedBox(height: 10),
-            TextField(
-              controller: _minOrderQty,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'الحد الأدنى للطلب (إجمالي القطع)',
-                hintText: 'مثلاً 10',
-                prefixIcon: Icon(Icons.production_quantity_limits_rounded),
-                isDense: true,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _minOrderQty,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'الحد الأدنى للطلب',
+                      hintText: 'مثلاً 10',
+                      prefixIcon: Icon(Icons.production_quantity_limits_rounded),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _seriesStepQty,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'الزيادة لكل ضغطة',
+                      hintText: 'الافتراضي 10',
+                      prefixIcon: Icon(Icons.exposure_plus_1_rounded),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'قيمة سريعة للضغطة:',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.ofTextSecondary(context),
+                  ),
+                ),
+                for (final step in const [1, 5, 10, 20, 25, 50])
+                  ChoiceChip(
+                    label: Text('$step'),
+                    visualDensity: VisualDensity.compact,
+                    selected:
+                        (int.tryParse(_seriesStepQty.text.trim()) ?? 10) == step,
+                    onSelected: (_) => setState(() {
+                      _seriesStepQty.text = '$step';
+                    }),
+                  ),
+              ],
             ),
             const SizedBox(height: 10),
             Row(

@@ -6,6 +6,7 @@ import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
+import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
 import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
@@ -102,6 +103,8 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
         vehicleId: ctx.vehicle?.id,
         distributorId: ctx.distributor?.id,
         notes: combinedNotes.isEmpty ? null : combinedNotes,
+        discountAmount: summary.orderLevelDiscount,
+        discountSummary: summary.pricing.buildDiscountSummaryText(),
         createdAt: DateTime.now(),
         shopName: ctx.shop?.name ?? ctx.profile?.displayName,
         lineName: ctx.line?.name,
@@ -142,8 +145,18 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
     final allProducts = cart.unlimitedIds.isNotEmpty
         ? ref.watch(activeProductsProvider).valueOrNull
         : null;
+    final qtyOffers =
+        ref.watch(activeProductQuantityOffersProvider).valueOrNull ?? const [];
+    final invOffers =
+        ref.watch(activeInvoiceThresholdOffersProvider).valueOrNull ?? const [];
 
     final ctxVal = ctxAsync.valueOrNull;
+    final shopId = ctxVal?.shop?.id;
+    final shopProdDiscounts = (shopId != null && shopId.isNotEmpty)
+        ? (ref.watch(activeShopProductDiscountsProvider(shopId)).valueOrNull ??
+            const <ShopProductDiscount>[])
+        : const <ShopProductDiscount>[];
+
     final summary = ctxVal == null
         ? const CustomerCartSummary(
             lines: [],
@@ -155,6 +168,10 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
             cart,
             ctxVal.stock,
             allProducts: allProducts,
+            quantityOffers: qtyOffers,
+            invoiceOffers: invOffers,
+            shop: ctxVal.shop,
+            shopProductDiscounts: shopProdDiscounts,
           );
 
     return AppShell(
@@ -537,6 +554,27 @@ class _CartItemCard extends ConsumerWidget {
                       ),
                   ],
                 ),
+                if (line.appliedOfferLabel != null) ...[
+                  const SizedBox(height: 5),
+                  CustomerStatusBadge(
+                    label: line.appliedOfferLabel!,
+                    color: CustomerColors.successColor(context),
+                    backgroundColor: CustomerColors.successBg(context),
+                    icon: Icons.local_offer_rounded,
+                    compact: true,
+                  ),
+                ],
+                if (line.nextTierHint != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '💡 ${line.nextTierHint!}',
+                    style: CustomerText.caption(context).copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: CustomerColors.primaryText(context),
+                    ),
+                  ),
+                ],
                 if (line.hasSeriesBreakdown) ...[
                   const SizedBox(height: 6),
                   Container(
@@ -668,6 +706,10 @@ class _CartCheckoutPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final displayCurrency = ref.watch(customerCurrencyProvider);
     final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
+    final pricing = summary.pricing;
+    final nextInvOffer = pricing.nextInvoiceOffer;
+    final neededForNext = pricing.amountToNextInvoiceOffer;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       decoration: BoxDecoration(
@@ -680,6 +722,47 @@ class _CartCheckoutPanel extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (nextInvOffer != null &&
+              neededForNext != null &&
+              neededForNext > 0) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: CustomerColors.primarySoft(context),
+                borderRadius: CustomerRadius.borderSm,
+                border: Border.all(
+                  color: CustomerColors.brandOrange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'أضف ${Fmt.moneyInCurrency(neededForNext, currency: displayCurrency, usdSypRate: usdSypRate)} للحصول على «${nextInvOffer.title}» (${nextInvOffer.discountBadge})',
+                    style: CustomerText.caption(context).copyWith(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: CustomerColors.primaryText(context),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: pricing.nextInvoiceOfferProgress,
+                      minHeight: 5,
+                      backgroundColor:
+                          CustomerColors.brandOrange.withValues(alpha: 0.16),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        CustomerColors.brandOrange,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           _SummaryLine(
             label: 'جهة التنفيذ',
             value: targetLabel,
@@ -689,12 +772,31 @@ class _CartCheckoutPanel extends ConsumerWidget {
             label: 'عدد القطع',
             value: '${summary.totalUnits} قطعة',
           ),
-          if (summary.savings > 0) ...[
+          if (pricing.itemDiscountsTotal > 0) ...[
             const SizedBox(height: 5),
             _SummaryLine(
-              label: 'الخصم والتوفير',
+              label: 'توفير عروض الأصناف والكمية',
               value:
-                  '-${Fmt.moneyInCurrency(summary.savings, currency: displayCurrency, usdSypRate: usdSypRate)}',
+                  '-${Fmt.moneyInCurrency(pricing.itemDiscountsTotal, currency: displayCurrency, usdSypRate: usdSypRate)}',
+              valueColor: CustomerColors.successColor(context),
+            ),
+          ],
+          if (pricing.invoiceOfferDiscount > 0 &&
+              pricing.appliedInvoiceOffer != null) ...[
+            const SizedBox(height: 5),
+            _SummaryLine(
+              label: 'عرض الفاتورة (${pricing.appliedInvoiceOffer!.title})',
+              value:
+                  '-${Fmt.moneyInCurrency(pricing.invoiceOfferDiscount, currency: displayCurrency, usdSypRate: usdSypRate)}',
+              valueColor: CustomerColors.successColor(context),
+            ),
+          ],
+          if (pricing.shopGeneralDiscount > 0) ...[
+            const SizedBox(height: 5),
+            _SummaryLine(
+              label: pricing.shopDiscountLabel ?? 'حسم مخصص للمحل',
+              value:
+                  '-${Fmt.moneyInCurrency(pricing.shopGeneralDiscount, currency: displayCurrency, usdSypRate: usdSypRate)}',
               valueColor: CustomerColors.successColor(context),
             ),
           ],

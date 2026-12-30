@@ -18,6 +18,9 @@ class Shop {
     this.longitude,
     this.lineId,
     this.lineName,
+    this.discountType = ShopDiscountType.none,
+    this.discountValue = 0,
+    this.discountNote,
     this.debtNote,
     this.notes,
     this.createdBy,
@@ -35,6 +38,9 @@ class Shop {
   final double? longitude;
   final String? lineId;
   final String? lineName;
+  final ShopDiscountType discountType;
+  final double discountValue;
+  final String? discountNote;
   final double previousDebt;
   final String? debtNote;
   final String? notes;
@@ -43,6 +49,28 @@ class Shop {
   final DateTime? updatedAt;
 
   bool get hasLocation => latitude != null && longitude != null;
+  bool get hasCustomDiscount =>
+      discountType != ShopDiscountType.none && discountValue > 0;
+
+  String get discountLabel {
+    if (!hasCustomDiscount) return 'بدون حسم';
+    return switch (discountType) {
+      ShopDiscountType.percent => 'حسم ${Fmt.formatClean(discountValue)}%',
+      ShopDiscountType.fixed =>
+        'حسم ${Fmt.moneyWithCurrency(discountValue)} على الفاتورة',
+      ShopDiscountType.none => 'بدون حسم',
+    };
+  }
+
+  double computeGeneralDiscount(double amount) {
+    if (!hasCustomDiscount || amount <= 0) return 0;
+    final raw = switch (discountType) {
+      ShopDiscountType.percent => amount * (discountValue.clamp(0, 100) / 100),
+      ShopDiscountType.fixed => discountValue,
+      ShopDiscountType.none => 0.0,
+    };
+    return double.parse(raw.clamp(0, amount).toStringAsFixed(2));
+  }
 
   factory Shop.fromJson(Map<String, dynamic> json) {
     final line = json['distribution_lines'];
@@ -59,6 +87,9 @@ class Shop {
       longitude: Fmt.toDouble(json['longitude']),
       lineId: json['line_id'] as String?,
       lineName: lineMap['name'] as String?,
+      discountType: ShopDiscountType.fromDb(json['discount_type'] as String?),
+      discountValue: Fmt.toDouble(json['discount_value']) ?? 0,
+      discountNote: json['discount_note'] as String?,
       previousDebt: Fmt.toDouble(json['previous_debt']) ?? 0,
       debtNote: json['debt_note'] as String?,
       notes: json['notes'] as String?,
@@ -140,6 +171,8 @@ class Invoice {
     this.reviewNote,
     this.currency = AppCurrency.usd,
     this.exchangeRate,
+    this.trackingStage = OrderTrackingStage.confirmed,
+    this.trackingUpdatedAt,
     this.approvedAt,
     this.printedAt,
     this.printCount = 0,
@@ -177,6 +210,8 @@ class Invoice {
   final String? reviewNote;
   final AppCurrency currency;
   final double? exchangeRate;
+  final OrderTrackingStage trackingStage;
+  final DateTime? trackingUpdatedAt;
   final DateTime? approvedAt;
   final DateTime? printedAt;
   final int printCount;
@@ -236,6 +271,8 @@ class Invoice {
         reviewNote: reviewNote,
         currency: currency ?? this.currency,
         exchangeRate: exchangeRate ?? this.exchangeRate,
+        trackingStage: trackingStage,
+        trackingUpdatedAt: trackingUpdatedAt,
         approvedAt: approvedAt,
         printedAt: printedAt,
         printCount: printCount,
@@ -292,6 +329,12 @@ class Invoice {
       reviewNote: json['review_note'] as String?,
       currency: AppCurrency.fromDb(json['currency'] as String?),
       exchangeRate: Fmt.toDouble(json['exchange_rate']),
+      trackingStage: json['tracking_stage'] != null
+          ? OrderTrackingStage.fromDb(json['tracking_stage'] as String?)
+          : (InvoiceStatus.fromDb(json['status'] as String?).isCancelled
+              ? OrderTrackingStage.cancelled
+              : OrderTrackingStage.confirmed),
+      trackingUpdatedAt: Fmt.parse(json['tracking_updated_at']),
       approvedAt: Fmt.parse(json['approved_at']),
       printedAt: Fmt.parse(json['printed_at']),
       printCount: Fmt.toInt(json['print_count']) ?? 0,
@@ -323,6 +366,7 @@ class AppNotification {
     required this.isRead,
     this.recipientId,
     this.body,
+    this.imageUrl,
     this.data = const {},
     this.createdAt,
   });
@@ -332,25 +376,33 @@ class AppNotification {
   final String type;
   final String title;
   final String? body;
+  final String? imageUrl;
   final Map<String, dynamic> data;
   final String? recipientId;
   final bool isRead;
   final DateTime? createdAt;
 
-  factory AppNotification.fromJson(Map<String, dynamic> json) =>
-      AppNotification(
-        id: Fmt.toInt(json['id']) ?? 0,
-        targetRole: (json['target_role'] as String?) ?? 'admin',
-        type: (json['type'] as String?) ?? 'info',
-        title: (json['title'] as String?) ?? '',
-        body: json['body'] as String?,
-        data: json['data'] is Map
-            ? Map<String, dynamic>.from(json['data'] as Map)
-            : <String, dynamic>{},
-        recipientId: json['recipient_id'] as String?,
-        isRead: (json['is_read'] as bool?) ?? false,
-        createdAt: Fmt.parse(json['created_at']),
-      );
+  bool get hasImage => imageUrl != null && imageUrl!.trim().isNotEmpty;
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final dataMap = json['data'] is Map
+        ? Map<String, dynamic>.from(json['data'] as Map)
+        : <String, dynamic>{};
+    final img = (json['image_url'] as String?) ??
+        (dataMap['image_url'] as String?);
+    return AppNotification(
+      id: Fmt.toInt(json['id']) ?? 0,
+      targetRole: (json['target_role'] as String?) ?? 'admin',
+      type: (json['type'] as String?) ?? 'info',
+      title: (json['title'] as String?) ?? '',
+      body: json['body'] as String?,
+      imageUrl: (img?.trim().isEmpty ?? true) ? null : img!.trim(),
+      data: dataMap,
+      recipientId: json['recipient_id'] as String?,
+      isRead: (json['is_read'] as bool?) ?? false,
+      createdAt: Fmt.parse(json['created_at']),
+    );
+  }
 }
 
 /// صنف في طلب فاتورة من العميل
@@ -396,6 +448,10 @@ class InvoiceRequest {
     this.distributorId,
     this.notes,
     this.invoiceId,
+    this.discountAmount = 0,
+    this.discountSummary,
+    this.trackingStage = OrderTrackingStage.received,
+    this.trackingUpdatedAt,
     this.createdAt,
     this.shopName,
     this.lineName,
@@ -412,6 +468,10 @@ class InvoiceRequest {
   final String? distributorId;
   final String? notes;
   final String? invoiceId;
+  final double discountAmount;
+  final String? discountSummary;
+  final OrderTrackingStage trackingStage;
+  final DateTime? trackingUpdatedAt;
   final DateTime? createdAt;
   final String? shopName;
   final String? lineName;
@@ -420,6 +480,9 @@ class InvoiceRequest {
 
   double get estimatedTotal =>
       items.fold<double>(0, (sum, item) => sum + item.lineTotal);
+
+  double get netEstimatedTotal =>
+      (estimatedTotal - discountAmount).clamp(0, double.infinity);
 
   factory InvoiceRequest.fromJson(Map<String, dynamic> json) {
     Map<String, dynamic>? map(Object? v) =>
@@ -447,6 +510,17 @@ class InvoiceRequest {
       distributorId: json['distributor_id'] as String?,
       notes: json['notes'] as String?,
       invoiceId: json['invoice_id'] as String?,
+      discountAmount: Fmt.toDouble(json['discount_amount']) ?? 0,
+      discountSummary: json['discount_summary'] as String?,
+      trackingStage: json['tracking_stage'] != null
+          ? OrderTrackingStage.fromDb(json['tracking_stage'] as String?)
+          : switch (InvoiceRequestStatus.fromDb(json['status'] as String?)) {
+              InvoiceRequestStatus.rejected => OrderTrackingStage.cancelled,
+              InvoiceRequestStatus.converted => OrderTrackingStage.confirmed,
+              InvoiceRequestStatus.accepted => OrderTrackingStage.confirmed,
+              InvoiceRequestStatus.pending => OrderTrackingStage.received,
+            },
+      trackingUpdatedAt: Fmt.parse(json['tracking_updated_at']),
       createdAt: Fmt.parse(json['created_at']),
       shopName: shop?['name'] as String?,
       lineName: line?['name'] as String?,
@@ -520,4 +594,42 @@ class CustomerLineContext {
       netBalance: net,
     );
   }
+}
+
+/// حدث في سجل تتبع الفاتورة أو الطلب
+class InvoiceTrackingEvent {
+  const InvoiceTrackingEvent({
+    required this.id,
+    required this.shopId,
+    required this.stage,
+    this.requestId,
+    this.invoiceId,
+    this.note,
+    this.updatedBy,
+    this.updatedByName,
+    this.createdAt,
+  });
+
+  final String id;
+  final String? requestId;
+  final String? invoiceId;
+  final String shopId;
+  final OrderTrackingStage stage;
+  final String? note;
+  final String? updatedBy;
+  final String? updatedByName;
+  final DateTime? createdAt;
+
+  factory InvoiceTrackingEvent.fromJson(Map<String, dynamic> json) =>
+      InvoiceTrackingEvent(
+        id: json['id'] as String,
+        requestId: json['request_id'] as String?,
+        invoiceId: json['invoice_id'] as String?,
+        shopId: (json['shop_id'] as String?) ?? '',
+        stage: OrderTrackingStage.fromDb(json['stage'] as String?),
+        note: json['note'] as String?,
+        updatedBy: json['updated_by'] as String?,
+        updatedByName: json['updated_by_name'] as String?,
+        createdAt: Fmt.parse(json['created_at']),
+      );
 }

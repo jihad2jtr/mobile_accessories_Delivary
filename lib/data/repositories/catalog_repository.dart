@@ -2,6 +2,7 @@ import 'dart:developer' as dev;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../models/catalog_models.dart';
 
@@ -688,5 +689,239 @@ class CatalogRepository {
     }
 
     return (inserted: toInsert.length, updated: updated);
+  }
+
+  // ==========================================================
+  //  عروض الكمية للمنتجات (product_quantity_offers)
+  // ==========================================================
+  Future<List<ProductQuantityOffer>> listProductQuantityOffers({
+    bool onlyActive = false,
+    String? productId,
+  }) async {
+    try {
+      var query = _client
+          .from('product_quantity_offers')
+          .select('*, products(name, default_price, image_url)');
+      if (onlyActive) query = query.eq('is_active', true);
+      if (productId != null) query = query.eq('product_id', productId);
+      final rows = await query.order('min_quantity', ascending: true);
+      return rows
+          .map(
+            (e) => ProductQuantityOffer.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<ProductQuantityOffer> upsertProductQuantityOffer({
+    String? id,
+    required String productId,
+    required int minQuantity,
+    required OfferDiscountType discountType,
+    required double discountValue,
+    String? title,
+    bool isActive = true,
+  }) async {
+    final payload = {
+      'product_id': productId,
+      'min_quantity': minQuantity,
+      'discount_type': discountType.db,
+      'discount_value': discountValue,
+      'title': (title?.trim().isEmpty ?? true) ? null : title!.trim(),
+      'is_active': isActive,
+    };
+    final Map<String, dynamic> row;
+    if (id != null && id.isNotEmpty) {
+      row = await _client
+          .from('product_quantity_offers')
+          .update(payload)
+          .eq('id', id)
+          .select('*, products(name, default_price, image_url)')
+          .single();
+    } else {
+      row = await _client
+          .from('product_quantity_offers')
+          .upsert(payload, onConflict: 'product_id,min_quantity')
+          .select('*, products(name, default_price, image_url)')
+          .single();
+    }
+    return ProductQuantityOffer.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> setProductQuantityOfferActive(String id, bool isActive) async {
+    await _client
+        .from('product_quantity_offers')
+        .update({'is_active': isActive})
+        .eq('id', id);
+  }
+
+  Future<void> deleteProductQuantityOffer(String id) async {
+    await _client.from('product_quantity_offers').delete().eq('id', id);
+  }
+
+  // ==========================================================
+  //  عروض إجمالي الفاتورة (invoice_threshold_offers)
+  // ==========================================================
+  Future<List<InvoiceThresholdOffer>> listInvoiceThresholdOffers({
+    bool onlyActive = false,
+  }) async {
+    try {
+      var query = _client.from('invoice_threshold_offers').select();
+      if (onlyActive) query = query.eq('is_active', true);
+      final rows = await query.order('min_invoice_total', ascending: true);
+      return rows
+          .map(
+            (e) => InvoiceThresholdOffer.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<InvoiceThresholdOffer> saveInvoiceThresholdOffer({
+    String? id,
+    required String title,
+    required double minInvoiceTotal,
+    required InvoiceOfferDiscountType discountType,
+    required double discountValue,
+    bool isActive = true,
+  }) async {
+    final payload = {
+      'title': title.trim(),
+      'min_invoice_total': minInvoiceTotal,
+      'discount_type': discountType.db,
+      'discount_value': discountValue,
+      'is_active': isActive,
+    };
+    final Map<String, dynamic> row;
+    if (id != null && id.isNotEmpty) {
+      row = await _client
+          .from('invoice_threshold_offers')
+          .update(payload)
+          .eq('id', id)
+          .select()
+          .single();
+    } else {
+      row = await _client
+          .from('invoice_threshold_offers')
+          .insert(payload)
+          .select()
+          .single();
+    }
+    return InvoiceThresholdOffer.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> setInvoiceThresholdOfferActive(String id, bool isActive) async {
+    await _client
+        .from('invoice_threshold_offers')
+        .update({'is_active': isActive})
+        .eq('id', id);
+  }
+
+  Future<void> deleteInvoiceThresholdOffer(String id) async {
+    await _client.from('invoice_threshold_offers').delete().eq('id', id);
+  }
+
+  // ==========================================================
+  //  حسومات/أسعار المحل المخصصة للمنتجات (shop_product_discounts)
+  // ==========================================================
+  Future<List<ShopProductDiscount>> listShopProductDiscounts({
+    String? shopId,
+    bool onlyActive = false,
+  }) async {
+    try {
+      var query = _client
+          .from('shop_product_discounts')
+          .select('*, products(name, default_price, image_url)');
+      if (shopId != null && shopId.isNotEmpty) {
+        query = query.eq('shop_id', shopId);
+      }
+      if (onlyActive) query = query.eq('is_active', true);
+      final rows = await query.order('created_at', ascending: false);
+      return rows
+          .map(
+            (e) => ShopProductDiscount.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<ShopProductDiscount> upsertShopProductDiscount({
+    required String shopId,
+    required String productId,
+    required OfferDiscountType discountType,
+    required double discountValue,
+    String? note,
+    bool isActive = true,
+  }) async {
+    final row = await _client
+        .from('shop_product_discounts')
+        .upsert({
+          'shop_id': shopId,
+          'product_id': productId,
+          'discount_type': discountType.db,
+          'discount_value': discountValue,
+          'note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
+          'is_active': isActive,
+        }, onConflict: 'shop_id,product_id')
+        .select('*, products(name, default_price, image_url)')
+        .single();
+    return ShopProductDiscount.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> deleteShopProductDiscount(String id) async {
+    await _client.from('shop_product_discounts').delete().eq('id', id);
+  }
+
+  // ==========================================================
+  //  صفحات المتجر الديناميكية للعميل (customer_store_pages)
+  // ==========================================================
+  Future<List<CustomerStorePage>> listCustomerStorePages({
+    bool onlyVisible = false,
+  }) async {
+    try {
+      var query = _client.from('customer_store_pages').select();
+      if (onlyVisible) query = query.eq('is_visible', true);
+      final rows = await query
+          .order('sort_order', ascending: true)
+          .order('created_at', ascending: true);
+      return rows
+          .map((e) => CustomerStorePage.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<CustomerStorePage> createCustomerStorePage(
+    CustomerStorePage page,
+  ) async {
+    final row = await _client
+        .from('customer_store_pages')
+        .insert(page.toPayload())
+        .select()
+        .single();
+    return CustomerStorePage.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<CustomerStorePage> updateCustomerStorePage(
+    CustomerStorePage page,
+  ) async {
+    final row = await _client
+        .from('customer_store_pages')
+        .update(page.toPayload())
+        .eq('id', page.id)
+        .select()
+        .single();
+    return CustomerStorePage.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> deleteCustomerStorePage(String id) async {
+    await _client.from('customer_store_pages').delete().eq('id', id);
   }
 }

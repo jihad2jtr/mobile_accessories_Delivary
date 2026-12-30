@@ -14,6 +14,8 @@ class AdminMorePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
+    final unreadChats =
+        ref.watch(unreadChatCountProvider(false)).valueOrNull ?? 0;
     final pending = ref.watch(pendingInvoicesProvider).valueOrNull?.length ?? 0;
 
     return AppShell(
@@ -58,6 +60,25 @@ class AdminMorePage extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           NavCard(
+            icon: Icons.forum_outlined,
+            title: 'محادثات العملاء',
+            subtitle: unreadChats > 0
+                ? '$unreadChats رسالة غير مقروءة'
+                : 'شات احترافي مع كل عميل وإرسال الفواتير',
+            color: AppColors.sky,
+            badge: unreadChats,
+            onTap: () => context.push('/chats'),
+          ),
+          const SizedBox(height: 10),
+          NavCard(
+            icon: Icons.campaign_outlined,
+            title: 'إشعارات عامة بالصور',
+            subtitle: 'إرسال إعلانات وتنبيهات بالصور للمستخدمين',
+            color: AppColors.primary,
+            onTap: () => context.push('/broadcast-notifications'),
+          ),
+          const SizedBox(height: 10),
+          NavCard(
             icon: Icons.notifications_outlined,
             title: 'الإشعارات',
             subtitle: unread > 0 ? '$unread غير مقروء' : 'لا جديد',
@@ -86,7 +107,7 @@ class AdminMorePage extends ConsumerWidget {
           NavCard(
             icon: Icons.local_offer_outlined,
             title: 'العروض والتخفيضات',
-            subtitle: 'إضافة صور العروض وإشعار العملاء',
+            subtitle: 'عروض الصور، عروض الكميات، وعروض إجمالي الفاتورة',
             color: AppColors.coral,
             onTap: () => context.push('/offers'),
           ),
@@ -110,8 +131,7 @@ class AdminMorePage extends ConsumerWidget {
           NavCard(
             icon: Icons.view_carousel_outlined,
             title: 'إدارة صفحات العميل',
-            subtitle:
-                'إظهار أو إخفاء الإكسسوارات والهواتف واكسسوارات الهواتف ومنتجات أخرى',
+            subtitle: 'إضافة صفحات جديدة وتخصيص التصنيفات والمنتجات داخلها',
             color: AppColors.primary,
             onTap: () => context.push('/customer-pages-settings'),
           ),

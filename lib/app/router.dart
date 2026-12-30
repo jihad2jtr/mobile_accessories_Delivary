@@ -9,6 +9,7 @@ import '../features/admin/admin_fleet_page.dart';
 import '../features/admin/admin_more_page.dart';
 import '../features/admin/admin_orders_page.dart';
 import '../features/admin/app_updates_page.dart';
+import '../features/admin/broadcast_notifications_page.dart';
 import '../features/admin/central_stock_page.dart';
 import '../features/admin/customer_pages_settings_page.dart';
 import '../features/admin/exchange_rate_page.dart';
@@ -16,11 +17,14 @@ import '../features/admin/live_map_page.dart';
 import '../features/admin/offers_page.dart';
 import '../features/admin/phones_page.dart';
 import '../features/admin/products_page.dart';
+import '../features/admin/shop_discounts_page.dart';
 import '../features/admin/whatsapp_settings_page.dart';
 import '../features/admin/stock_movements_page.dart';
 import '../features/admin/users_page.dart';
 import '../features/admin/warranties_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/chat/chat_list_page.dart';
+import '../features/chat/chat_room_page.dart';
 import '../features/customer/customer_cart_page.dart';
 import '../features/customer/customer_home_page.dart';
 import '../features/customer/customer_requests_page.dart';
@@ -38,6 +42,7 @@ import '../features/settings/profile_page.dart';
 import '../features/shops/shop_detail_page.dart';
 import '../features/shops/shops_page.dart';
 import '../features/splash/splash_page.dart';
+import '../features/tracking/order_tracking_page.dart';
 import '../state/auth_controller.dart';
 
 /// يتحكم في إبقاء شاشة البداية حتى انتهاء أنيميشن الفتح بالكامل.
@@ -81,6 +86,29 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/warranty-check',
         builder: (_, _) => const WarrantyCheckPage(),
+      ),
+      GoRoute(
+        path: '/customer-chat',
+        builder: (_, state) => CustomerChatEntryPage(
+          attachInvoiceId: state.uri.queryParameters['attachInvoiceId'],
+          attachRequestId: state.uri.queryParameters['attachRequestId'],
+        ),
+      ),
+      GoRoute(
+        path: '/track-order',
+        builder: (_, state) => OrderTrackingPage(
+          requestId: state.uri.queryParameters['requestId'],
+          invoiceId: state.uri.queryParameters['invoiceId'],
+        ),
+      ),
+      GoRoute(path: '/chats', builder: (_, _) => const ChatListPage()),
+      GoRoute(
+        path: '/chat/:id',
+        builder: (_, state) => ChatRoomPage(
+          conversationId: state.pathParameters['id']!,
+          attachInvoiceId: state.uri.queryParameters['attachInvoiceId'],
+          attachRequestId: state.uri.queryParameters['attachRequestId'],
+        ),
       ),
 
       // تبويبات المندوب
@@ -138,6 +166,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/shop/:id',
         builder: (_, state) =>
             ShopDetailPage(shopId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/shop/:id/discounts',
+        builder: (_, state) =>
+            ShopDiscountsPage(shopId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/broadcast-notifications',
+        builder: (_, _) => const BroadcastNotificationsPage(),
       ),
 
       // أدوات مشتركة / إدارة
@@ -209,11 +246,14 @@ String? resolveAuthRedirect({
     return '/dashboard';
   }
 
-  // العميل يُحصر في صفحاته + الإشعارات فقط (بدون الملف الشخصي أو الطابعة).
+  // العميل يُحصر في صفحاته + الإشعارات + التتبع + الشات فقط.
   if (profile.isCustomer &&
       location != '/customer-home' &&
       location != '/customer-requests' &&
       location != '/customer-cart' &&
+      location != '/customer-chat' &&
+      location != '/track-order' &&
+      !location.startsWith('/chat/') &&
       location != '/warranty-check' &&
       location != '/notifications') {
     return '/customer-home';

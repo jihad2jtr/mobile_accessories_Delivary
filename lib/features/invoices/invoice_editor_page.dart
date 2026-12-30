@@ -15,6 +15,7 @@ import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
 import '../../data/services/offline_invoice_service.dart';
+import '../../data/services/pricing_engine.dart';
 import '../../state/auth_controller.dart';
 import '../../state/data_providers.dart';
 import '../../state/core_providers.dart';
@@ -32,17 +33,19 @@ class _Line {
     required this.name,
     required this.price,
     required this.available,
+    double? basePrice,
     this.sku,
     this.barcode,
     this.imageUrl,
     this.quantity = 1,
-  });
+  }) : basePrice = basePrice ?? price;
 
   final String productId;
   final String name;
   final String? sku;
   final String? barcode;
   final String? imageUrl;
+  final double basePrice;
   double price;
   int quantity;
   int available;
@@ -1312,6 +1315,26 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    _AutoOffersStrip(
+                      lines: _lines,
+                      shop: _shop,
+                      currentDiscount: _discountValue,
+                      onApply: (updatedPrices, suggestedDiscount, summaryNote) {
+                        setState(() {
+                          for (final l in _lines) {
+                            final p = updatedPrices[l.productId];
+                            if (p != null) l.price = p;
+                          }
+                          _discount.text = Fmt.formatClean(suggestedDiscount);
+                        });
+                        if (mounted) {
+                          AppFeedback.success(
+                            context,
+                            summaryNote ?? 'تم تطبيق العروض والحسومات تلقائياً',
+                          );
+                        }
+                      },
+                    ),
                     _CompactTotalsRow(
                       subtotal: _subtotal,
                       discountValue: _discountValue,
@@ -3559,6 +3582,130 @@ class _SheetHandle extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// شريط ذكي يقترح تطبيق عروض الكمية وعروض إجمالي الفاتورة وحسم المحل المخصص بضغطة واحدة.
+class _AutoOffersStrip extends ConsumerWidget {
+  const _AutoOffersStrip({
+    required this.lines,
+    required this.shop,
+    required this.currentDiscount,
+    required this.onApply,
+  });
+
+  final List<_Line> lines;
+  final Shop? shop;
+  final double currentDiscount;
+  final void Function(
+    Map<String, double> updatedPrices,
+    double suggestedDiscount,
+    String? summaryNote,
+  ) onApply;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (lines.isEmpty) return const SizedBox.shrink();
+
+    final qtyOffers =
+        ref.watch(activeProductQuantityOffersProvider).valueOrNull ?? const [];
+    final invOffers =
+        ref.watch(activeInvoiceThresholdOffersProvider).valueOrNull ?? const [];
+    final shopProdDiscounts = (shop != null && shop!.id.isNotEmpty)
+        ? (ref.watch(activeShopProductDiscountsProvider(shop!.id)).valueOrNull ??
+            const [])
+        : const <ShopProductDiscount>[];
+
+    final updatedPrices = <String, double>{};
+    var hasItemPriceChange = false;
+    var originalSub = 0.0;
+    var subAfterItems = 0.0;
+
+    for (final l in lines) {
+      final priced = PricingEngine.priceLine(
+        productId: l.productId,
+        quantity: l.quantity,
+        defaultPrice: l.basePrice,
+        quantityOffers: qtyOffers,
+        shopProductDiscounts: shopProdDiscounts,
+      );
+      updatedPrices[l.productId] = priced.effectiveUnitPrice;
+      if ((priced.effectiveUnitPrice - l.price).abs() > 0.009) {
+        hasItemPriceChange = true;
+      }
+      originalSub += l.quantity * l.basePrice;
+      subAfterItems += l.quantity * priced.effectiveUnitPrice;
+    }
+
+    final orderPricing = PricingEngine.priceOrder(
+      originalSubtotal: originalSub,
+      subtotalAfterItems: subAfterItems,
+      invoiceOffers: invOffers,
+      shop: shop,
+    );
+
+    final suggestedDiscount = orderPricing.orderLevelDiscount;
+    final hasOrderDiscountDiff =
+        (suggestedDiscount - currentDiscount).abs() > 0.009 &&
+            suggestedDiscount > 0;
+
+    if (!hasItemPriceChange && !hasOrderDiscountDiff) {
+      return const SizedBox.shrink();
+    }
+
+    final parts = <String>[];
+    if (hasItemPriceChange) parts.add('عروض كمية/محل للأصناف');
+    final orderText = orderPricing.buildDiscountSummaryText();
+    if (orderText != null) parts.add(orderText);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.successSoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.successBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.local_offer_rounded,
+            size: 16,
+            color: AppColors.ofSuccess(context),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              parts.join(' • '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ofTextPrimary(context),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 28),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              textStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onPressed: () => onApply(
+              updatedPrices,
+              suggestedDiscount,
+              parts.isEmpty ? null : 'تم تطبيق: ${parts.join(' · ')}',
+            ),
+            child: const Text('تطبيق'),
+          ),
+        ],
+      ),
     );
   }
 }

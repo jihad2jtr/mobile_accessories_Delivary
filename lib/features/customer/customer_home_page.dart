@@ -15,13 +15,14 @@ import '../../state/currency_controller.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_product_image.dart';
 import '../../widgets/phone_brand_badge.dart';
+import '../admin/customer_pages_settings_page.dart' show customerPageIconData;
 import '../shell/app_shell.dart';
 import 'design/customer_design_system.dart';
 import 'state/customer_cart_provider.dart';
 import 'widgets/customer_product_card.dart';
 import 'widgets/customer_product_detail_sheet.dart';
 
-/// تبويبات المتجر المتاحة للعميل.
+/// تبويبات المتجر الافتراضية (توافقية مع الإعدادات السابقة).
 enum CustomerStoreTab { accessories, phones, allProducts, otherProducts }
 
 /// الصفحة الرئيسية للعميل (المتجر):
@@ -56,24 +57,11 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     'معدات اخرى',
   };
 
-  static String _normalizeCategory(String raw) => raw
-      .trim()
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll('أ', 'ا')
-      .replaceAll('إ', 'ا')
-      .replaceAll('آ', 'ا')
-      .toLowerCase();
-
-  static bool _isOtherProductCategory(String? category) {
-    if (category == null || category.trim().isEmpty) return false;
-    return _otherProductCategories.contains(_normalizeCategory(category));
-  }
-
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   String? _selectedCategory;
   String? _selectedBrand;
-  CustomerStoreTab _activeTab = CustomerStoreTab.allProducts;
+  String? _activePageId;
   bool _isGrid = true;
 
   @override
@@ -107,29 +95,64 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     }
   }
 
-  List<CustomerStoreTab> _visibleTabs(CustomerPagesConfig cfg) => [
-    if (cfg.showAllProducts) CustomerStoreTab.allProducts,
-    if (cfg.showOtherProducts) CustomerStoreTab.otherProducts,
-    if (cfg.showAccessories) CustomerStoreTab.accessories,
-    if (cfg.showPhones) CustomerStoreTab.phones,
-  ];
+  List<CustomerStorePage> _fallbackPages(CustomerPagesConfig cfg) => [
+        if (cfg.showAllProducts)
+          CustomerStorePage(
+            id: 'legacy-all',
+            slug: 'all_products',
+            title: 'اكسسوارات ',
+            iconName: 'inventory_2',
+            pageType: CustomerPageType.custom,
+            excludedCategories: _otherProductCategories.toList(),
+            allowUnlimitedOrder: true,
+            sortOrder: 10,
+          ),
+        if (cfg.showOtherProducts)
+          CustomerStorePage(
+            id: 'legacy-other',
+            slug: 'other_products',
+            title: 'منتجات أخرى',
+            iconName: 'devices_other',
+            pageType: CustomerPageType.custom,
+            categories: _otherProductCategories.toList(),
+            allowUnlimitedOrder: true,
+            sortOrder: 20,
+          ),
+        if (cfg.showAccessories)
+          const CustomerStorePage(
+            id: 'legacy-stock',
+            slug: 'accessories',
+            title: 'أكسسوارات',
+            iconName: 'headphones',
+            pageType: CustomerPageType.stock,
+            allowUnlimitedOrder: false,
+            sortOrder: 30,
+          ),
+        if (cfg.showPhones)
+          const CustomerStorePage(
+            id: 'legacy-phones',
+            slug: 'phones',
+            title: 'أسعار الجوالات',
+            iconName: 'smartphone',
+            pageType: CustomerPageType.phones,
+            allowUnlimitedOrder: false,
+            sortOrder: 40,
+            isSystem: true,
+          ),
+      ];
 
   Future<void> _refresh() async {
+    ref.invalidate(visibleCustomerStorePagesProvider);
     ref.invalidate(customerPagesConfigProvider);
     ref.invalidate(customerLineContextProvider);
     ref.invalidate(activePhonesProvider);
     ref.invalidate(activeProductsProvider);
+    ref.invalidate(activeProductQuantityOffersProvider);
+    ref.invalidate(activeInvoiceThresholdOffersProvider);
     ref.invalidate(usdSypRateProvider);
     ref.invalidate(unreadNotificationsProvider);
     ref.invalidate(activeOfferProvider);
-    if (_activeTab == CustomerStoreTab.phones) {
-      await ref.read(activePhonesProvider.future);
-    } else if (_activeTab == CustomerStoreTab.allProducts ||
-        _activeTab == CustomerStoreTab.otherProducts) {
-      await ref.read(activeProductsProvider.future);
-    } else {
-      await ref.read(customerLineContextProvider.future);
-    }
+    await ref.read(customerLineContextProvider.future);
   }
 
   void _addProduct(VehicleStockRow row, {bool unlimited = false}) {
@@ -197,38 +220,64 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   @override
   Widget build(BuildContext context) {
     final ctxAsync = ref.watch(customerLineContextProvider);
+    final dynamicPagesAsync = ref.watch(visibleCustomerStorePagesProvider);
     final pagesCfgAsync = ref.watch(customerPagesConfigProvider);
     final pagesCfg = pagesCfgAsync.valueOrNull ?? const CustomerPagesConfig();
+    final dynamicPages = dynamicPagesAsync.valueOrNull;
     final isInitialConfigLoading =
-        pagesCfgAsync.valueOrNull == null && pagesCfgAsync.isLoading;
-    final visibleTabs = isInitialConfigLoading
-        ? const <CustomerStoreTab>[]
-        : _visibleTabs(pagesCfg);
-    final CustomerStoreTab? effectiveTab = visibleTabs.isEmpty
+        dynamicPages == null &&
+        dynamicPagesAsync.isLoading &&
+        pagesCfgAsync.valueOrNull == null &&
+        pagesCfgAsync.isLoading;
+
+    final visiblePages = isInitialConfigLoading
+        ? const <CustomerStorePage>[]
+        : (dynamicPages != null && dynamicPages.isNotEmpty
+            ? dynamicPages
+            : _fallbackPages(pagesCfg));
+
+    final CustomerStorePage? effectivePage = visiblePages.isEmpty
         ? null
-        : (visibleTabs.contains(_activeTab) ? _activeTab : visibleTabs.first);
+        : visiblePages.firstWhere(
+            (p) => p.id == _activePageId,
+            orElse: () => visiblePages.first,
+          );
+
     final unread = ref.watch(unreadNotificationsProvider).valueOrNull ?? 0;
     final displayCurrency = ref.watch(customerCurrencyProvider);
     final usdSypRate = ref.watch(usdSypRateProvider).valueOrNull;
     final activeOfferProductId =
         ref.watch(activeOfferProvider).valueOrNull?.productId;
     final cart = ref.watch(customerCartProvider);
+    final qtyOffers =
+        ref.watch(activeProductQuantityOffersProvider).valueOrNull ?? const [];
+    final invOffers =
+        ref.watch(activeInvoiceThresholdOffersProvider).valueOrNull ?? const [];
 
     final needAllProducts =
-        effectiveTab == CustomerStoreTab.allProducts ||
-        effectiveTab == CustomerStoreTab.otherProducts ||
+        (effectivePage?.isCustomCatalogPage ?? false) ||
         cart.unlimitedIds.isNotEmpty;
     final allProductsAsync = needAllProducts
         ? ref.watch(activeProductsProvider)
         : const AsyncValue<List<Product>>.data([]);
 
     final ctxVal = ctxAsync.valueOrNull;
+    final shopId = ctxVal?.shop?.id;
+    final shopProdDiscounts = (shopId != null && shopId.isNotEmpty)
+        ? (ref.watch(activeShopProductDiscountsProvider(shopId)).valueOrNull ??
+            const <ShopProductDiscount>[])
+        : const <ShopProductDiscount>[];
+
     final cartSummary = ctxVal == null
         ? null
         : CustomerCartSummary.fromStock(
             cart,
             ctxVal.stock,
             allProducts: allProductsAsync.valueOrNull,
+            quantityOffers: qtyOffers,
+            invoiceOffers: invOffers,
+            shop: ctxVal.shop,
+            shopProductDiscounts: shopProdDiscounts,
           );
 
     return AppShell(
@@ -246,8 +295,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       unread: unread,
                       searchCtrl: _searchCtrl,
                       isGrid: _isGrid,
-                      visibleTabs: visibleTabs,
-                      activeTab: effectiveTab ?? CustomerStoreTab.accessories,
+                      visiblePages: visiblePages,
+                      activePage: effectivePage,
                       categories: const [],
                       selectedCategory: _selectedCategory,
                       onSearchChanged: (v) => setState(() => _query = v),
@@ -268,8 +317,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       unread: unread,
                       searchCtrl: _searchCtrl,
                       isGrid: _isGrid,
-                      visibleTabs: visibleTabs,
-                      activeTab: effectiveTab ?? CustomerStoreTab.accessories,
+                      visiblePages: visiblePages,
+                      activePage: effectivePage,
                       categories: const [],
                       selectedCategory: _selectedCategory,
                       onSearchChanged: (v) => setState(() => _query = v),
@@ -305,8 +354,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           unread: unread,
                           searchCtrl: _searchCtrl,
                           isGrid: _isGrid,
-                          visibleTabs: const [],
-                          activeTab: CustomerStoreTab.accessories,
+                          visiblePages: const [],
+                          activePage: null,
                           categories: const [],
                           selectedCategory: null,
                           onSearchChanged: (_) {},
@@ -321,7 +370,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       ],
                     );
                   }
-                  if (effectiveTab == null) {
+                  if (effectivePage == null) {
                     return Column(
                       children: [
                         _AmazonHeroTopShell(
@@ -329,8 +378,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           unread: unread,
                           searchCtrl: _searchCtrl,
                           isGrid: _isGrid,
-                          visibleTabs: const [],
-                          activeTab: CustomerStoreTab.accessories,
+                          visiblePages: const [],
+                          activePage: null,
                           categories: const [],
                           selectedCategory: null,
                           onSearchChanged: (_) {},
@@ -365,7 +414,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     );
                   }
 
-                  final phonesAsync = effectiveTab == CustomerStoreTab.phones
+                  final phonesAsync = effectivePage.isPhonesPage
                       ? ref.watch(activePhonesProvider)
                       : const AsyncValue<List<PhoneItem>>.data([]);
                   final phonesList =
@@ -378,8 +427,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           .toList()
                         ..sort();
 
-                  if (effectiveTab == CustomerStoreTab.accessories &&
-                      !ctx.hasShop) {
+                  if (effectivePage.isStockPage && !ctx.hasShop) {
                     return Column(
                       children: [
                         _AmazonHeroTopShell(
@@ -387,12 +435,12 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           unread: unread,
                           searchCtrl: _searchCtrl,
                           isGrid: _isGrid,
-                          visibleTabs: visibleTabs,
-                          activeTab: effectiveTab,
+                          visiblePages: visiblePages,
+                          activePage: effectivePage,
                           categories: const [],
                           selectedCategory: _selectedCategory,
-                          onTabChanged: (tab) => setState(() {
-                            _activeTab = tab;
+                          onPageChanged: (page) => setState(() {
+                            _activePageId = page.id;
                             _query = '';
                             _selectedCategory = null;
                             _searchCtrl.clear();
@@ -432,7 +480,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
                   final q = _query.trim().toLowerCase();
 
-                  if (effectiveTab == CustomerStoreTab.phones) {
+                  if (effectivePage.isPhonesPage) {
                     final filteredPhones = phonesList.where((p) {
                       if (_selectedBrand != null &&
                           p.brand.trim() != _selectedBrand) {
@@ -452,12 +500,12 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                           unread: unread,
                           searchCtrl: _searchCtrl,
                           isGrid: _isGrid,
-                          visibleTabs: visibleTabs,
-                          activeTab: effectiveTab,
+                          visiblePages: visiblePages,
+                          activePage: effectivePage,
                           categories: brands,
                           selectedCategory: _selectedBrand,
-                          onTabChanged: (tab) => setState(() {
-                            _activeTab = tab;
+                          onPageChanged: (page) => setState(() {
+                            _activePageId = page.id;
                             _query = '';
                             _selectedCategory = null;
                             _searchCtrl.clear();
@@ -486,21 +534,29 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     );
                   }
 
-                  final isAllProductsTab =
-                      effectiveTab == CustomerStoreTab.allProducts;
-                  final isOtherProductsTab =
-                      effectiveTab == CustomerStoreTab.otherProducts;
-                  final isCatalogTab = isAllProductsTab || isOtherProductsTab;
-                  final sourceRows = isCatalogTab
+                  final isCatalogPage = effectivePage.isCustomCatalogPage;
+                  final isUnlimited =
+                      isCatalogPage && effectivePage.allowUnlimitedOrder;
+                  final sourceRows = isCatalogPage
                       ? (allProductsAsync.valueOrNull ?? const <Product>[])
                             .where(
-                              (p) => isOtherProductsTab
-                                  ? _isOtherProductCategory(p.category)
-                                  : !_isOtherProductCategory(p.category),
+                              (p) => effectivePage.matchesItem(
+                                productId: p.id,
+                                category: p.category,
+                                isSeries: p.isSeries,
+                              ),
                             )
                             .map(productToCatalogStockRow)
                             .toList()
-                      : ctx.stock;
+                      : ctx.stock
+                            .where(
+                              (r) => effectivePage.matchesItem(
+                                productId: r.productId,
+                                category: r.category,
+                                isSeries: r.isSeries,
+                              ),
+                            )
+                            .toList();
                   final categories = _extractCategories(sourceRows);
                   final filtered = sourceRows.where((row) {
                     if (_selectedCategory == _seriesFilterLabel) {
@@ -547,18 +603,18 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
 
                   return Column(
                     children: [
-                      // 1. القسم العلوي الثابت: الهيدر البرتقالي + البحث + التصنيفات لا يختفي عند التمرير
+                      // 1. القسم العلوي الثابت: الهيدر البرتقالي + البحث + التصنيفات
                       _AmazonHeroZone(
                         ctx: ctx,
                         unread: unread,
                         searchCtrl: _searchCtrl,
                         isGrid: _isGrid,
-                        visibleTabs: visibleTabs,
-                        activeTab: effectiveTab,
+                        visiblePages: visiblePages,
+                        activePage: effectivePage,
                         categories: categories,
                         selectedCategory: _selectedCategory,
-                        onTabChanged: (tab) => setState(() {
-                          _activeTab = tab;
+                        onPageChanged: (page) => setState(() {
+                          _activePageId = page.id;
                           _query = '';
                           _selectedCategory = null;
                           _searchCtrl.clear();
@@ -569,13 +625,11 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                             setState(() => _selectedCategory = cat),
                       ),
                       Expanded(
-                        child: isCatalogTab && allProductsAsync.isLoading
+                        child: isCatalogPage && allProductsAsync.isLoading
                             ? CustomerStateView.loading(
-                                message: isOtherProductsTab
-                                    ? 'جاري تحميل منتجات أخرى...'
-                                    : 'جاري تحميل جميع المنتجات...',
+                                message: 'جاري تحميل ${effectivePage.title}...',
                               )
-                            : isCatalogTab && allProductsAsync.hasError
+                            : isCatalogPage && allProductsAsync.hasError
                             ? CustomerStateView.error(
                                 message: describeError(allProductsAsync.error!),
                                 onRetry: _refresh,
@@ -606,11 +660,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                   Flexible(
                                                     child: Text(
                                                       _selectedCategory ??
-                                                          (isOtherProductsTab
-                                                              ? 'منتجات أخرى'
-                                                              : isAllProductsTab
-                                                              ? 'اكسسوارات '
-                                                              : 'جميع المنتجات'),
+                                                          effectivePage.title,
                                                       maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,
@@ -633,7 +683,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                 ],
                                               ),
                                             ),
-                                            if (isCatalogTab)
+                                            if (isUnlimited)
                                               CustomerStatusBadge(
                                                 label: 'طلب بدون حدود',
                                                 icon:
@@ -690,7 +740,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                                 _query.isNotEmpty ||
                                                     _selectedCategory != null
                                                 ? 'جرّب تغيير كلمة البحث أو اختيار تصنيف آخر.'
-                                                : 'لا تتوفر منتجات في المخزون حالياً.',
+                                                : 'لا تتوفر منتجات في هذه الصفحة حالياً.',
                                             actionLabel:
                                                 _query.isNotEmpty ||
                                                     _selectedCategory != null
@@ -730,41 +780,41 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                               selectedQty: cart.qtyOf(
                                                 row.productId,
                                               ),
-                                              unlimited: isCatalogTab,
+                                              unlimited: isUnlimited,
                                               currency: displayCurrency,
                                               usdSypRate: usdSypRate,
                                               onOpenDetails: () =>
                                                   CustomerProductDetailPage.open(
                                                     context,
                                                     row,
-                                                    unlimited: isCatalogTab,
+                                                    unlimited: isUnlimited,
                                                   ),
                                               onAdd: () => row.isSeries
                                                   ? CustomerProductDetailPage.open(
                                                       context,
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     )
                                                   : _addProduct(
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     ),
                                               onRemove: () => row.isSeries
                                                   ? CustomerProductDetailPage.open(
                                                       context,
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     )
                                                   : _removeProduct(row),
                                               onQuantityTap: () => row.isSeries
                                                   ? CustomerProductDetailPage.open(
                                                       context,
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     )
                                                   : _promptQuantity(
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     ),
                                             );
                                           }, childCount: filtered.length),
@@ -789,41 +839,41 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                                               selectedQty: cart.qtyOf(
                                                 row.productId,
                                               ),
-                                              unlimited: isCatalogTab,
+                                              unlimited: isUnlimited,
                                               currency: displayCurrency,
                                               usdSypRate: usdSypRate,
                                               onOpenDetails: () =>
                                                   CustomerProductDetailPage.open(
                                                     context,
                                                     row,
-                                                    unlimited: isCatalogTab,
+                                                    unlimited: isUnlimited,
                                                   ),
                                               onAdd: () => row.isSeries
                                                   ? CustomerProductDetailPage.open(
                                                       context,
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     )
                                                   : _addProduct(
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     ),
                                               onRemove: () => row.isSeries
                                                   ? CustomerProductDetailPage.open(
                                                       context,
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     )
                                                   : _removeProduct(row),
                                               onQuantityTap: () => row.isSeries
                                                   ? CustomerProductDetailPage.open(
                                                       context,
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     )
                                                   : _promptQuantity(
                                                       row,
-                                                      unlimited: isCatalogTab,
+                                                      unlimited: isUnlimited,
                                                     ),
                                             );
                                           },
@@ -865,14 +915,9 @@ class _AmazonHeroZone extends StatelessWidget {
     required this.onSearchChanged,
     required this.onToggleView,
     required this.onCategorySelected,
-    this.visibleTabs = const [
-      CustomerStoreTab.accessories,
-      CustomerStoreTab.phones,
-      CustomerStoreTab.allProducts,
-      CustomerStoreTab.otherProducts,
-    ],
-    this.activeTab = CustomerStoreTab.accessories,
-    this.onTabChanged,
+    this.visiblePages = const [],
+    this.activePage,
+    this.onPageChanged,
   });
 
   final CustomerLineContext ctx;
@@ -884,9 +929,9 @@ class _AmazonHeroZone extends StatelessWidget {
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onToggleView;
   final ValueChanged<String?> onCategorySelected;
-  final List<CustomerStoreTab> visibleTabs;
-  final CustomerStoreTab activeTab;
-  final ValueChanged<CustomerStoreTab>? onTabChanged;
+  final List<CustomerStorePage> visiblePages;
+  final CustomerStorePage? activePage;
+  final ValueChanged<CustomerStorePage>? onPageChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -912,9 +957,9 @@ class _AmazonHeroZone extends StatelessWidget {
             unread: unread,
             searchCtrl: searchCtrl,
             isGrid: isGrid,
-            visibleTabs: visibleTabs,
-            activeTab: activeTab,
-            onTabChanged: onTabChanged,
+            visiblePages: visiblePages,
+            activePage: activePage,
+            onPageChanged: onPageChanged,
             categories: categories,
             selectedCategory: selectedCategory,
             onSearchChanged: onSearchChanged,
@@ -940,14 +985,9 @@ class _AmazonHeroTopShell extends ConsumerWidget {
     required this.onSearchChanged,
     required this.onToggleView,
     required this.onCategorySelected,
-    this.visibleTabs = const [
-      CustomerStoreTab.accessories,
-      CustomerStoreTab.phones,
-      CustomerStoreTab.allProducts,
-      CustomerStoreTab.otherProducts,
-    ],
-    this.activeTab = CustomerStoreTab.accessories,
-    this.onTabChanged,
+    this.visiblePages = const [],
+    this.activePage,
+    this.onPageChanged,
     this.transparentBackground = false,
   });
 
@@ -960,14 +1000,15 @@ class _AmazonHeroTopShell extends ConsumerWidget {
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onToggleView;
   final ValueChanged<String?> onCategorySelected;
-  final List<CustomerStoreTab> visibleTabs;
-  final CustomerStoreTab activeTab;
-  final ValueChanged<CustomerStoreTab>? onTabChanged;
+  final List<CustomerStorePage> visiblePages;
+  final CustomerStorePage? activePage;
+  final ValueChanged<CustomerStorePage>? onPageChanged;
   final bool transparentBackground;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final displayCurrency = ref.watch(customerCurrencyProvider);
+    final isPhones = activePage?.isPhonesPage ?? false;
     return Container(
       decoration: transparentBackground
           ? null
@@ -1069,19 +1110,14 @@ class _AmazonHeroTopShell extends ConsumerWidget {
                   Expanded(
                     child: CustomerSearchBar(
                       controller: searchCtrl,
-                      hintText: switch (activeTab) {
-                        CustomerStoreTab.phones => 'ابحث عن جوال...',
-                        CustomerStoreTab.allProducts =>
-                          'ابحث في اكسسوارات الهواتف...',
-                        CustomerStoreTab.otherProducts =>
-                          'ابحث في منتجات أخرى...',
-                        CustomerStoreTab.accessories => 'ابحث في المتجر...',
-                      },
+                      hintText: isPhones
+                          ? 'ابحث عن جوال...'
+                          : 'ابحث في ${activePage?.title ?? 'المتجر'}...',
                       onChanged: onSearchChanged,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (activeTab != CustomerStoreTab.phones) ...[
+                          if (!isPhones) ...[
                             IconButton(
                               tooltip: 'فحص الضمان بالباركود',
                               onPressed: () => context.go('/warranty-check'),
@@ -1130,13 +1166,13 @@ class _AmazonHeroTopShell extends ConsumerWidget {
             ),
 
             // أزرار التبديل بين الصفحات الظاهرة للعميل
-            if (onTabChanged != null && visibleTabs.length > 1)
+            if (onPageChanged != null && visiblePages.length > 1)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
                 child: _CustomerSectionTabs(
-                  visibleTabs: visibleTabs,
-                  activeTab: activeTab,
-                  onTabChanged: onTabChanged!,
+                  visiblePages: visiblePages,
+                  activePage: activePage ?? visiblePages.first,
+                  onPageChanged: onPageChanged!,
                 ),
               ),
           ],
@@ -1625,31 +1661,21 @@ class _CategoryFilterDropdown extends StatelessWidget {
   }
 }
 
-/// زرّان فوق المنتجات للتبديل بين (أكسسوارات) و(جوالات).
+/// شريط التبديل الديناميكي بين صفحات متجر العميل.
 class _CustomerSectionTabs extends StatelessWidget {
   const _CustomerSectionTabs({
-    required this.visibleTabs,
-    required this.activeTab,
-    required this.onTabChanged,
+    required this.visiblePages,
+    required this.activePage,
+    required this.onPageChanged,
   });
 
-  final List<CustomerStoreTab> visibleTabs;
-  final CustomerStoreTab activeTab;
-  final ValueChanged<CustomerStoreTab> onTabChanged;
-
-  (IconData, String) _metaFor(CustomerStoreTab tab) => switch (tab) {
-    CustomerStoreTab.accessories => (Icons.headphones_outlined, 'أكسسوارات'),
-    CustomerStoreTab.phones => (Icons.smartphone_rounded, 'أسعار الجوالات'),
-    CustomerStoreTab.allProducts => (Icons.inventory_2_outlined, 'اكسسوارات '),
-    CustomerStoreTab.otherProducts => (
-      Icons.devices_other_outlined,
-      'منتجات أخرى',
-    ),
-  };
+  final List<CustomerStorePage> visiblePages;
+  final CustomerStorePage activePage;
+  final ValueChanged<CustomerStorePage> onPageChanged;
 
   @override
   Widget build(BuildContext context) {
-    final useScrollable = visibleTabs.length > 3;
+    final useScrollable = visiblePages.length > 4;
 
     return Container(
       padding: const EdgeInsets.all(2),
@@ -1662,19 +1688,14 @@ class _CustomerSectionTabs extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (var i = 0; i < visibleTabs.length; i++) ...[
+                  for (var i = 0; i < visiblePages.length; i++) ...[
                     if (i > 0) const SizedBox(width: 3),
-                    Builder(
-                      builder: (context) {
-                        final tab = visibleTabs[i];
-                        final (icon, label) = _metaFor(tab);
-                        return _SectionTabButton(
-                          icon: icon,
-                          label: label,
-                          selected: activeTab == tab,
-                          onTap: () => onTabChanged(tab),
-                        );
-                      },
+                    _SectionTabButton(
+                      icon: customerPageIconData(visiblePages[i].iconName),
+                      label: visiblePages[i].title,
+                      selected: activePage.id == visiblePages[i].id,
+                      scrollable: true,
+                      onTap: () => onPageChanged(visiblePages[i]),
                     ),
                   ],
                 ],
@@ -1682,20 +1703,14 @@ class _CustomerSectionTabs extends StatelessWidget {
             )
           : Row(
               children: [
-                for (var i = 0; i < visibleTabs.length; i++) ...[
+                for (var i = 0; i < visiblePages.length; i++) ...[
                   if (i > 0) const SizedBox(width: 3),
                   Expanded(
-                    child: Builder(
-                      builder: (context) {
-                        final tab = visibleTabs[i];
-                        final (icon, label) = _metaFor(tab);
-                        return _SectionTabButton(
-                          icon: icon,
-                          label: label,
-                          selected: activeTab == tab,
-                          onTap: () => onTabChanged(tab),
-                        );
-                      },
+                    child: _SectionTabButton(
+                      icon: customerPageIconData(visiblePages[i].iconName),
+                      label: visiblePages[i].title,
+                      selected: activePage.id == visiblePages[i].id,
+                      onTap: () => onPageChanged(visiblePages[i]),
                     ),
                   ),
                 ],
@@ -1711,15 +1726,29 @@ class _SectionTabButton extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.scrollable = false,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context) {
+    final labelWidget = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: CustomerText.fontFamily,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: selected ? CustomerColors.navy : Colors.white,
+      ),
+    );
+
     return Material(
       color: selected ? Colors.white : Colors.transparent,
       borderRadius: CustomerRadius.borderPill,
@@ -1727,8 +1756,9 @@ class _SectionTabButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: CustomerRadius.borderPill,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 7),
           child: Row(
+            mainAxisSize: scrollable ? MainAxisSize.min : MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
@@ -1737,19 +1767,7 @@ class _SectionTabButton extends StatelessWidget {
                 color: selected ? CustomerColors.navy : Colors.white,
               ),
               const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: CustomerText.fontFamily,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? CustomerColors.navy : Colors.white,
-                  ),
-                ),
-              ),
+              if (scrollable) labelWidget else Flexible(child: labelWidget),
             ],
           ),
         ),

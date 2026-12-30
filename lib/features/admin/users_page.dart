@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
@@ -280,6 +281,15 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                         ref,
                                         u,
                                       ),
+                              onOpenChat: u.isCustomer
+                                  ? () => _openCustomerChat(context, ref, u)
+                                  : null,
+                              onOpenShopDiscount: (u.shopId != null &&
+                                      u.shopId!.isNotEmpty)
+                                  ? () => context.push(
+                                        '/shop/${u.shopId}/discounts',
+                                      )
+                                  : null,
                               onActiveChanged: (active) =>
                                   _setActive(context, ref, u, active),
                               onDelete: isSelf
@@ -295,6 +305,22 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCustomerChat(
+    BuildContext context,
+    WidgetRef ref,
+    Profile user,
+  ) async {
+    try {
+      final conv =
+          await ref.read(chatRepositoryProvider).getOrCreateConversation(user.id);
+      if (context.mounted) {
+        context.push('/chat/${conv.id}');
+      }
+    } catch (e) {
+      if (context.mounted) AppFeedback.fromError(context, e);
+    }
   }
 
   Future<void> _editBalance(
@@ -617,6 +643,8 @@ class _UserCard extends StatelessWidget {
     this.onEditBalance,
     this.onManageRestrictions,
     this.onSendNotification,
+    this.onOpenChat,
+    this.onOpenShopDiscount,
     this.onDelete,
   });
 
@@ -629,6 +657,8 @@ class _UserCard extends StatelessWidget {
   final VoidCallback? onEditBalance;
   final VoidCallback? onManageRestrictions;
   final VoidCallback? onSendNotification;
+  final VoidCallback? onOpenChat;
+  final VoidCallback? onOpenShopDiscount;
   final VoidCallback? onDelete;
 
   @override
@@ -842,6 +872,10 @@ class _UserCard extends StatelessWidget {
                     onManageRestrictions?.call();
                   } else if (value == 'send_notification') {
                     onSendNotification?.call();
+                  } else if (value == 'open_chat') {
+                    onOpenChat?.call();
+                  } else if (value == 'shop_discount') {
+                    onOpenShopDiscount?.call();
                   } else if (value == 'toggle_active') {
                     onActiveChanged(!profile.isActive);
                   } else if (value == 'delete') {
@@ -954,6 +988,36 @@ class _UserCard extends StatelessWidget {
                           ),
                           SizedBox(width: 8),
                           Text('إرسال إشعار خاص'),
+                        ],
+                      ),
+                    ),
+                  if (onOpenChat != null)
+                    const PopupMenuItem(
+                      value: 'open_chat',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 18,
+                            color: AppColors.sky,
+                          ),
+                          SizedBox(width: 8),
+                          Text('فتح محادثة شات'),
+                        ],
+                      ),
+                    ),
+                  if (onOpenShopDiscount != null)
+                    const PopupMenuItem(
+                      value: 'shop_discount',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.percent_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 8),
+                          Text('حسم مخصص للمحل'),
                         ],
                       ),
                     ),

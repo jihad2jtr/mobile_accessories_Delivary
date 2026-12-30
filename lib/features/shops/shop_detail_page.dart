@@ -45,6 +45,15 @@ class ShopDetailPage extends ConsumerWidget {
             ),
           if (isAdmin && shop != null)
             IconButton(
+              tooltip: 'حسم مخصص للمحل',
+              onPressed: () => context.push('/shop/${shop.id}/discounts'),
+              icon: const Icon(
+                Icons.percent_rounded,
+                color: AppColors.primary,
+              ),
+            ),
+          if (isAdmin && shop != null)
+            IconButton(
               tooltip: 'تعديل الدين',
               onPressed: () => _editDebt(context, ref, shop),
               icon: const Icon(Icons.edit_outlined),
@@ -72,6 +81,60 @@ class ShopDetailPage extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             if (shop != null) _ShopHeader(shop: shop),
+            if (shop != null && (isAdmin || shop.hasCustomDiscount)) ...[
+              const SizedBox(height: 12),
+              AppCard(
+                padding: const EdgeInsets.all(12),
+                onTap: isAdmin
+                    ? () => context.push('/shop/${shop.id}/discounts')
+                    : null,
+                child: Row(
+                  children: [
+                    const AppIconTile(
+                      icon: Icons.percent_rounded,
+                      color: AppColors.primary,
+                      size: 38,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'الحسم المخصص للمحل',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ofTextPrimary(context),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            shop.hasCustomDiscount
+                                ? shop.discountLabel
+                                : 'لا يوجد حسم عام — اضغط لتخصيص الحسم أو أسعار المنتجات',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: shop.hasCustomDiscount
+                                  ? AppColors.ofSuccess(context)
+                                  : AppColors.ofTextSecondary(context),
+                              fontWeight: shop.hasCustomDiscount
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isAdmin)
+                      Icon(
+                        Icons.chevron_left_rounded,
+                        color: AppColors.ofMuted(context),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             const SectionTitle(
               'الحساب',

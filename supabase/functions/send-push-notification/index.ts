@@ -13,6 +13,7 @@ interface NotificationRecord {
   type?: string;
   title?: string;
   body?: string | null;
+  image_url?: string | null;
   data?: Record<string, unknown>;
 }
 
@@ -135,28 +136,48 @@ Deno.serve(async (req) => {
     const accessToken = await getGoogleAccessToken(sa);
     const fcmUrl = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
 
+    const imageUrl =
+      (typeof record.image_url === "string" && record.image_url.trim()) ||
+      (record.data && typeof record.data["image_url"] === "string"
+        ? String(record.data["image_url"]).trim()
+        : "") ||
+      null;
+
     const stringData: Record<string, string> = {
       type: String(record.type ?? "info"),
       notification_id: String(record.id ?? ""),
     };
+    if (imageUrl) {
+      stringData["image_url"] = imageUrl;
+    }
     if (record.data && typeof record.data === "object") {
       for (const [k, v] of Object.entries(record.data)) {
         if (v !== null && v !== undefined) stringData[k] = String(v);
       }
     }
 
+    const notificationPayload: Record<string, string> = {
+      title: record.title ?? "تنبيه جديد",
+      body: record.body ?? "",
+    };
+    if (imageUrl) {
+      notificationPayload.image = imageUrl;
+    }
+
+    const androidNotification: Record<string, string> = {
+      channel_id: "masar_notifications",
+      sound: "default",
+    };
+    if (imageUrl) {
+      androidNotification.image = imageUrl;
+    }
+
     const message: Record<string, unknown> = {
-      notification: {
-        title: record.title ?? "تنبيه جديد",
-        body: record.body ?? "",
-      },
+      notification: notificationPayload,
       data: stringData,
       android: {
         priority: "HIGH",
-        notification: {
-          channel_id: "masar_notifications",
-          sound: "default",
-        },
+        notification: androidNotification,
       },
     };
     if (targetToken) {

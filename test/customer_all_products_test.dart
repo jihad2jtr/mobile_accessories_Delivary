@@ -32,6 +32,7 @@ void main() {
       'show_accessories': false,
       'show_phones': true,
       'show_all_products': false,
+      'show_other_products': true,
     });
   });
 
@@ -138,18 +139,30 @@ void main() {
 
       expect(find.text('أكسسوارات'), findsOneWidget);
       expect(find.text('أسعار الجوالات'), findsNothing);
-      expect(find.text('اكسسوارات الهواتف'), findsWidgets);
+      expect(find.text('اكسسوارات '), findsWidgets);
     },
   );
 
-  testWidgets('CustomerPagesSettingsPage renders all three page switches', (
+  testWidgets('CustomerPagesSettingsPage renders dynamic store pages manager', (
     tester,
   ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          customerPagesConfigProvider.overrideWith(
-            (ref) async => const CustomerPagesConfig(),
+          customerStorePagesProvider.overrideWith(
+            (ref) async => const [
+              CustomerStorePage(
+                id: 'p1',
+                title: 'اكسسوارات الهواتف',
+                categories: ['شواحن', 'كابلات'],
+              ),
+              CustomerStorePage(
+                id: 'p2',
+                title: 'أسعار الجوالات',
+                pageType: CustomerPageType.phones,
+                isSystem: true,
+              ),
+            ],
           ),
         ],
         child: const MaterialApp(home: CustomerPagesSettingsPage()),
@@ -157,10 +170,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('إدارة صفحات العميل'), findsOneWidget);
-    expect(find.text('صفحة الإكسسوارات (أكسسوارات)'), findsOneWidget);
-    expect(find.text('صفحة الهواتف (أسعار الجوالات)'), findsOneWidget);
-    expect(find.text('صفحة اكسسوارات الهواتف'), findsOneWidget);
-    expect(find.text('حفظ الإعدادات'), findsOneWidget);
+    expect(find.text('إدارة صفحات متجر العميل'), findsOneWidget);
+    expect(find.text('اكسسوارات الهواتف'), findsOneWidget);
+    expect(find.text('أسعار الجوالات'), findsOneWidget);
+    expect(find.text('إضافة صفحة'), findsOneWidget);
   });
 }

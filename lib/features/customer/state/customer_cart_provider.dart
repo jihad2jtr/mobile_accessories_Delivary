@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/catalog_models.dart';
 import '../../../data/models/sales_models.dart';
+import '../../../data/services/pricing_engine.dart';
 
 /// يحوّل منتجاً من الكتالوج العام إلى صف عرض متوافق مع بطاقات المتجر والسلة.
 VehicleStockRow productToCatalogStockRow(Product product) => VehicleStockRow(
@@ -22,6 +23,7 @@ VehicleStockRow productToCatalogStockRow(Product product) => VehicleStockRow(
       isSeries: product.isSeries,
       seriesModels: product.seriesModels,
       minOrderQty: product.minOrderQty,
+      seriesStepQty: product.seriesStepQty,
       productCreatedAt: product.createdAt,
       updatedAt: product.updatedAt,
     );
@@ -47,26 +49,32 @@ class CustomerCartState {
       quantities.values.fold<int>(0, (sum, q) => sum + (q > 0 ? q : 0));
 }
 
-/// عنصر واحد داخل سلة التسوق مع ربطه ببيانات المخزون أو الكتالوج العام.
+/// عنصر واحد داخل سلة التسوق مع ربطه ببيانات المخزون أو الكتالوج العام والتسعير الذكي.
 class CustomerCartLine {
   const CustomerCartLine({
     required this.row,
     required this.quantity,
     this.isUnlimited = false,
     this.seriesBreakdown = const <String, int>{},
+    this.pricing,
   });
 
   final VehicleStockRow row;
   final int quantity;
   final bool isUnlimited;
   final Map<String, int> seriesBreakdown;
+  final PricedLineResult? pricing;
 
   bool get hasSeriesBreakdown => seriesBreakdown.isNotEmpty;
-  double get unitPrice => row.effectivePrice;
+  double get unitPrice => pricing?.effectiveUnitPrice ?? row.effectivePrice;
   double get originalUnitPrice => row.defaultPrice;
-  double get lineTotal => quantity * unitPrice;
-  double get lineOriginalTotal => quantity * originalUnitPrice;
-  bool get hasDiscount => row.hasDiscount;
+  double get lineTotal =>
+      double.parse((quantity * unitPrice).toStringAsFixed(2));
+  double get lineOriginalTotal =>
+      double.parse((quantity * originalUnitPrice).toStringAsFixed(2));
+  bool get hasDiscount => unitPrice < originalUnitPrice - 0.004;
+  String? get appliedOfferLabel => pricing?.appliedBadgeLabel;
+  String? get nextTierHint => pricing?.nextTierHint;
 
   String formatSeriesBreakdown() {
     if (seriesBreakdown.isEmpty) return '';
@@ -77,22 +85,28 @@ class CustomerCartLine {
   }
 }
 
-/// ملخص السلة المحسوب من بيانات المخزون والكتالوج العام.
+/// ملخص السلة المحسوب من بيانات المخزون والكتالوج العام ومحرك العروض والحسومات.
 class CustomerCartSummary {
   const CustomerCartSummary({
     required this.lines,
     required this.totalUnits,
     required this.subtotal,
     required this.total,
+    this.pricing = OrderPricingSummary.empty,
   });
 
   final List<CustomerCartLine> lines;
   final int totalUnits;
   final double subtotal;
   final double total;
+  final OrderPricingSummary pricing;
 
   int get distinctCount => lines.length;
   bool get isEmpty => lines.isEmpty;
+  double get subtotalAfterItems => pricing.subtotalAfterItems > 0
+      ? pricing.subtotalAfterItems
+      : lines.fold<double>(0, (s, l) => s + l.lineTotal);
+  double get orderLevelDiscount => pricing.orderLevelDiscount;
   double get savings => (subtotal - total) > 0.009 ? (subtotal - total) : 0;
 
   /// يولّد نص تفصيل السيريهات لإرفاقه مع ملاحظات الطلب.
@@ -118,6 +132,10 @@ class CustomerCartSummary {
     CustomerCartState cart,
     List<VehicleStockRow> stock, {
     List<Product>? allProducts,
+    List<ProductQuantityOffer> quantityOffers = const [],
+    List<InvoiceThresholdOffer> invoiceOffers = const [],
+    Shop? shop,
+    List<ShopProductDiscount> shopProductDiscounts = const [],
   }) {
     if (cart.isEmpty) {
       return const CustomerCartSummary(
@@ -138,8 +156,8 @@ class CustomerCartSummary {
 
     final lines = <CustomerCartLine>[];
     var totalUnits = 0;
-    var subtotal = 0.0;
-    var total = 0.0;
+    var originalSubtotal = 0.0;
+    var subtotalAfterItems = 0.0;
 
     for (final entry in cart.quantities.entries) {
       final productId = entry.key;
@@ -163,23 +181,41 @@ class CustomerCartSummary {
         effectiveQty = rawQty > row.quantity ? row.quantity : rawQty;
       }
 
+      final priced = PricingEngine.priceLine(
+        productId: row.productId,
+        quantity: effectiveQty,
+        defaultPrice: row.defaultPrice,
+        discountPrice: row.discountPrice,
+        quantityOffers: quantityOffers,
+        shopProductDiscounts: shopProductDiscounts,
+      );
+
       final line = CustomerCartLine(
         row: row,
         quantity: effectiveQty,
         isUnlimited: isUnlimited,
         seriesBreakdown: cart.seriesOf(productId),
+        pricing: priced,
       );
       lines.add(line);
       totalUnits += effectiveQty;
-      subtotal += line.lineOriginalTotal;
-      total += line.lineTotal;
+      originalSubtotal += line.lineOriginalTotal;
+      subtotalAfterItems += line.lineTotal;
     }
+
+    final orderPricing = PricingEngine.priceOrder(
+      originalSubtotal: originalSubtotal,
+      subtotalAfterItems: subtotalAfterItems,
+      invoiceOffers: invoiceOffers,
+      shop: shop,
+    );
 
     return CustomerCartSummary(
       lines: lines,
       totalUnits: totalUnits,
-      subtotal: subtotal,
-      total: total,
+      subtotal: orderPricing.originalSubtotal,
+      total: orderPricing.finalTotal,
+      pricing: orderPricing,
     );
   }
 }

@@ -191,3 +191,134 @@ enum AppCurrency {
     return AppCurrency.usd;
   }
 }
+
+/// نوع الحسم العام المخصص للمحل.
+enum ShopDiscountType {
+  none('none', 'بدون حسم'),
+  percent('percent', 'نسبة مئوية (%)'),
+  fixed('fixed', 'مبلغ ثابت (\$)');
+
+  const ShopDiscountType(this.db, this.label);
+  final String db;
+  final String label;
+
+  static ShopDiscountType fromDb(String? value) =>
+      ShopDiscountType.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => ShopDiscountType.none,
+      );
+}
+
+/// نوع الحسم في عروض الكمية أو أسعار المحل المخصصة للمنتجات.
+enum OfferDiscountType {
+  fixedPrice('fixed_price', 'سعر جديد للقطعة (\$)'),
+  percent('percent', 'نسبة حسم (%)'),
+  fixedAmount('fixed_amount', 'مبلغ حسم للقطعة (\$)');
+
+  const OfferDiscountType(this.db, this.label);
+  final String db;
+  final String label;
+
+  static OfferDiscountType fromDb(String? value) =>
+      OfferDiscountType.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => OfferDiscountType.fixedPrice,
+      );
+}
+
+/// نوع الحسم في عروض إجمالي الفاتورة.
+enum InvoiceOfferDiscountType {
+  fixedAmount('fixed_amount', 'مبلغ ثابت (\$)'),
+  percent('percent', 'نسبة مئوية (%)');
+
+  const InvoiceOfferDiscountType(this.db, this.label);
+  final String db;
+  final String label;
+
+  static InvoiceOfferDiscountType fromDb(String? value) =>
+      InvoiceOfferDiscountType.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => InvoiceOfferDiscountType.fixedAmount,
+      );
+}
+
+/// مراحل تتبع الفاتورة والطلب للعميل.
+enum OrderTrackingStage {
+  received('received', 'تم استلام الطلب', 'تم استلام طلبك بنجاح وبانتظار المراجعة'),
+  confirmed('confirmed', 'تم التأكيد', 'تمت الموافقة على الطلب واعتماد الفاتورة'),
+  preparing('preparing', 'قيد التجهيز', 'جارٍ تحضير وتغليف البضاعة في المستودع'),
+  outForDelivery(
+    'out_for_delivery',
+    'في الطريق للتوصيل',
+    'خرجت الفاتورة مع المندوب في طريقها إليك',
+  ),
+  delivered('delivered', 'تم التسليم', 'تم تسليم الفاتورة للمحل بنجاح'),
+  cancelled('cancelled', 'ملغاة / مرفوضة', 'تم إلغاء الطلب أو رفض الفاتورة');
+
+  const OrderTrackingStage(this.db, this.label, this.description);
+  final String db;
+  final String label;
+  final String description;
+
+  bool get isCancelled => this == OrderTrackingStage.cancelled;
+  bool get isDelivered => this == OrderTrackingStage.delivered;
+
+  /// المراحل الخمس التصاعدية بدون حالة الإلغاء.
+  static const List<OrderTrackingStage> activeSteps = [
+    OrderTrackingStage.received,
+    OrderTrackingStage.confirmed,
+    OrderTrackingStage.preparing,
+    OrderTrackingStage.outForDelivery,
+    OrderTrackingStage.delivered,
+  ];
+
+  int get stepIndex => activeSteps.indexOf(this);
+
+  OrderTrackingStage? get nextStep {
+    final idx = stepIndex;
+    if (idx < 0 || idx >= activeSteps.length - 1) return null;
+    return activeSteps[idx + 1];
+  }
+
+  static OrderTrackingStage fromDb(String? value) =>
+      OrderTrackingStage.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => OrderTrackingStage.received,
+      );
+}
+
+/// نوع الرسالة داخل الشات.
+enum ChatMessageType {
+  text('text', 'نص'),
+  image('image', 'صورة'),
+  invoice('invoice', 'فاتورة'),
+  invoiceRequest('invoice_request', 'طلب فاتورة'),
+  system('system', 'تنبيه نظام');
+
+  const ChatMessageType(this.db, this.label);
+  final String db;
+  final String label;
+
+  static ChatMessageType fromDb(String? value) =>
+      ChatMessageType.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => ChatMessageType.text,
+      );
+}
+
+/// نوع صفحة العميل الديناميكية.
+enum CustomerPageType {
+  custom('custom', 'صفحة منتجات مخصصة'),
+  stock('stock', 'المتوفر في المخزون/السيارة'),
+  phones('phones', 'نشرة أسعار الجوالات');
+
+  const CustomerPageType(this.db, this.label);
+  final String db;
+  final String label;
+
+  static CustomerPageType fromDb(String? value) =>
+      CustomerPageType.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => CustomerPageType.custom,
+      );
+}

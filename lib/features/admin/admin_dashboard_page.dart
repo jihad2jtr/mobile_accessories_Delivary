@@ -333,14 +333,16 @@ class _QuickSectionsHeader extends StatelessWidget {
   }
 }
 
-/// شبكة الأقسام الرئيسية 3×3 (9 بطاقات متساوية تماماً)
-class _QuickGrid extends StatelessWidget {
+/// شبكة الأقسام الرئيسية
+class _QuickGrid extends ConsumerWidget {
   const _QuickGrid({required this.stats});
 
   final DashboardStats stats;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadChats =
+        ref.watch(unreadChatCountProvider(false)).valueOrNull ?? 0;
     final items = <_QuickGridItemData>[
       // الصف الأول: الأسطول | الخريطة الحية | المحلات
       _QuickGridItemData(
@@ -410,8 +412,23 @@ class _QuickGrid extends StatelessWidget {
         icon: Icons.local_offer_outlined,
         label: 'العروض',
         color: AppColors.coral,
-        subtitle: 'صور وإشعارات',
+        subtitle: 'صور وكميات وفاتورة',
         onTap: () => context.push('/offers'),
+      ),
+      _QuickGridItemData(
+        icon: Icons.forum_outlined,
+        label: 'محادثات العملاء',
+        color: AppColors.sky,
+        badge: unreadChats > 0 ? unreadChats : null,
+        subtitle: 'شات وفواتير',
+        onTap: () => context.push('/chats'),
+      ),
+      _QuickGridItemData(
+        icon: Icons.campaign_outlined,
+        label: 'إشعارات عامة',
+        color: AppColors.primary,
+        subtitle: 'إشعارات بالصور',
+        onTap: () => context.push('/broadcast-notifications'),
       ),
       // الصف الرابع: المستخدمون | واتساب الدخول
       _QuickGridItemData(
@@ -454,7 +471,7 @@ class _QuickGrid extends StatelessWidget {
         icon: Icons.view_carousel_outlined,
         label: 'صفحات العميل',
         color: AppColors.info,
-        subtitle: 'إظهار / إخفاء',
+        subtitle: 'إضافة وتخصيص',
         onTap: () => context.push('/customer-pages-settings'),
       ),
     ];
