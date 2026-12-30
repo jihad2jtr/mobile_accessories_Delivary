@@ -50,7 +50,7 @@ class _Line {
   int quantity;
   int available;
 
-  double get total => price * quantity;
+  double get total => double.parse((price * quantity).toStringAsFixed(2));
 }
 
 String _formatDistance(double meters) {
@@ -89,6 +89,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
   AppCurrency _currency = AppCurrency.usd;
   bool _busy = false;
   bool _prefilled = false;
+  int _priceSyncVersion = 0;
 
   bool get _isEditingApproved =>
       _editingInvoice != null && !_editingInvoice!.isDraft;
@@ -101,17 +102,19 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
     }
     if (!widget.isEditing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _autoSelectNearestShop();
+        if (mounted) _autoSelectNearestShop();
       });
     }
   }
 
   Future<void> _autoSelectNearestShop() async {
+    if (!mounted) return;
     try {
       final locService = ref.read(locationServiceProvider);
 
       // 1) قراءة فورية سريعة لآخر موقع معروف (تستغرق أجزاء من الثانية)
       final fastPos = await locService.lastKnownPosition();
+      if (!mounted) return;
       final List<Shop> shops =
           (ref.read(shopsProvider).valueOrNull) ??
           (await ref.read(shopsProvider.future));
@@ -956,7 +959,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      onPressed: () => context.go('/invoices'),
+                      onPressed: () => context.go('/orders'),
                       icon: const Icon(Icons.receipt_long_outlined, size: 20),
                       label: Text(
                         'الانتقال إلى قائمة الفواتير',
@@ -1008,12 +1011,13 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
       final routeId = await ref
           .read(fleetRepositoryProvider)
           .startMyRoute(startOdometer: startOdometer);
+      if (!mounted) return;
       ref.invalidate(myContextProvider);
       ref.read(trackingControllerProvider.notifier).start(routeId);
       if (context.mounted) {
         AppFeedback.success(
           context,
-          'تم بدء الرحلة بنجاح! يمكنك الآن إصدار الفاتورة.',
+          'تم بدء الرحلة. يمكنك إصدار الفاتورة الآن',
         );
       }
     } catch (e) {
@@ -1266,6 +1270,7 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                             _LineEditor(
                               key: ValueKey(line.productId),
                               line: line,
+                              priceVersion: _priceSyncVersion,
                               onChanged: () => setState(() {}),
                               onRemove: () {
                                 HapticFeedback.lightImpact();
@@ -1325,7 +1330,12 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
                             final p = updatedPrices[l.productId];
                             if (p != null) l.price = p;
                           }
-                          _discount.text = Fmt.formatClean(suggestedDiscount);
+                          if (updatedPrices.isNotEmpty) {
+                            _priceSyncVersion++;
+                          }
+                          if (suggestedDiscount > 0) {
+                            _discount.text = Fmt.formatClean(suggestedDiscount);
+                          }
                         });
                         if (mounted) {
                           AppFeedback.success(
@@ -1623,11 +1633,13 @@ class _LineEditor extends StatelessWidget {
     required this.line,
     required this.onChanged,
     required this.onRemove,
+    this.priceVersion = 0,
   });
 
   final _Line line;
   final VoidCallback onChanged;
   final VoidCallback onRemove;
+  final int priceVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -1677,7 +1689,7 @@ class _LineEditor extends StatelessWidget {
                         if ((line.barcode ?? '').isNotEmpty)
                           'بار: ${line.barcode}',
                         'متوفر: ${line.available}',
-                        if (overStock) 'تجاوز المتوفر!',
+                        if (overStock) 'يتجاوز المتوفر',
                       ].join(' · '),
                       style: TextStyle(
                         fontSize: 10,
@@ -1721,6 +1733,7 @@ class _LineEditor extends StatelessWidget {
                 width: 75,
                 height: 28,
                 child: TextFormField(
+                  key: ValueKey('price-${line.productId}-$priceVersion'),
                   initialValue: Fmt.formatClean(line.price),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,

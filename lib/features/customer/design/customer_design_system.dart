@@ -608,14 +608,26 @@ class CustomerProductImageBox extends StatelessWidget {
         ),
       ),
       padding: padding,
-      child: Center(
-        child: AppProductThumbnail(
-          imageUrl: imageUrl,
-          size: size,
-          borderRadius: borderRadius > 2 ? borderRadius - 2 : 0,
-          fit: BoxFit.contain,
-          transparent: true,
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxBound = constraints.maxWidth.isFinite &&
+                  constraints.maxHeight.isFinite
+              ? (constraints.maxWidth < constraints.maxHeight
+                  ? constraints.maxWidth
+                  : constraints.maxHeight)
+              : size;
+          final effectiveSize =
+              maxBound > 0 && maxBound < size ? maxBound : size;
+          return Center(
+            child: AppProductThumbnail(
+              imageUrl: imageUrl,
+              size: effectiveSize,
+              borderRadius: borderRadius > 4 ? borderRadius - 4 : 4,
+              fit: BoxFit.contain,
+              transparent: true,
+            ),
+          );
+        },
       ),
     );
 

@@ -54,7 +54,7 @@ void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
     barrierDismissible: true,
     barrierLabel: 'إغلاق القائمة',
     barrierColor: AppColors.scrim.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 220),
+    transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       return SafeArea(
         child: Align(
@@ -90,12 +90,11 @@ void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
       final curved = CurvedAnimation(
         parent: animation,
         curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeOutCubic,
       );
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, -0.06),
-          end: Offset.zero,
-        ).animate(curved),
+      return ScaleTransition(
+        alignment: AlignmentDirectional.topStart,
+        scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
         child: FadeTransition(opacity: curved, child: child),
       );
     },
@@ -104,10 +103,10 @@ void openAppDropdownMenu(BuildContext shellContext, String currentLocation) {
 
 class _AppShellState extends ConsumerState<AppShell> {
   static String? _promptedUpdateVersion;
+  static String? _autoDownloadStartedForVersion;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _installedVersion;
-  String? _autoDownloadStartedForVersion;
 
   @override
   void initState() {
@@ -493,18 +492,10 @@ class _CustomerBottomBar extends ConsumerWidget {
             .length ??
         0;
 
-    final cartState = ref.watch(customerCartProvider);
-    final stock = ref.watch(customerLineContextProvider).valueOrNull?.stock;
-    final allProducts = cartState.unlimitedIds.isNotEmpty
-        ? ref.watch(activeProductsProvider).valueOrNull
-        : null;
-    final cartCount = stock != null
-        ? CustomerCartSummary.fromStock(
-            cartState,
-            stock,
-            allProducts: allProducts,
-          ).totalUnits
-        : cartState.totalRawUnits;
+    final cartSummary = ref.watch(customerCartSummaryProvider);
+    final cartCount =
+        cartSummary?.totalUnits ??
+        ref.watch(customerCartProvider.select((c) => c.totalRawUnits));
 
     return Container(
       decoration: BoxDecoration(
@@ -637,28 +628,23 @@ class _ElevatedCustomerCartButton extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  CustomerColors.brandOrange,
-                  CustomerColors.brandOrangeDark,
-                ],
-              ),
+              color: isSelected
+                  ? CustomerColors.brandOrangeDark
+                  : CustomerColors.brandOrange,
               shape: BoxShape.circle,
               border: Border.all(
                 color: CustomerColors.card(context),
                 width: 3,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: CustomerColors.brandOrange.withValues(
-                    alpha: isSelected ? 0.45 : 0.28,
-                  ),
-                  blurRadius: isSelected ? 14 : 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              boxShadow: CustomerColors.isDark(context)
+                  ? null
+                  : const [
+                      BoxShadow(
+                        color: Color(0x1F0F172A),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
             ),
             child: Icon(
               isSelected
@@ -689,6 +675,7 @@ class _ElevatedCustomerCartButton extends StatelessWidget {
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     height: 1.1,
+                    fontFeatures: AppTypography.tabularFigures,
                   ),
                 ),
               ),
@@ -728,13 +715,22 @@ class _CustomerNavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              height: 2.5,
-              width: isSelected ? 28 : 0,
-              decoration: BoxDecoration(
-                color: activeColor,
-                borderRadius: BorderRadius.circular(2),
+            AnimatedOpacity(
+              duration: AppMotion.fast,
+              curve: AppMotion.curve,
+              opacity: isSelected ? 1.0 : 0.0,
+              child: AnimatedScale(
+                duration: AppMotion.fast,
+                curve: AppMotion.curve,
+                scale: isSelected ? 1.0 : 0.4,
+                child: Container(
+                  height: 2.5,
+                  width: 28,
+                  decoration: BoxDecoration(
+                    color: activeColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
             ),
             Expanded(
@@ -905,22 +901,22 @@ class _ElevatedInvoiceButtonState extends State<_ElevatedInvoiceButton> {
         widget.onTap();
       },
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1.0,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOutCubic,
+        scale: _pressed ? 0.96 : 1.0,
+        duration: AppMotion.fast,
+        curve: AppMotion.curve,
         child: Container(
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
+            color: AppColors.primary,
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.ofSurface(context), width: 3),
-            boxShadow: AppShadows.fabGlow,
+            boxShadow: AppColors.isDark(context) ? null : AppShadows.card,
           ),
           child: const Icon(
             Icons.add_rounded,
             color: AppColors.white,
-            size: 30,
+            size: 28,
           ),
         ),
       ),
@@ -958,9 +954,8 @@ class _DistributorBarItem extends StatelessWidget {
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
             decoration: BoxDecoration(
-              gradient: isSelected ? AppColors.activePillGradient : null,
+              color: isSelected ? AppColors.primary : null,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              boxShadow: isSelected ? AppShadows.fabGlow : null,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1087,9 +1082,8 @@ class _AdminDockItem extends StatelessWidget {
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
             decoration: BoxDecoration(
-              gradient: isSelected ? AppColors.activePillGradient : null,
+              color: isSelected ? AppColors.primary : null,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              boxShadow: isSelected ? AppShadows.fabGlow : null,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1419,15 +1413,9 @@ class _DropdownMenuHeader extends ConsumerWidget {
     final isDark = AppColors.isDark(context);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? const [Color(0xFF9A3412), Color(0xFF431407)]
-              : const [Color(0xFFF97316), Color(0xFFFB923C)],
-        ),
+        color: isDark ? AppColors.darkSurfaceSubtle : AppColors.charcoal,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1450,6 +1438,7 @@ class _DropdownMenuHeader extends ConsumerWidget {
                       ),
                       child: Image.asset(
                         'assets/images/logo.png',
+                        cacheWidth: 72,
                         fit: BoxFit.contain,
                       ),
                     ),
@@ -1461,9 +1450,8 @@ class _DropdownMenuHeader extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                          letterSpacing: -0.2,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
                         ),
                       ),
                     ),
@@ -1850,17 +1838,11 @@ class _CustomerDropdownMenuCard extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // الترويسة البرتقالية المتدرجة المدمجة
+            // الترويسة المدمجة الهادئة
             Container(
-              padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: isDark
-                      ? const [Color(0xFF9A3412), Color(0xFF431407)]
-                      : const [Color(0xFFF97316), Color(0xFFFB923C)],
-                ),
+                color: isDark ? AppColors.darkSurfaceSubtle : AppColors.charcoal,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1868,8 +1850,8 @@ class _CustomerDropdownMenuCard extends ConsumerWidget {
                   Row(
                     children: [
                       Container(
-                        width: 22,
-                        height: 22,
+                        width: 24,
+                        height: 24,
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -1877,20 +1859,21 @@ class _CustomerDropdownMenuCard extends ConsumerWidget {
                         ),
                         child: Image.asset(
                           'assets/images/logo.png',
+                          cacheWidth: 72,
                           fit: BoxFit.contain,
                         ),
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
-                          'الجملاني للاتصالات',
+                          'الجملاني للأكسسوارات',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: CustomerText.fontFamily,
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
-                            fontSize: 12,
+                            fontSize: 12.5,
                           ),
                         ),
                       ),

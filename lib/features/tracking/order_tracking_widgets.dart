@@ -154,41 +154,45 @@ class _MiniStepDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = current ? 18.0 : 14.0;
-    return AnimatedContainer(
-      duration: AppMotion.normal,
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: completed || current ? color : AppColors.ofSurfaceSubtle(context),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: completed || current ? color : AppColors.ofBorder(context),
-          width: current ? 2.5 : 1.2,
+    return SizedBox(
+      width: 18,
+      height: 18,
+      child: Center(
+        child: AnimatedScale(
+          duration: AppMotion.fast,
+          curve: AppMotion.curve,
+          scale: current ? 1.0 : 0.78,
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: completed || current
+                  ? color
+                  : AppColors.ofSurfaceSubtle(context),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: completed || current
+                    ? color
+                    : AppColors.ofBorder(context),
+                width: current ? 2.2 : 1.2,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: completed
+                ? const Icon(Icons.check_rounded, size: 11, color: Colors.white)
+                : (current
+                    ? Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                      )
+                    : null),
+          ),
         ),
-        boxShadow: current
-            ? [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.35),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
       ),
-      alignment: Alignment.center,
-      child: completed
-          ? const Icon(Icons.check_rounded, size: 10, color: Colors.white)
-          : (current
-              ? Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                )
-              : null),
     );
   }
 }
@@ -208,7 +212,7 @@ Future<OrderTrackingStage?> showUpdateTrackingStageSheet(
     useSafeArea: true,
     backgroundColor: AppColors.ofSurface(context),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _UpdateTrackingStageSheet(
       currentStage: currentStage,

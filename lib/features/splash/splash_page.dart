@@ -31,47 +31,47 @@ class _SplashPageState extends ConsumerState<SplashPage>
     super.initState();
 
     _entranceController = AnimationController(
-      duration: const Duration(milliseconds: 950),
+      duration: const Duration(milliseconds: 280),
       vsync: this,
     )..forward();
 
     _driveController = AnimationController(
-      duration: const Duration(milliseconds: 2800),
+      duration: const Duration(milliseconds: 950),
       vsync: this,
     );
 
     _driveController.forward().whenComplete(() {
       if (!mounted) return;
       ref.read(splashAnimationDoneProvider.notifier).state = true;
-      _driveController.repeat();
+      _driveController.repeat(period: const Duration(milliseconds: 1900));
     });
 
     _logoFade = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
+      curve: Curves.easeOutCubic,
     );
-    _logoScale = Tween<double>(begin: 0.78, end: 1.0).animate(
+    _logoScale = Tween<double>(begin: 0.94, end: 1.0).animate(
       CurvedAnimation(
         parent: _entranceController,
-        curve: const Interval(0.0, 0.65, curve: Curves.easeOutBack),
+        curve: Curves.easeOutCubic,
       ),
     );
     _titleFade = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.25, 0.80, curve: Curves.easeOut),
+      curve: const Interval(0.15, 1.0, curve: Curves.easeOutCubic),
     );
     _titleSlide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
+      begin: const Offset(0, 0.08),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _entranceController,
-        curve: const Interval(0.25, 0.85, curve: Curves.easeOutCubic),
+        curve: const Interval(0.15, 1.0, curve: Curves.easeOutCubic),
       ),
     );
     _roadFade = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.45, 1.0, curve: Curves.easeOut),
+      curve: const Interval(0.25, 1.0, curve: Curves.easeOutCubic),
     );
   }
 
@@ -84,188 +84,142 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final logoCacheW = (96 * dpr).round();
+    final companyTitle = AppEnv.companyName.trim().isNotEmpty
+        ? AppEnv.companyName.trim()
+        : 'الجملاني للأكسسوارات';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      body: Stack(
-        children: [
-          // تدرج علوي برتقالي ناعم متناسق مع واجهة العميل
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 290,
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _driveController,
-                builder: (context, _) {
-                  final pulse =
-                      0.5 + 0.5 * math.sin(_driveController.value * 2 * math.pi);
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color.lerp(
-                            const Color(0xFFF97316),
-                            const Color(0xFFFB923C),
-                            pulse * 0.35,
-                          )!,
-                          const Color(0xFFFDBA74).withValues(alpha: 0.35),
-                          const Color(0xFFF6F7F9),
-                        ],
-                        stops: const [0.0, 0.58, 1.0],
+      backgroundColor: AppColors.ofBg(context),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // الشعار الرسمي للجملاني على سطح هادئ بحد رفيع دون وهج
+                  FadeTransition(
+                    opacity: _logoFade,
+                    child: ScaleTransition(
+                      scale: _logoScale,
+                      child: Container(
+                        width: 104,
+                        height: 104,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.ofSurface(context),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: AppColors.ofBorder(context),
+                            width: 1,
+                          ),
+                          boxShadow: isDark
+                              ? null
+                              : const [
+                                  BoxShadow(
+                                    color: Color(0x0D0F172A),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                        ),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          cacheWidth: logoCacheW,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.store_rounded,
+                            size: 52,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ),
-
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // الشعار الرسمي للجملاني مع أنيميشن دخول
-                      FadeTransition(
-                        opacity: _logoFade,
-                        child: ScaleTransition(
-                          scale: _logoScale,
-                          child: Container(
-                            width: 118,
-                            height: 118,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                color: AppColors.primaryBorder,
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.24,
-                                  ),
-                                  blurRadius: 28,
-                                  offset: const Offset(0, 10),
-                                ),
-                                BoxShadow(
-                                  color: const Color(0xFF0F172A)
-                                      .withValues(alpha: 0.08),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.store_rounded,
-                                size: 56,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // اسم التطبيق والعنوان الفرعي مع انزلاق ناعم
-                      FadeTransition(
-                        opacity: _titleFade,
-                        child: SlideTransition(
-                          position: _titleSlide,
-                          child: Column(
-                            children: [
-                              const Text(
-                                'الجملاني للأكسسوارات',
-                                style: TextStyle(
-                                  color: Color(0xFF0F172A),
-                                  fontSize: 27,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                  height: 1.3,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'AL-JUMLANI ACCESSORIES',
-                                style: TextStyle(
-                                  color: AppColors.primaryDark,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 2.6,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                AppEnv.companyName,
-                                style: const TextStyle(
-                                  color: Color(0xFF475569),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 36),
-
-                      // مشهد الطريق الأسود والسيارة المرسومة بحجم كبير
-                      FadeTransition(
-                        opacity: _roadFade,
-                        child: _AnimatedTruckScene(controller: _driveController),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // نص التحميل: جاري الاتصال
-                      FadeTransition(
-                        opacity: _roadFade,
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.primary,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'جاري الاتصال...',
-                              style: TextStyle(
-                                color: Color(0xFF475569),
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
-                ),
+
+                  const SizedBox(height: 20),
+
+                  // اسم الشركة الواضح دون تكرار أو نصوص زخرفية
+                  FadeTransition(
+                    opacity: _titleFade,
+                    child: SlideTransition(
+                      position: _titleSlide,
+                      child: Column(
+                        children: [
+                          Text(
+                            companyTitle,
+                            style: TextStyle(
+                              color: AppColors.ofTextPrimary(context),
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'توزيع وطلبات إكسسوارات الهواتف بالجملة',
+                            style: TextStyle(
+                              color: AppColors.ofTextSecondary(context),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  // مشهد الطريق والسيارة معزول بـ RepaintBoundary لأداء سلس
+                  FadeTransition(
+                    opacity: _roadFade,
+                    child: RepaintBoundary(
+                      child: _AnimatedTruckScene(controller: _driveController),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // مؤشر الاتصال الهادئ
+                  FadeTransition(
+                    opacity: _roadFade,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'جاري تحميل البيانات',
+                          style: TextStyle(
+                            color: AppColors.ofTextSecondary(context),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -358,6 +312,7 @@ class _AnimatedTruckScene extends StatelessWidget {
                           ),
                           child: Image.asset(
                             'assets/images/logo.png',
+                            cacheWidth: 64,
                             fit: BoxFit.contain,
                             errorBuilder: (_, _, _) => const Icon(
                               Icons.store_rounded,

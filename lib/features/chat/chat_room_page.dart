@@ -501,13 +501,13 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           children: [
             CircleAvatar(
               radius: 17,
-              backgroundColor: AppColors.primarySoft,
+              backgroundColor: AppColors.ofPrimarySoft(context),
               child: Icon(
                 isCustomer
                     ? Icons.support_agent_rounded
                     : Icons.storefront_rounded,
                 size: 18,
-                color: AppColors.primaryDark,
+                color: AppColors.ofPrimaryText(context),
               ),
             ),
             const SizedBox(width: 10),
@@ -522,7 +522,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (headerSubtitle.isNotEmpty)
@@ -729,7 +729,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                           'الرد على ${_replyTo!.senderName}',
                           style: const TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primary,
                           ),
                         ),
@@ -758,19 +758,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
           if (_pendingInvoiceId != null || _pendingRequestId != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.primarySoft,
+                color: AppColors.ofPrimarySoft(context),
                 border: Border(
-                  top: BorderSide(color: AppColors.primaryBorder),
+                  top: BorderSide(color: AppColors.ofPrimaryBorder(context)),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.receipt_long_rounded,
                     size: 18,
-                    color: AppColors.primaryDark,
+                    color: AppColors.ofPrimaryText(context),
                   ),
                   const SizedBox(width: 8),
                   Expanded(

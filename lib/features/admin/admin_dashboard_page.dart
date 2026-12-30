@@ -673,9 +673,9 @@ class _GlobalQuickSearchSheetState
                               children: [
                                 for (final p in matchedProducts)
                                   ListTile(
-                                    leading: const Icon(
+                                    leading: Icon(
                                       Icons.inventory_2_outlined,
-                                      color: AppColors.textPrimary,
+                                      color: AppColors.ofTextPrimary(context),
                                     ),
                                     title: Text(p.name),
                                     subtitle: Text(

@@ -227,9 +227,9 @@ class _ShopDiscountsPageState extends ConsumerState<ShopDiscountsPage> {
                   if (sampleVal > 0) ...[
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.successSoft,
+                        color: AppColors.ofSuccess(context).withValues(alpha: 0.12),
                         borderRadius: AppRadius.borderSm,
                         border: Border.all(color: AppColors.successBorder),
                       ),
@@ -243,11 +243,12 @@ class _ShopDiscountsPageState extends ConsumerState<ShopDiscountsPage> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'مثال: فاتورة بقيمة \$500 تصبح ${Fmt.moneyWithCurrency(sampleAfter)} (توفير ${Fmt.moneyWithCurrency(500 - sampleAfter)})',
+                              'مثال: فاتورة بقيمة ${Fmt.moneyWithCurrency(500)} تصبح ${Fmt.moneyWithCurrency(sampleAfter)} (توفير ${Fmt.moneyWithCurrency(500 - sampleAfter)})',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.ofTextPrimary(context),
+                                fontFeatures: AppTypography.tabularFigures,
                               ),
                             ),
                           ),

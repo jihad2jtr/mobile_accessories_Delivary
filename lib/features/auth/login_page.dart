@@ -232,15 +232,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         color: AppColors.ofSurface(context),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: AppColors.primaryBorder,
-                          width: 1.2,
+                          color: AppColors.ofBorder(context),
+                          width: 1,
                         ),
-                        boxShadow: AppShadows.modal,
+                        boxShadow: AppColors.isDark(context)
+                            ? null
+                            : AppShadows.subtle,
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: Image.asset(
                           'assets/images/logo.png',
+                          cacheWidth: 240,
                           fit: BoxFit.contain,
                         ),
                       ),
@@ -250,39 +253,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       'الجملاني للأكسسوارات',
                       style: TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.ofTextPrimary(context),
-                        letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.ofSelectedTile(context),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: AppColors.ofSelectedTileBorder(context),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: const Text(
-                        'نظام إدارة وتوزيع إكسسوارات الهواتف',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       'تسجيل الدخول إلى حسابك المعتمد',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: AppColors.ofTextSecondary(context),
                         fontWeight: FontWeight.w500,
                       ),

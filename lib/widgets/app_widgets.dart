@@ -89,7 +89,7 @@ class _AppCardState extends State<AppCard> {
         widget.onTap!();
       },
       child: AnimatedScale(
-        scale: _pressed ? 0.995 : 1.0,
+        scale: _pressed ? 0.985 : 1.0,
         duration: AppMotion.fast,
         curve: AppMotion.curve,
         child: cardContent,
@@ -185,7 +185,7 @@ class _AppButtonState extends State<AppButton> {
     }
 
     final isPrimary = widget.variant == AppButtonVariant.primary;
-    final useGradient = isPrimary && isEnabled;
+    final useSolidPrimary = isPrimary && isEnabled;
 
     Widget inner = Row(
       mainAxisSize: widget.isFullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -235,25 +235,23 @@ class _AppButtonState extends State<AppButton> {
             }
           : null,
       child: AnimatedScale(
-        scale: _pressed ? 0.99 : 1.0,
+        scale: _pressed ? 0.97 : 1.0,
         duration: AppMotion.fast,
         curve: AppMotion.curve,
         child: AnimatedContainer(
-          duration: AppMotion.normal,
+          duration: AppMotion.fast,
           height: widget.height,
           padding:
               widget.padding ??
               EdgeInsets.symmetric(
-                horizontal: widget.height <= AppHeights.buttonSm ? 12 : 18,
+                horizontal: widget.height <= AppHeights.buttonSm ? 12 : 16,
               ),
           decoration: BoxDecoration(
-            color: useGradient ? null : bg,
-            gradient: useGradient ? AppColors.primaryGradient : null,
+            color: useSolidPrimary ? AppColors.primary : bg,
             borderRadius: AppRadius.borderMd,
             border: border == BorderSide.none
                 ? null
                 : Border.fromBorderSide(border),
-            boxShadow: useGradient ? AppShadows.fabGlow : null,
           ),
           alignment: Alignment.center,
           child: inner,
@@ -300,15 +298,18 @@ class AppPrimaryFab extends StatelessWidget {
             curve: AppMotion.curve,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              gradient: enabled ? AppColors.primaryGradient : null,
-              color: enabled ? null : AppColors.ofSurfaceSubtle(context),
+              color: enabled
+                  ? AppColors.primary
+                  : AppColors.ofSurfaceSubtle(context),
               borderRadius: AppRadius.borderMd,
               border: Border.all(
                 color: enabled
                     ? AppColors.transparent
                     : AppColors.ofBorder(context),
               ),
-              boxShadow: enabled ? AppShadows.fabGlow : null,
+              boxShadow: enabled && !AppColors.isDark(context)
+                  ? AppShadows.card
+                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1074,17 +1075,19 @@ class ErrorView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 62,
-              height: 62,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
-                color: AppColors.dangerSoft,
+                color: AppColors.isDark(context)
+                    ? AppColors.dangerSoftDark
+                    : AppColors.dangerSoft,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 border: Border.all(color: AppColors.dangerBorder, width: 1),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline_rounded,
                 size: 28,
-                color: AppColors.danger,
+                color: AppColors.ofDanger(context),
               ),
             ),
             const SizedBox(height: 14),
@@ -1235,7 +1238,7 @@ class CompactStatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: isActive
             ? color.withValues(alpha: 0.12)
@@ -1245,21 +1248,12 @@ class CompactStatChip extends StatelessWidget {
           color: isActive ? color : AppColors.ofBorder(context),
           width: isActive ? 1.4 : 1.0,
         ),
-        boxShadow: isActive
-            ? [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.15),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ]
-            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 15, color: color),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1271,7 +1265,7 @@ class CompactStatChip extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: isActive ? color : AppColors.ofTextPrimary(context),
                     height: 1.1,
                     fontFeatures: AppTypography.tabularFigures,

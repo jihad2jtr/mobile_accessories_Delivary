@@ -78,7 +78,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
       useSafeArea: true,
       backgroundColor: AppColors.ofSurface(context),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => _PickCustomerForChatSheet(customers: customers),
     );
@@ -233,11 +233,12 @@ class _ConversationTile extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  gradient: unread > 0 ? AppColors.primaryGradient : null,
-                  color: unread > 0 ? null : AppColors.ofSurfaceSubtle(context),
+                  color: unread > 0
+                      ? AppColors.primary
+                      : AppColors.ofSurfaceSubtle(context),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: unread > 0
@@ -249,8 +250,8 @@ class _ConversationTile extends StatelessWidget {
                 child: Text(
                   initial,
                   style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                     color: unread > 0
                         ? Colors.white
                         : AppColors.ofTextPrimary(context),

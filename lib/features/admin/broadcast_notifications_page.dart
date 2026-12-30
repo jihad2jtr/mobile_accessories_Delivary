@@ -158,7 +158,7 @@ class _BroadcastNotificationsPageState
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: AppColors.primarySoft,
+                          color: AppColors.ofPrimarySoft(context),
                           borderRadius: AppRadius.borderSm,
                         ),
                         child: const Icon(
@@ -166,7 +166,7 @@ class _BroadcastNotificationsPageState
                           color: AppColors.primary,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +175,7 @@ class _BroadcastNotificationsPageState
                               'إرسال إشعار جديد',
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.ofTextPrimary(context),
                               ),
                             ),
@@ -490,7 +490,7 @@ class _SentNotificationCard extends StatelessWidget {
                   child: AppProductThumbnail(
                     imageUrl: notification.imageUrl,
                     size: 180,
-                    borderRadius: 10,
+                    borderRadius: AppRadius.sm,
                     fit: BoxFit.cover,
                   ),
                 ),

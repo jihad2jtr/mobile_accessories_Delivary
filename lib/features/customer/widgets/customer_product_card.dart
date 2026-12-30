@@ -71,7 +71,7 @@ class CustomerProductGridCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: row.isSeries
-                            ? Colors.deepPurple
+                            ? CustomerColors.navyMid
                             : CustomerColors.navy,
                         borderRadius: CustomerRadius.borderSm,
                       ),
@@ -295,7 +295,7 @@ class CustomerProductListCard extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.deepPurple,
+                      color: CustomerColors.navyMid,
                       borderRadius: CustomerRadius.borderSm,
                     ),
                     child: Text(

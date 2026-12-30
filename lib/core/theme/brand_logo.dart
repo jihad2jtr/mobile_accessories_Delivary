@@ -18,10 +18,14 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cachePx = (size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(32, 320);
     return Image.asset(
       'assets/images/logo.png',
       width: size,
       height: size,
+      cacheWidth: cachePx,
       fit: BoxFit.contain,
       color: color,
       errorBuilder: (_, _, _) => CustomPaint(

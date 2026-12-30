@@ -1068,7 +1068,7 @@ class _OfferCard extends ConsumerWidget {
             body: offer.description?.isNotEmpty == true
                 ? offer.description!
                 : (offer.productName != null
-                    ? 'تخفيض خاص على ${offer.productName} — افتح التطبيق الآن!'
+                    ? 'تخفيض خاص على ${offer.productName}'
                     : 'عرض تخفيض جديد متاح الآن للعملاء'),
             targetRole: 'customer',
             imageUrl: offer.imageUrl,

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/constants/enums.dart';
 import '../core/errors/app_error.dart';
 import '../data/services/offline_invoice_service.dart';
 import 'auth_controller.dart';
@@ -161,7 +162,7 @@ class OfflineDraftsNotifier extends StateNotifier<List<OfflineInvoiceDraft>> {
           paidAmount: draft.paidAmount,
           notes: draft.notes,
           adminNote: draft.adminNote,
-          currency: draft.currency,
+          currency: AppCurrency.fromDb(draft.currency),
           exchangeRate: draft.exchangeRate,
           items: apiItems,
         );

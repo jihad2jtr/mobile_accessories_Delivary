@@ -204,24 +204,17 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
           children: [
-            // بطاقة الحالة الحالية البارزة
+            // بطاقة الحالة الحالية
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: [
-                    stageColor.withValues(alpha: 0.14),
-                    AppColors.ofSurface(context),
-                  ],
-                ),
+                color: AppColors.ofSurface(context),
                 borderRadius: AppRadius.borderLg,
                 border: Border.all(
-                  color: stageColor.withValues(alpha: 0.35),
+                  color: stageColor.withValues(alpha: 0.4),
                   width: 1.2,
                 ),
-                boxShadow: AppShadows.subtle,
+                boxShadow: AppColors.isDark(context) ? null : AppShadows.subtle,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,13 +227,6 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                         decoration: BoxDecoration(
                           color: stageColor,
                           shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: stageColor.withValues(alpha: 0.35),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                         child: Icon(stageIcon, color: Colors.white, size: 24),
                       ),
