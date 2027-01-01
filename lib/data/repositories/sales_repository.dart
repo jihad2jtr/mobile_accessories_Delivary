@@ -272,6 +272,20 @@ class SalesRepository {
     });
   }
 
+  /// دمج فاتورتين لنفس المحل في فاتورة واحدة ذرياً.
+  Future<Map<String, dynamic>> mergeInvoices({
+    required String targetInvoiceId,
+    required String sourceInvoiceId,
+    String? note,
+  }) async {
+    final res = await _client.rpc('merge_invoices', params: {
+      'p_target_invoice_id': targetInvoiceId,
+      'p_source_invoice_id': sourceInvoiceId,
+      'p_note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
+    });
+    return res is Map ? Map<String, dynamic>.from(res) : {'ok': true};
+  }
+
   // ==========================================================
   //  الإشعارات
   // ==========================================================
@@ -476,7 +490,42 @@ class SalesRepository {
         type: 'invoice_request',
         title: 'طلب فاتورة جديد$fromLabel',
         body: 'طلب العميل إنشاء فاتورة (${items.length} أصناف)',
-        data: {'request_id': requestId},
+        data: {'request_id': requestId, 'invoice_type': 'accessories'},
+      );
+    } catch (_) {}
+
+    return requestId;
+  }
+
+  /// إرسال طلب فاتورة جوالات منفصل عن الإكسسوارات.
+  Future<String> requestPhoneInvoice({
+    required List<Map<String, dynamic>> items,
+    String? notes,
+  }) async {
+    final res = await _client.rpc('customer_request_phone_invoice', params: {
+      'p_items': items,
+      'p_notes': notes,
+    });
+    final requestId = res.toString();
+
+    try {
+      final row = await _client
+          .from('invoice_requests')
+          .select('shops(name)')
+          .eq('id', requestId)
+          .maybeSingle();
+      final shopMap = row?['shops'];
+      final shopName = shopMap is Map ? (shopMap['name'] as String?) : null;
+      final fromLabel = shopName != null && shopName.isNotEmpty
+          ? ' من $shopName'
+          : '';
+
+      await _sendPush(
+        targetRole: 'admin',
+        type: 'invoice_request',
+        title: 'طلب فاتورة جوالات جديد$fromLabel',
+        body: 'طلب العميل فاتورة جوالات منفصلة (${items.length} موديلات)',
+        data: {'request_id': requestId, 'invoice_type': 'phones'},
       );
     } catch (_) {}
 

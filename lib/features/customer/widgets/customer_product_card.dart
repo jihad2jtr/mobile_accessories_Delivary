@@ -18,7 +18,7 @@ class CustomerProductGridCard extends StatelessWidget {
     this.onQuantityTap,
     this.unlimited = false,
     this.featuredTag,
-    this.currency = AppCurrency.usd,
+    this.currency = AppCurrency.syp,
     this.usdSypRate,
   });
 
@@ -245,7 +245,7 @@ class CustomerProductListCard extends StatelessWidget {
     required this.onRemove,
     this.onQuantityTap,
     this.unlimited = false,
-    this.currency = AppCurrency.usd,
+    this.currency = AppCurrency.syp,
     this.usdSypRate,
   });
 
@@ -430,7 +430,7 @@ class CustomerFeaturedProductCard extends StatelessWidget {
     required this.onOpenDetails,
     required this.onAdd,
     this.tagLabel,
-    this.currency = AppCurrency.usd,
+    this.currency = AppCurrency.syp,
     this.usdSypRate,
   });
 

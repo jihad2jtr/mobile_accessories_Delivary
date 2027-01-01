@@ -126,22 +126,27 @@ class InvoiceItem {
     required this.unitPrice,
     required this.lineTotal,
     this.productId,
+    this.phoneId,
     this.sku,
   });
 
   final String id;
   final String invoiceId;
   final String? productId;
+  final String? phoneId;
   final String productName;
   final String? sku;
   final int quantity;
   final double unitPrice;
   final double lineTotal;
 
+  bool get isPhoneItem => phoneId != null && phoneId!.isNotEmpty;
+
   factory InvoiceItem.fromJson(Map<String, dynamic> json) => InvoiceItem(
         id: json['id'] as String,
         invoiceId: json['invoice_id'] as String,
         productId: json['product_id'] as String?,
+        phoneId: json['phone_id'] as String?,
         productName: (json['product_name'] as String?) ?? '-',
         sku: json['sku'] as String?,
         quantity: Fmt.toInt(json['quantity']) ?? 0,
@@ -164,6 +169,8 @@ class Invoice {
     required this.paidAmount,
     required this.remainingAmount,
     this.invoiceNumber,
+    this.invoiceType = InvoiceType.accessories,
+    this.mergedIntoInvoiceId,
     this.routeId,
     this.vehicleId,
     this.notes,
@@ -194,6 +201,8 @@ class Invoice {
 
   final String id;
   final int? invoiceNumber;
+  final InvoiceType invoiceType;
+  final String? mergedIntoInvoiceId;
   final String? routeId;
   final String? vehicleId;
   final String distributorId;
@@ -232,6 +241,9 @@ class Invoice {
   final String? routeName;
   final List<InvoiceItem> items;
 
+  bool get isPhonesInvoice => invoiceType.isPhones;
+  bool get isMerged =>
+      mergedIntoInvoiceId != null && mergedIntoInvoiceId!.isNotEmpty;
   bool get isDraft => status.isDraft;
   bool get isCancelled => status.isCancelled;
   bool get canEdit => status.isEditable;
@@ -252,9 +264,12 @@ class Invoice {
     List<InvoiceItem>? items,
     AppCurrency? currency,
     double? exchangeRate,
+    InvoiceType? invoiceType,
   }) => Invoice(
         id: id,
         invoiceNumber: invoiceNumber,
+        invoiceType: invoiceType ?? this.invoiceType,
+        mergedIntoInvoiceId: mergedIntoInvoiceId,
         routeId: routeId,
         vehicleId: vehicleId,
         distributorId: distributorId,
@@ -313,6 +328,8 @@ class Invoice {
     return Invoice(
       id: json['id'] as String,
       invoiceNumber: Fmt.toInt(json['invoice_number']),
+      invoiceType: InvoiceType.fromDb(json['invoice_type'] as String?),
+      mergedIntoInvoiceId: json['merged_into_invoice_id'] as String?,
       routeId: json['route_id'] as String?,
       vehicleId: json['vehicle_id'] as String?,
       distributorId: (json['distributor_id'] as String?) ?? '',
@@ -410,26 +427,30 @@ class InvoiceRequestItem {
   const InvoiceRequestItem({
     required this.id,
     required this.requestId,
-    required this.productId,
     required this.productName,
     required this.quantity,
     required this.unitPrice,
+    this.productId,
+    this.phoneId,
   });
 
   final String id;
   final String requestId;
-  final String productId;
+  final String? productId;
+  final String? phoneId;
   final String productName;
   final int quantity;
   final double unitPrice;
 
+  bool get isPhoneItem => phoneId != null && phoneId!.isNotEmpty;
   double get lineTotal => quantity * unitPrice;
 
   factory InvoiceRequestItem.fromJson(Map<String, dynamic> json) =>
       InvoiceRequestItem(
         id: json['id'] as String,
         requestId: json['request_id'] as String,
-        productId: json['product_id'] as String,
+        productId: json['product_id'] as String?,
+        phoneId: json['phone_id'] as String?,
         productName: (json['product_name'] as String?) ?? '-',
         quantity: Fmt.toInt(json['quantity']) ?? 1,
         unitPrice: Fmt.toDouble(json['unit_price']) ?? 0,
@@ -443,6 +464,7 @@ class InvoiceRequest {
     required this.shopId,
     required this.customerId,
     required this.status,
+    this.invoiceType = InvoiceType.accessories,
     this.lineId,
     this.vehicleId,
     this.distributorId,
@@ -463,6 +485,7 @@ class InvoiceRequest {
   final String shopId;
   final String customerId;
   final InvoiceRequestStatus status;
+  final InvoiceType invoiceType;
   final String? lineId;
   final String? vehicleId;
   final String? distributorId;
@@ -477,6 +500,8 @@ class InvoiceRequest {
   final String? lineName;
   final String? customerName;
   final List<InvoiceRequestItem> items;
+
+  bool get isPhonesRequest => invoiceType.isPhones;
 
   double get estimatedTotal =>
       items.fold<double>(0, (sum, item) => sum + item.lineTotal);
@@ -505,6 +530,7 @@ class InvoiceRequest {
       shopId: json['shop_id'] as String,
       customerId: json['customer_id'] as String,
       status: InvoiceRequestStatus.fromDb(json['status'] as String?),
+      invoiceType: InvoiceType.fromDb(json['invoice_type'] as String?),
       lineId: json['line_id'] as String?,
       vehicleId: json['vehicle_id'] as String?,
       distributorId: json['distributor_id'] as String?,

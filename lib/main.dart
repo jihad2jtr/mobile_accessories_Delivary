@@ -135,6 +135,10 @@ class _MasarAppState extends ConsumerState<MasarApp>
     final preloads = <Future<void>>[
       _preload('notifications', () => ref.read(notificationsProvider.future)),
       _preload('unread', () => ref.read(unreadNotificationsProvider.future)),
+      _preload('usd_syp_rate', () => ref.read(usdSypRateProvider.future)),
+      _preload('default_currency', () => ref.read(defaultCurrencyProvider.future)),
+      _preload('syp_rounding', () => ref.read(sypRoundingStepProvider.future)),
+      _preload('order_controls', () => ref.read(orderControlsProvider.future)),
       if (profile.isCustomer)
         _preload(
           'customer_context',
@@ -186,6 +190,9 @@ class _MasarAppState extends ConsumerState<MasarApp>
       }
       ref.listen(notificationsProvider, (_, _) {});
       ref.listen(unreadNotificationsProvider, (_, _) {});
+      ref.listen(defaultCurrencyProvider, (_, _) {});
+      ref.listen(sypRoundingStepProvider, (_, _) {});
+      ref.listen(orderControlsProvider, (_, _) {});
       if (profile.isAdmin) {
         ref.listen(dashboardStatsProvider, (_, _) {});
       } else {

@@ -71,6 +71,14 @@ class AdminMorePage extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           NavCard(
+            icon: Icons.newspaper_rounded,
+            title: 'الأخبار ومنشورات الإدارة',
+            subtitle: 'نشر الإعلانات والعروض بالصور لصفحة الأخبار',
+            color: AppColors.coral,
+            onTap: () => context.push('/admin-posts'),
+          ),
+          const SizedBox(height: 10),
+          NavCard(
             icon: Icons.campaign_outlined,
             title: 'إشعارات عامة بالصور',
             subtitle: 'إرسال إعلانات وتنبيهات بالصور للمستخدمين',

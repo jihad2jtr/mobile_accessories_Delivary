@@ -15,6 +15,7 @@ import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 import '../tracking/order_tracking_widgets.dart';
+import 'invoice_merge_sheet.dart';
 import 'invoice_preview_dialog.dart';
 import 'print_flow.dart';
 
@@ -175,6 +176,51 @@ class _Body extends ConsumerWidget {
                 invoice: invoice,
                 formattedTotal: fmtMoney(invoice.total),
               ),
+              if (isAdmin && invoice.status.needsReview) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.ofPrimarySoft(context),
+                    borderRadius: AppRadius.borderMd,
+                    border: Border.all(
+                      color: AppColors.ofPrimaryBorder(context),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.rate_review_outlined,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'بانتظار مراجعة الإدارة',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.ofPrimaryText(context),
+                              ),
+                            ),
+                            Text(
+                              'راجع الأصناف والمبالغ أدناه ثم اضغط «مراجعة واعتماد».',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.ofTextSecondary(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               AppCard(
                 padding: const EdgeInsets.all(12),
@@ -548,11 +594,27 @@ class _StatusHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          StatusChip(
-            label: invoice.paymentStatus.label,
-            color: AppColors.paymentStatus(invoice.paymentStatus.db),
-            icon: Icons.payments_outlined,
-            compact: true,
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              StatusChip(
+                label: invoice.paymentStatus.label,
+                color: AppColors.paymentStatus(invoice.paymentStatus.db),
+                icon: Icons.payments_outlined,
+                compact: true,
+              ),
+              StatusChip(
+                label: invoice.isPhonesInvoice
+                    ? 'فاتورة جوالات'
+                    : 'فاتورة إكسسوارات',
+                color: invoice.isPhonesInvoice ? AppColors.sky : AppColors.teal,
+                icon: invoice.isPhonesInvoice
+                    ? Icons.smartphone_rounded
+                    : Icons.headphones_outlined,
+                compact: true,
+              ),
+            ],
           ),
         ],
       ),
@@ -667,17 +729,29 @@ class _ActionBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canEdit = invoice.canEditFor(isAdmin: isAdmin);
+    final profile = ref.watch(currentProfileProvider);
+    final canEdit =
+        !invoice.isPhonesInvoice && invoice.canEditFor(isAdmin: isAdmin);
     final canApprove = invoice.canApprove;
     final canPrint = invoice.canPrint;
     final canSend =
         invoice.status == InvoiceStatus.approved ||
         invoice.status == InvoiceStatus.printed;
     final canReview = isAdmin && invoice.status.needsReview;
+    final canCancelApproved = isAdmin ||
+        (profile?.hasPermission(
+              DistributorPermission.canCancelApprovedInvoices,
+            ) ??
+            false);
     final canCancel =
-        !invoice.status.isCancelled && (isAdmin || invoice.isDraft);
+        !invoice.status.isCancelled && (canCancelApproved || invoice.isDraft);
+    final canMerge = !invoice.status.isCancelled &&
+        invoice.status != InvoiceStatus.partiallyReturned &&
+        (isAdmin ||
+            (profile?.hasPermission(DistributorPermission.canMergeInvoices) ??
+                false));
     final showReturnButton =
-        isAdmin && !invoice.status.isCancelled && !invoice.isDraft;
+        canCancelApproved && !invoice.status.isCancelled && !invoice.isDraft;
 
     final primary = _primaryAction(
       context,
@@ -689,7 +763,12 @@ class _ActionBar extends ConsumerWidget {
 
     final showPreview = canPrint || isAdmin;
 
-    if (primary == null && !canEdit && !canSend && !canCancel && !showPreview) {
+    if (primary == null &&
+        !canEdit &&
+        !canSend &&
+        !canCancel &&
+        !canMerge &&
+        !showPreview) {
       return const SizedBox.shrink();
     }
 
@@ -760,7 +839,11 @@ class _ActionBar extends ConsumerWidget {
                 ),
               ),
             ],
-            if (canSend || canCancel || (canPrint && canReview) || isAdmin) ...[
+            if (canSend ||
+                canCancel ||
+                canMerge ||
+                (canPrint && canReview) ||
+                isAdmin) ...[
               const SizedBox(width: 4),
               PopupMenuButton<String>(
                 icon: Icon(
@@ -770,6 +853,13 @@ class _ActionBar extends ConsumerWidget {
                 onSelected: (value) async {
                   if (value == 'preview') {
                     await showInvoicePreviewDialog(context, ref, invoice);
+                  } else if (value == 'merge') {
+                    final merged = await showMergeInvoiceSheet(
+                      context,
+                      ref,
+                      baseInvoice: invoice,
+                    );
+                    if (merged) onChanged();
                   } else if (value == 'print_a4') {
                     await _exportA4(context, ref, invoice, share: false);
                   } else if (value == 'share_a4') {
@@ -840,6 +930,21 @@ class _ActionBar extends ConsumerWidget {
                           ),
                           SizedBox(width: 8),
                           Text('طباعة الفاتورة'),
+                        ],
+                      ),
+                    ),
+                  if (canMerge)
+                    const PopupMenuItem(
+                      value: 'merge',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.call_merge_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 8),
+                          Text('دمج مع فاتورة أخرى لنفس المحل'),
                         ],
                       ),
                     ),

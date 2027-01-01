@@ -477,19 +477,19 @@ void main() {
 
       expect(find.text('مشغل MB3 بلوتوث'), findsOneWidget);
       expect(find.text('باور بنك 20000mAh'), findsOneWidget);
-      // 2*15 + 1*30 = 60.00 $
-      expect(find.text('60.00 \$'), findsWidgets);
+      // 2*15 + 1*30 = 60$ * 15,000 = 900,000 ل.س (العملة الأساسية الليرة السورية)
+      expect(find.text('900,000 ل.س'), findsWidgets);
 
-      // زيادة كمية باور بنك -> يصبح 2*15 + 2*30 = 90.00 $
+      // زيادة كمية باور بنك -> يصبح 2*15 + 2*30 = 90$ * 15,000 = 1,350,000 ل.س
       await tester.tap(find.byTooltip('زيادة الكمية').last);
       await tester.pumpAndSettle();
-      expect(find.text('90.00 \$'), findsWidgets);
+      expect(find.text('1,350,000 ل.س'), findsWidgets);
 
-      // حذف مشغل MB3 -> يتبقى 60.00 $
+      // حذف مشغل MB3 -> يتبقى 60$ * 15,000 = 900,000 ل.س
       await tester.tap(find.byTooltip('حذف من السلة').first);
       await tester.pumpAndSettle();
       expect(find.text('مشغل MB3 بلوتوث'), findsNothing);
-      expect(find.text('60.00 \$'), findsWidgets);
+      expect(find.text('900,000 ل.س'), findsWidgets);
 
       // إتمام الطلب
       await tester.tap(find.text('إتمام الطلب'));

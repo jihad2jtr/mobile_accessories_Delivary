@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/enums.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
@@ -25,7 +26,14 @@ class ShopDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isAdmin = ref.watch(currentProfileProvider)?.isAdmin ?? false;
+    final profile = ref.watch(currentProfileProvider);
+    final isAdmin = profile?.isAdmin ?? false;
+    final canManageDebt = isAdmin ||
+        (profile?.hasPermission(DistributorPermission.canManageShopDebt) ??
+            false);
+    final canManageDiscounts = isAdmin ||
+        (profile?.hasPermission(DistributorPermission.canManageDiscounts) ??
+            false);
     final shop = _findShop(ref.watch(shopsProvider));
     final accountAsync = ref.watch(shopAccountProvider(shopId));
     final invoicesAsync = ref.watch(shopInvoicesProvider(shopId));
@@ -43,7 +51,7 @@ class ShopDetailPage extends ConsumerWidget {
                 color: AppColors.success,
               ),
             ),
-          if (isAdmin && shop != null)
+          if (canManageDiscounts && shop != null)
             IconButton(
               tooltip: 'حسم مخصص للمحل',
               onPressed: () => context.push('/shop/${shop.id}/discounts'),
@@ -52,7 +60,7 @@ class ShopDetailPage extends ConsumerWidget {
                 color: AppColors.primary,
               ),
             ),
-          if (isAdmin && shop != null)
+          if (canManageDebt && shop != null)
             IconButton(
               tooltip: 'تعديل الدين',
               onPressed: () => _editDebt(context, ref, shop),
@@ -85,11 +93,12 @@ class ShopDetailPage extends ConsumerWidget {
               sliver: SliverList.list(
                 children: [
                   if (shop != null) _ShopHeader(shop: shop),
-                  if (shop != null && (isAdmin || shop.hasCustomDiscount)) ...[
+                  if (shop != null &&
+                      (canManageDiscounts || shop.hasCustomDiscount)) ...[
                     const SizedBox(height: 12),
                     AppCard(
                       padding: const EdgeInsets.all(12),
-                      onTap: isAdmin
+                      onTap: canManageDiscounts
                           ? () => context.push('/shop/${shop.id}/discounts')
                           : null,
                       child: Row(
@@ -130,7 +139,7 @@ class ShopDetailPage extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          if (isAdmin)
+                          if (canManageDiscounts)
                             Icon(
                               Icons.chevron_left_rounded,
                               color: AppColors.ofMuted(context),

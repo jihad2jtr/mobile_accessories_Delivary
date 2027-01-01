@@ -577,6 +577,7 @@ class _QuickActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(currentProfileProvider);
     final canInvoice = ctx.hasOpenRoute;
     final pendingRequests = ref
             .watch(invoiceRequestsProvider)
@@ -584,7 +585,10 @@ class _QuickActions extends ConsumerWidget {
             ?.where((r) => r.status == InvoiceRequestStatus.pending)
             .length ??
         0;
-    final actions = [
+    final unreadChats =
+        ref.watch(unreadChatCountProvider(false)).valueOrNull ?? 0;
+
+    final actions = <_Action>[
       _Action(
         Icons.receipt_long_outlined,
         'فاتورة جديدة',
@@ -628,6 +632,50 @@ class _QuickActions extends ConsumerWidget {
         AppColors.sky,
         () => context.push('/live-map'),
       ),
+      _Action(
+        Icons.forum_outlined,
+        'المحادثات',
+        AppColors.info,
+        () => context.push('/chats'),
+        badge: unreadChats > 0 ? unreadChats : null,
+      ),
+      if (profile?.hasPermission(DistributorPermission.canViewProducts) == true)
+        _Action(
+          Icons.category_outlined,
+          'المنتجات',
+          AppColors.primaryDark,
+          () => context.push('/products'),
+        ),
+      if (profile?.hasPermission(DistributorPermission.canViewPhones) == true)
+        _Action(
+          Icons.smartphone_rounded,
+          'الجوالات',
+          AppColors.sky,
+          () => context.push('/phones'),
+        ),
+      if (profile?.hasPermission(DistributorPermission.canViewCentralStock) ==
+          true)
+        _Action(
+          Icons.warehouse_outlined,
+          'المخزن العام',
+          AppColors.teal,
+          () => context.push('/central-stock'),
+        ),
+      if (profile?.hasPermission(DistributorPermission.canViewStockMovements) ==
+          true)
+        _Action(
+          Icons.swap_vert_rounded,
+          'حركات المخزون',
+          AppColors.warning,
+          () => context.push('/stock-movements'),
+        ),
+      if (profile?.hasPermission(DistributorPermission.canViewOffers) == true)
+        _Action(
+          Icons.local_offer_outlined,
+          'العروض',
+          AppColors.coral,
+          () => context.push('/offers'),
+        ),
     ];
 
     return GridView.count(

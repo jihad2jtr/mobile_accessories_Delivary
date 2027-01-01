@@ -9,6 +9,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
+import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_product_image.dart';
@@ -85,23 +86,26 @@ class _OffersPageState extends ConsumerState<OffersPage>
           ],
         ),
       ),
-      floatingActionButton: AppPrimaryFab(
-        label: switch (tabIdx) {
-          0 => 'إضافة عرض صورة',
-          1 => 'إضافة عرض كمية',
-          _ => 'إضافة عرض فاتورة',
-        },
-        icon: Icons.add_rounded,
-        onPressed: () {
-          if (tabIdx == 0) {
-            _addBannerOffer();
-          } else if (tabIdx == 1) {
-            _addQuantityOffer();
-          } else {
-            _addInvoiceOffer();
-          }
-        },
-      ),
+      floatingActionButton:
+          (ref.watch(currentProfileProvider)?.isAdmin ?? false)
+              ? AppPrimaryFab(
+                  label: switch (tabIdx) {
+                    0 => 'إضافة عرض صورة',
+                    1 => 'إضافة عرض كمية',
+                    _ => 'إضافة عرض فاتورة',
+                  },
+                  icon: Icons.add_rounded,
+                  onPressed: () {
+                    if (tabIdx == 0) {
+                      _addBannerOffer();
+                    } else if (tabIdx == 1) {
+                      _addQuantityOffer();
+                    } else {
+                      _addInvoiceOffer();
+                    }
+                  },
+                )
+              : null,
       body: TabBarView(
         controller: _tabController,
         children: [

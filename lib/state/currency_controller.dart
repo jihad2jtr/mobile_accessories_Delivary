@@ -1,45 +1,47 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/enums.dart';
+import 'data_providers.dart';
 
-/// متحكم عملة عرض المنتجات للمستخدم (دولار أو سوري) مع حفظ الاختيار محلياً.
+/// متحكم عملة عرض المنتجات للمستخدم:
+/// يأخذ قيمته الابتدائية من العملة الافتراضية التي يحددها الأدمن في قاعدة البيانات،
+/// مع إمكانية التبديل اليدوي الفوري للعميل خلال الجلسة.
 final customerCurrencyProvider =
     NotifierProvider<CustomerCurrencyController, AppCurrency>(
       CustomerCurrencyController.new,
     );
 
 class CustomerCurrencyController extends Notifier<AppCurrency> {
-  static const _prefKey = 'customer_display_currency';
-  bool _userModified = false;
+  bool _userOverrode = false;
 
   @override
   AppCurrency build() {
-    _loadSaved();
-    return AppCurrency.usd;
-  }
-
-  Future<void> _loadSaved() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(_prefKey);
-      if (saved != null && !_userModified) {
-        state = AppCurrency.fromDb(saved);
-      }
-    } catch (_) {}
+      ref.listen<AsyncValue<AppCurrency>>(defaultCurrencyProvider, (_, next) {
+        final adminDefault = next.valueOrNull;
+        if (adminDefault != null && !_userOverrode && state != adminDefault) {
+          state = adminDefault;
+        }
+      });
+      final currentDefault = ref.read(defaultCurrencyProvider).valueOrNull;
+      return currentDefault ?? AppCurrency.syp;
+    } catch (_) {
+      return AppCurrency.syp;
+    }
   }
 
-  Future<void> setCurrency(AppCurrency currency) async {
-    _userModified = true;
+  Future<void> setCurrency(AppCurrency currency, {bool fromAdmin = false}) async {
+    if (!fromAdmin) _userOverrode = true;
     if (state == currency) return;
     state = currency;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefKey, currency.code);
-    } catch (_) {}
+  }
+
+  Future<void> syncAdminDefault(AppCurrency currency) async {
+    _userOverrode = false;
+    state = currency;
   }
 
   Future<void> toggle() async {
-    await setCurrency(state.isUsd ? AppCurrency.syp : AppCurrency.usd);
+    await setCurrency(state.isSyp ? AppCurrency.usd : AppCurrency.syp);
   }
 }

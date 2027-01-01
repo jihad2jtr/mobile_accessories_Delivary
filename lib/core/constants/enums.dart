@@ -322,3 +322,98 @@ enum CustomerPageType {
         orElse: () => CustomerPageType.custom,
       );
 }
+
+/// نوع الفاتورة أو طلب الفاتورة (إكسسوارات أو جوالات).
+enum InvoiceType {
+  accessories('accessories', 'إكسسوارات'),
+  phones('phones', 'جوالات');
+
+  const InvoiceType(this.db, this.label);
+  final String db;
+  final String label;
+
+  bool get isPhones => this == InvoiceType.phones;
+  bool get isAccessories => this == InvoiceType.accessories;
+
+  static InvoiceType fromDb(String? value) =>
+      value?.trim().toLowerCase() == 'phones'
+          ? InvoiceType.phones
+          : InvoiceType.accessories;
+}
+
+/// تصنيف منشور الإدارة في صفحة الأخبار والمنشورات.
+enum AdminPostCategory {
+  announcement('announcement', 'إعلان إداري'),
+  offer('offer', 'عرض خاص'),
+  newArrival('new_arrival', 'وصول بضاعة جديدة'),
+  priceUpdate('price_update', 'تحديث أسعار');
+
+  const AdminPostCategory(this.db, this.label);
+  final String db;
+  final String label;
+
+  static AdminPostCategory fromDb(String? value) =>
+      AdminPostCategory.values.firstWhere(
+        (e) => e.db == value,
+        orElse: () => AdminPostCategory.announcement,
+      );
+}
+
+/// الصلاحيات المرنة القابلة للتخصيص لكل مندوب من قِبل الإدارة.
+enum DistributorPermission {
+  canViewProducts(
+    'can_view_products',
+    'استعراض المنتجات والأسعار',
+    'فتح قائمة المنتجات والاطلاع على الأسعار والتصنيفات',
+  ),
+  canViewPhones(
+    'can_view_phones',
+    'استعراض نشرة الجوالات',
+    'الاطلاع على أسعار ومواصفات الجوالات النشطة',
+  ),
+  canViewCentralStock(
+    'can_view_central_stock',
+    'الاطلاع على المخزن العام',
+    'معاينة الكميات المتوفرة في المستودع الرئيسي',
+  ),
+  canViewStockMovements(
+    'can_view_stock_movements',
+    'سجل حركات المخزون',
+    'مشاهدة حركات الإدخال والإخراج والتسويات',
+  ),
+  canViewOffers(
+    'can_view_offers',
+    'الاطلاع على العروض والتخفيضات',
+    'مشاهدة عروض الصور وعروض الكميات وعروض الفاتورة',
+  ),
+  canManageShopDebt(
+    'can_manage_shop_debt',
+    'تعديل الديون السابقة للمحلات',
+    'تعديل الدين السابق وملاحظة الدين لملف المحل',
+  ),
+  canManageDiscounts(
+    'can_manage_discounts',
+    'إدارة حسومات المحلات',
+    'تعديل حسم المحل العام وأسعار المنتجات المخصصة',
+  ),
+  canMergeInvoices(
+    'can_merge_invoices',
+    'دمج فاتورتين لنفس المحل',
+    'دمج فاتورتين متوافقتين للمحل نفسه في فاتورة واحدة',
+  ),
+  canCancelApprovedInvoices(
+    'can_cancel_approved_invoices',
+    'إلغاء الفواتير المعتمدة (مرتجع)',
+    'إلغاء فاتورة معتمدة وإرجاع بضاعتها للمخزون',
+  ),
+  canViewAllChats(
+    'can_view_all_chats',
+    'الوصول لكل محادثات العملاء',
+    'مشاهدة والرد على جميع محادثات العملاء وبدء محادثة جديدة',
+  );
+
+  const DistributorPermission(this.key, this.title, this.description);
+  final String key;
+  final String title;
+  final String description;
+}

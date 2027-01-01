@@ -43,6 +43,7 @@ class CustomerInvoicePdfHelper {
 
     return Invoice(
       id: invoiceId,
+      invoiceType: req.invoiceType,
       distributorId: req.distributorId ?? ctx?.distributor?.id ?? '',
       distributorName: distributorName,
       shopId: req.shopId,
@@ -50,11 +51,11 @@ class CustomerInvoicePdfHelper {
           ? InvoiceStatus.approved
           : InvoiceStatus.draft,
       subtotal: req.estimatedTotal,
-      discount: 0,
-      total: req.estimatedTotal,
+      discount: req.discountAmount,
+      total: req.netEstimatedTotal,
       paymentStatus: PaymentStatus.unpaid,
       paidAmount: 0,
-      remainingAmount: req.estimatedTotal,
+      remainingAmount: req.netEstimatedTotal,
       shopName: shopName,
       notes: req.notes,
       createdAt: req.createdAt ?? DateTime.now(),
@@ -64,6 +65,7 @@ class CustomerInvoicePdfHelper {
               id: e.id,
               invoiceId: invoiceId,
               productId: e.productId,
+              phoneId: e.phoneId,
               productName: e.productName,
               quantity: e.quantity,
               unitPrice: e.unitPrice,

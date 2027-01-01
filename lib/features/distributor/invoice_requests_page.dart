@@ -78,6 +78,15 @@ class DistributorInvoiceRequestsPage extends ConsumerWidget {
     InvoiceRequest req,
   ) async {
     try {
+      if (req.isPhonesRequest) {
+        if (context.mounted) {
+          AppFeedback.info(
+            context,
+            'طلبات الجوالات تُعتمد مباشرة من الإدارة كفاتورة جوالات منفصلة',
+          );
+        }
+        return;
+      }
       final ctx = await ref.read(myContextProvider.future);
       if (!ctx.hasOpenRoute) {
         if (context.mounted) {
@@ -99,6 +108,7 @@ class DistributorInvoiceRequestsPage extends ConsumerWidget {
             paymentStatus: PaymentStatus.unpaid.db,
             paidAmount: 0,
             items: req.items
+                .where((e) => e.productId != null)
                 .map((e) => {
                       'product_id': e.productId,
                       'quantity': e.quantity,
@@ -205,6 +215,12 @@ class _DistributorRequestCard extends StatelessWidget {
                   ],
                 ),
               ),
+              StatusChip(
+                label: req.invoiceType.label,
+                color: req.isPhonesRequest ? AppColors.sky : AppColors.teal,
+                compact: true,
+              ),
+              const SizedBox(width: 4),
               StatusChip(label: req.status.label, color: color, compact: true),
             ],
           ),

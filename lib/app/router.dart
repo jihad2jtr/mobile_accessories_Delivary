@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/constants/enums.dart';
 import '../data/models/sales_models.dart';
 import '../data/models/user_models.dart';
 import '../features/admin/admin_dashboard_page.dart';
 import '../features/admin/admin_fleet_page.dart';
 import '../features/admin/admin_more_page.dart';
 import '../features/admin/admin_orders_page.dart';
+import '../features/admin/admin_posts_manage_page.dart';
 import '../features/admin/app_updates_page.dart';
 import '../features/admin/broadcast_notifications_page.dart';
 import '../features/admin/central_stock_page.dart';
@@ -36,6 +38,7 @@ import '../features/distributor/vehicle_stock_page.dart';
 import '../features/expenses/expenses_page.dart';
 import '../features/invoices/invoice_detail_page.dart';
 import '../features/invoices/invoice_editor_page.dart';
+import '../features/news/admin_posts_feed_page.dart';
 import '../features/settings/notifications_page.dart';
 import '../features/settings/printer_settings_page.dart';
 import '../features/settings/profile_page.dart';
@@ -122,6 +125,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         builder: (_, _) => const NotificationsPage(),
+      ),
+      GoRoute(
+        path: '/news',
+        builder: (_, _) => const AdminPostsFeedPage(),
+      ),
+      GoRoute(
+        path: '/admin-posts',
+        builder: (_, _) => const AdminPostsManagePage(),
       ),
       GoRoute(path: '/expenses', builder: (_, _) => const ExpensesPage()),
       GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
@@ -254,27 +265,46 @@ String? resolveAuthRedirect({
     return '/dashboard';
   }
 
-  // الصفحات الإدارية غير متاحة للمندوب.
-  if (profile.isDistributor &&
-      (location == '/dashboard' ||
-          location == '/central-stock' ||
-          location == '/orders' ||
-          location == '/fleet' ||
-          location == '/more' ||
-          location == '/users' ||
-          location == '/app-updates' ||
-          location == '/customer-pages-settings' ||
-          location == '/broadcast-notifications' ||
-          location == '/offers' ||
-          location == '/exchange-rate' ||
-          location == '/whatsapp-settings' ||
-          location == '/warranties' ||
-          location == '/stock-movements' ||
-          location.endsWith('/discounts'))) {
-    return '/home';
+  // الصفحات الإدارية غير متاحة للمندوب إلا إذا مُنحت له الصلاحية المخصصة من الإدارة.
+  if (profile.isDistributor) {
+    final allowCentralStock =
+        profile.hasPermission(DistributorPermission.canViewCentralStock);
+    final allowStockMovements =
+        profile.hasPermission(DistributorPermission.canViewStockMovements);
+    final allowOffers =
+        profile.hasPermission(DistributorPermission.canViewOffers);
+    final allowDiscounts =
+        profile.hasPermission(DistributorPermission.canManageDiscounts);
+    final allowProducts =
+        profile.hasPermission(DistributorPermission.canViewProducts);
+    final allowPhones =
+        profile.hasPermission(DistributorPermission.canViewPhones);
+
+    final blocked = location == '/dashboard' ||
+        (location == '/central-stock' && !allowCentralStock) ||
+        location == '/orders' ||
+        location == '/fleet' ||
+        location == '/more' ||
+        location == '/users' ||
+        location == '/app-updates' ||
+        location == '/customer-pages-settings' ||
+        location == '/broadcast-notifications' ||
+        location == '/admin-posts' ||
+        (location == '/offers' && !allowOffers) ||
+        location == '/exchange-rate' ||
+        location == '/whatsapp-settings' ||
+        location == '/warranties' ||
+        (location == '/stock-movements' && !allowStockMovements) ||
+        (location == '/products' && !allowProducts) ||
+        (location == '/phones' && !allowPhones) ||
+        (location.endsWith('/discounts') && !allowDiscounts);
+
+    if (blocked) {
+      return '/home';
+    }
   }
 
-  // العميل يُحصر في صفحاته + الإشعارات + التتبع + الشات فقط.
+  // العميل يُحصر في صفحاته + الإشعارات + الأخبار + التتبع + الشات فقط.
   if (profile.isCustomer &&
       location != '/customer-home' &&
       location != '/customer-requests' &&
@@ -283,7 +313,8 @@ String? resolveAuthRedirect({
       location != '/track-order' &&
       !location.startsWith('/chat/') &&
       location != '/warranty-check' &&
-      location != '/notifications') {
+      location != '/notifications' &&
+      location != '/news') {
     return '/customer-home';
   }
 

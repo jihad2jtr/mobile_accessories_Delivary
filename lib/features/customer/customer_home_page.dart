@@ -14,6 +14,7 @@ import '../../data/models/catalog_models.dart';
 import '../../data/models/sales_models.dart';
 import '../../data/models/user_models.dart';
 import '../../state/auth_controller.dart';
+import '../../state/core_providers.dart';
 import '../../state/currency_controller.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_product_image.dart';
@@ -22,6 +23,7 @@ import '../admin/customer_pages_settings_page.dart' show customerPageIconData;
 import '../shell/app_shell.dart';
 import 'design/customer_design_system.dart';
 import 'state/customer_cart_provider.dart';
+import 'state/customer_phone_cart_provider.dart';
 import 'widgets/customer_product_card.dart';
 import 'widgets/customer_product_detail_sheet.dart';
 
@@ -168,6 +170,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     ref.invalidate(activeProductQuantityOffersProvider);
     ref.invalidate(activeInvoiceThresholdOffersProvider);
     ref.invalidate(usdSypRateProvider);
+    ref.invalidate(defaultCurrencyProvider);
+    ref.invalidate(sypRoundingStepProvider);
+    ref.invalidate(orderControlsProvider);
     ref.invalidate(unreadNotificationsProvider);
     ref.invalidate(activeOfferProvider);
     await ref.read(customerLineContextProvider.future);
@@ -1805,6 +1810,13 @@ class _PhonesExcelTabBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final blockPhones = ref.watch(currentProfileProvider)?.blockPhones ?? false;
+    final blockOrders = ref.watch(currentProfileProvider)?.blockOrders ?? false;
+    final orderControls = ref.watch(orderControlsProvider).valueOrNull ??
+        (allowPhoneOrders: true, allowAccessoryOrders: true);
+    final canOrderPhones =
+        orderControls.allowPhoneOrders && !blockOrders && !blockPhones;
+    final phoneCart = ref.watch(customerPhoneCartProvider);
+    final displayCurrency = ref.watch(customerCurrencyProvider);
     if (blockPhones) {
       return RefreshIndicator(
         color: CustomerColors.brandOrange,
@@ -1896,134 +1908,281 @@ class _PhonesExcelTabBody extends ConsumerWidget {
           grouped.putIfAbsent(brandKey, () => []).add(p);
         }
         final brandNames = grouped.keys.toList()..sort();
+        final phoneCartTotal = phoneCart.computeTotal(allPhones);
 
-        return RefreshIndicator(
-          color: CustomerColors.brandOrange,
-          onRefresh: onRefresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
+        return Column(
+          children: [
+            Expanded(
+              child: RefreshIndicator(
+                color: CustomerColors.brandOrange,
+                onRefresh: onRefresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          selectedBrand ?? 'قائمة الجوالات',
-                          style: CustomerText.h2(
-                            context,
-                          ).copyWith(fontSize: 16),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '(${filteredPhones.length})',
-                          style: CustomerText.caption(
-                            context,
-                          ).copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                    if (latestUpdate != null)
+                    if (!orderControls.allowPhoneOrders)
                       Container(
+                        margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
+                          horizontal: 12,
+                          vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: CustomerColors.primarySoft(context),
-                          borderRadius: CustomerRadius.borderPill,
+                          color: CustomerColors.warningBg(context),
+                          borderRadius: CustomerRadius.borderMd,
                           border: Border.all(
-                            color: CustomerColors.brandOrange.withValues(
-                              alpha: 0.28,
-                            ),
-                            width: 0.8,
+                            color: CustomerColors.warningColor(context)
+                                .withValues(alpha: 0.45),
                           ),
                         ),
-                        child: Text(
-                          'آخر تحديث للنشرة بتاريخ ${Fmt.date(latestUpdate)}',
-                          style: TextStyle(
-                            fontFamily: CustomerText.fontFamily,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: CustomerColors.primaryText(context),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              for (var g = 0; g < brandNames.length; g++) ...[
-                if (g > 0) const SizedBox(height: 14),
-                _BrandGroupHeader(
-                  brand: brandNames[g],
-                  count: grouped[brandNames[g]]!.length,
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: CustomerRadius.borderMd,
-                    border: Border.all(color: borderColor, width: 0.9),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Table(
-                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                    border: TableBorder.symmetric(
-                      inside: BorderSide(color: borderColor, width: 0.7),
-                    ),
-                    columnWidths: const {
-                      0: FlexColumnWidth(2.4),
-                      1: FlexColumnWidth(1.0),
-                      2: FlexColumnWidth(1.1),
-                      3: FlexColumnWidth(1.4),
-                    },
-                    children: [
-                      TableRow(
-                        decoration: BoxDecoration(color: headerBg),
-                        children: const [
-                          _ExcelHeaderCell('اسم الجوال'),
-                          _ExcelHeaderCell('الرام'),
-                          _ExcelHeaderCell('الذاكرة'),
-                          _ExcelHeaderCell('السعر'),
-                        ],
-                      ),
-                      for (var i = 0; i < grouped[brandNames[g]]!.length; i++)
-                        TableRow(
-                          decoration: BoxDecoration(
-                            color: i.isEven ? cardColor : subtleColor,
-                          ),
+                        child: Row(
                           children: [
-                            _ExcelBodyCell(
-                              grouped[brandNames[g]]![i].modelName,
-                              bold: true,
+                            Icon(
+                              Icons.pause_circle_outline_rounded,
+                              size: 20,
+                              color: CustomerColors.warningColor(context),
                             ),
-                            _ExcelBodyCell(
-                              grouped[brandNames[g]]![i].ram,
-                              center: true,
-                            ),
-                            _ExcelBodyCell(
-                              grouped[brandNames[g]]![i].storage,
-                              center: true,
-                            ),
-                            _ExcelPriceCell(
-                              usdPrice: grouped[brandNames[g]]![i].price,
-                              usdSypRate: usdSypRate,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'طلب الجوالات متوقف مؤقتاً من الإدارة — يمكنك تصفح النشرة والأسعار فقط حالياً.',
+                                style: TextStyle(
+                                  fontFamily: CustomerText.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: CustomerColors.textPrimary(context),
+                                ),
+                              ),
                             ),
                           ],
                         ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                selectedBrand ?? 'قائمة الجوالات',
+                                style: CustomerText.h2(
+                                  context,
+                                ).copyWith(fontSize: 16),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '(${filteredPhones.length})',
+                                style: CustomerText.caption(
+                                  context,
+                                ).copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                          if (latestUpdate != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: CustomerColors.primarySoft(context),
+                                borderRadius: CustomerRadius.borderPill,
+                                border: Border.all(
+                                  color: CustomerColors.brandOrange.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                'آخر تحديث للنشرة بتاريخ ${Fmt.date(latestUpdate)}',
+                                style: TextStyle(
+                                  fontFamily: CustomerText.fontFamily,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: CustomerColors.primaryText(context),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    for (var g = 0; g < brandNames.length; g++) ...[
+                      if (g > 0) const SizedBox(height: 14),
+                      _BrandGroupHeader(
+                        brand: brandNames[g],
+                        count: grouped[brandNames[g]]!.length,
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: CustomerRadius.borderMd,
+                          border: Border.all(color: borderColor, width: 0.9),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Table(
+                          defaultVerticalAlignment:
+                              TableCellVerticalAlignment.middle,
+                          border: TableBorder.symmetric(
+                            inside: BorderSide(color: borderColor, width: 0.7),
+                          ),
+                          columnWidths: canOrderPhones
+                              ? const {
+                                  0: FlexColumnWidth(2.1),
+                                  1: FlexColumnWidth(0.9),
+                                  2: FlexColumnWidth(0.95),
+                                  3: FlexColumnWidth(1.25),
+                                  4: FlexColumnWidth(1.15),
+                                }
+                              : const {
+                                  0: FlexColumnWidth(2.4),
+                                  1: FlexColumnWidth(1.0),
+                                  2: FlexColumnWidth(1.1),
+                                  3: FlexColumnWidth(1.4),
+                                },
+                          children: [
+                            TableRow(
+                              decoration: BoxDecoration(color: headerBg),
+                              children: [
+                                const _ExcelHeaderCell('اسم الجوال'),
+                                const _ExcelHeaderCell('الرام'),
+                                const _ExcelHeaderCell('الذاكرة'),
+                                const _ExcelHeaderCell('السعر'),
+                                if (canOrderPhones)
+                                  const _ExcelHeaderCell('طلب'),
+                              ],
+                            ),
+                            for (var i = 0;
+                                i < grouped[brandNames[g]]!.length;
+                                i++)
+                              TableRow(
+                                decoration: BoxDecoration(
+                                  color: i.isEven ? cardColor : subtleColor,
+                                ),
+                                children: [
+                                  _ExcelBodyCell(
+                                    grouped[brandNames[g]]![i].modelName,
+                                    bold: true,
+                                  ),
+                                  _ExcelBodyCell(
+                                    grouped[brandNames[g]]![i].ram,
+                                    center: true,
+                                  ),
+                                  _ExcelBodyCell(
+                                    grouped[brandNames[g]]![i].storage,
+                                    center: true,
+                                  ),
+                                  _ExcelPriceCell(
+                                    usdPrice: grouped[brandNames[g]]![i].price,
+                                    usdSypRate: usdSypRate,
+                                  ),
+                                  if (canOrderPhones)
+                                    _ExcelPhoneOrderCell(
+                                      phone: grouped[brandNames[g]]![i],
+                                      quantity: phoneCart.qtyOf(
+                                        grouped[brandNames[g]]![i].id,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ],
-          ),
+              ),
+            ),
+            if (canOrderPhones && !phoneCart.isEmpty)
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                decoration: BoxDecoration(
+                  color: CustomerColors.card(context),
+                  border: Border(
+                    top: BorderSide(color: CustomerColors.border(context)),
+                  ),
+                  boxShadow: CustomerShadows.card(context),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CustomerColors.primarySoft(context),
+                        borderRadius: CustomerRadius.borderSm,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.smartphone_rounded,
+                            size: 16,
+                            color: CustomerColors.brandOrange,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${phoneCart.totalUnits} جهاز',
+                            style: TextStyle(
+                              fontFamily: CustomerText.fontFamily,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: CustomerColors.primaryText(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'فاتورة جوالات منفصلة',
+                            style: CustomerText.caption(context),
+                          ),
+                          Text(
+                            Fmt.moneyInCurrency(
+                              phoneCartTotal,
+                              currency: displayCurrency,
+                              usdSypRate: usdSypRate,
+                            ),
+                            style: CustomerText.price(context, size: 15),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        backgroundColor: CustomerColors.card(context),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(22)),
+                        ),
+                        builder: (_) => _PhoneOrderCheckoutSheet(
+                          allPhones: allPhones,
+                        ),
+                      ),
+                      icon: const Icon(Icons.send_rounded, size: 16),
+                      label: const Text('مراجعة وإرسال'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         );
       },
     );
@@ -2145,6 +2304,349 @@ class _ExcelPriceCell extends ConsumerWidget {
   }
 }
 
+/// خلية طلب جوال منفصلة داخل جدول أسعار الجوالات.
+class _ExcelPhoneOrderCell extends ConsumerWidget {
+  const _ExcelPhoneOrderCell({
+    required this.phone,
+    required this.quantity,
+  });
+
+  final PhoneItem phone;
+  final int quantity;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(customerPhoneCartProvider.notifier);
+    if (quantity <= 0) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: InkWell(
+              onTap: () => notifier.increment(phone.id),
+              borderRadius: CustomerRadius.borderSm,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                decoration: BoxDecoration(
+                  color: CustomerColors.brandOrange,
+                  borderRadius: CustomerRadius.borderSm,
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 13, color: Colors.white),
+                    SizedBox(width: 2),
+                    Text(
+                      'طلب',
+                      style: TextStyle(
+                        fontFamily: CustomerText.fontFamily,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: () => notifier.decrement(phone.id),
+                borderRadius: CustomerRadius.borderSm,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: CustomerColors.surfaceSubtle(context),
+                    borderRadius: CustomerRadius.borderSm,
+                    border: Border.all(color: CustomerColors.border(context)),
+                  ),
+                  child: Icon(
+                    quantity == 1
+                        ? Icons.delete_outline_rounded
+                        : Icons.remove_rounded,
+                    size: 13,
+                    color: quantity == 1
+                        ? CustomerColors.dangerColor(context)
+                        : CustomerColors.textPrimary(context),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  '$quantity',
+                  style: TextStyle(
+                    fontFamily: CustomerText.fontFamily,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: CustomerColors.textPrimary(context),
+                    fontFeatures: AppTypography.tabularFigures,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => notifier.increment(phone.id),
+                borderRadius: CustomerRadius.borderSm,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: CustomerColors.brandOrange,
+                    borderRadius: CustomerRadius.borderSm,
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    size: 14,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// نافذة مراجعة وإرسال طلب فاتورة جوالات منفصلة تماماً عن الإكسسوارات.
+class _PhoneOrderCheckoutSheet extends ConsumerStatefulWidget {
+  const _PhoneOrderCheckoutSheet({required this.allPhones});
+
+  final List<PhoneItem> allPhones;
+
+  @override
+  ConsumerState<_PhoneOrderCheckoutSheet> createState() =>
+      _PhoneOrderCheckoutSheetState();
+}
+
+class _PhoneOrderCheckoutSheetState
+    extends ConsumerState<_PhoneOrderCheckoutSheet> {
+  final _notesCtrl = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    final phoneCart = ref.read(customerPhoneCartProvider);
+    final lines = phoneCart.resolveLines(widget.allPhones);
+    if (lines.isEmpty) return;
+
+    setState(() => _submitting = true);
+    try {
+      final items = lines
+          .map((e) => {'phone_id': e.phone.id, 'quantity': e.quantity})
+          .toList();
+      await ref.read(salesRepositoryProvider).requestPhoneInvoice(
+            items: items,
+            notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+          );
+      ref.read(customerPhoneCartProvider.notifier).clear();
+      ref.invalidate(invoiceRequestsProvider);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      AppFeedback.success(
+        context,
+        'تم إرسال طلب فاتورة الجوالات المنفصلة إلى الإدارة بنجاح',
+      );
+      context.go('/customer-requests');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        AppFeedback.fromError(context, e);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phoneCart = ref.watch(customerPhoneCartProvider);
+    final lines = phoneCart.resolveLines(widget.allPhones);
+    final total = phoneCart.computeTotal(widget.allPhones);
+    final currency = ref.watch(customerCurrencyProvider);
+    final rate = ref.watch(usdSypRateProvider).valueOrNull;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: CustomerColors.border(context),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.smartphone_rounded,
+                  color: CustomerColors.brandOrange,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'طلب فاتورة جوالات منفصلة',
+                        style: CustomerText.h2(context),
+                      ),
+                      Text(
+                        'تُرسل كفاتورة جوالات مستقلة تماماً عن الإكسسوارات',
+                        style: CustomerText.caption(context),
+                      ),
+                    ],
+                  ),
+                ),
+                if (lines.isNotEmpty)
+                  TextButton(
+                    onPressed: _submitting
+                        ? null
+                        : () {
+                            ref
+                                .read(customerPhoneCartProvider.notifier)
+                                .clear();
+                            Navigator.of(context).pop();
+                          },
+                    child: const Text('تفريغ'),
+                  ),
+              ],
+            ),
+            const Divider(height: 18),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.36,
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: lines.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final l = lines[i];
+                  return Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: CustomerColors.surfaceSubtle(context),
+                      borderRadius: CustomerRadius.borderSm,
+                      border: Border.all(color: CustomerColors.border(context)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${l.phone.brand} ${l.phone.modelName}',
+                                style: CustomerText.cardTitle(context),
+                              ),
+                              Text(
+                                '${l.phone.ram} / ${l.phone.storage} · ${Fmt.moneyInCurrency(l.phone.price, currency: currency, usdSypRate: rate)}',
+                                style: CustomerText.caption(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CustomerQtyStepper(
+                          quantity: l.quantity,
+                          onIncrement: () => ref
+                              .read(customerPhoneCartProvider.notifier)
+                              .increment(l.phone.id),
+                          onDecrement: () => ref
+                              .read(customerPhoneCartProvider.notifier)
+                              .decrement(l.phone.id),
+                          height: 32,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              minLines: 1,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظات (الألوان المطلوبة أو أي تفاصيل)',
+                prefixIcon: Icon(Icons.notes_outlined),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'الإجمالي التقديري (${phoneCart.totalUnits} جهاز)',
+                        style: CustomerText.caption(context),
+                      ),
+                      Text(
+                        Fmt.moneyInCurrency(
+                          total,
+                          currency: currency,
+                          usdSypRate: rate,
+                        ),
+                        style: CustomerText.price(context, size: 17),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: (_submitting || lines.isEmpty) ? null : _submit,
+                  icon: _submitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send_rounded, size: 17),
+                  label: const Text('إرسال فاتورة الجوالات'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// زر تبديل عملة عرض المنتجات (دولار / ليرة سورية) في الترويسة.
 class _HeaderCurrencyTogglePill extends StatelessWidget {
   const _HeaderCurrencyTogglePill({
@@ -2189,7 +2691,7 @@ class _HeaderCurrencyTogglePill extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: CustomerText.fontFamily,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
                     height: 1.1,
                   ),

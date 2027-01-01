@@ -65,6 +65,15 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
       );
       return;
     }
+    final orderControls = ref.read(orderControlsProvider).valueOrNull ??
+        (allowPhoneOrders: true, allowAccessoryOrders: true);
+    if (!orderControls.allowAccessoryOrders) {
+      AppFeedback.error(
+        context,
+        'طلب الإكسسوارات متوقف مؤقتاً من الإدارة',
+      );
+      return;
+    }
     final targetLabel = ctx.isLineActive ? 'الموزع' : 'الإدارة';
 
     final displayCurrency = ref.read(customerCurrencyProvider);
@@ -443,11 +452,52 @@ class _CustomerCartPageState extends ConsumerState<CustomerCartPage> {
                   ),
 
                   // ملخص الطلب وزر الإتمام المثبت في الأسفل
-                  _CartCheckoutPanel(
-                    summary: summary,
-                    targetLabel: targetLabel,
-                    submitting: _submitting,
-                    onSubmit: () => _submitOrder(ctx, summary),
+                  Builder(
+                    builder: (_) {
+                      final controls =
+                          ref.watch(orderControlsProvider).valueOrNull ??
+                          (allowPhoneOrders: true, allowAccessoryOrders: true);
+                      if (!controls.allowAccessoryOrders) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                          decoration: BoxDecoration(
+                            color: CustomerColors.warningBg(context),
+                            border: Border(
+                              top: BorderSide(
+                                color: CustomerColors.warningColor(context),
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.pause_circle_outline_rounded,
+                                color: CustomerColors.warningColor(context),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'طلب الإكسسوارات متوقف مؤقتاً من الإدارة — يرجى المحاولة لاحقاً.',
+                                  style: TextStyle(
+                                    fontFamily: CustomerText.fontFamily,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: CustomerColors.textPrimary(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      return _CartCheckoutPanel(
+                        summary: summary,
+                        targetLabel: targetLabel,
+                        submitting: _submitting,
+                        onSubmit: () => _submitOrder(ctx, summary),
+                      );
+                    },
                   ),
                 ],
               );
@@ -671,28 +721,39 @@ class _CartItemCard extends ConsumerWidget {
                         onQuantityTap: onQuantityTap,
                         height: 34,
                       ),
-                    const Spacer(),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          Fmt.moneyInCurrency(
-                            line.lineTotal,
-                            currency: displayCurrency,
-                            usdSypRate: usdSypRate,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                Fmt.moneyInCurrency(
+                                  line.lineTotal,
+                                  currency: displayCurrency,
+                                  usdSypRate: usdSypRate,
+                                ),
+                                maxLines: 1,
+                                style: CustomerText.price(context, size: 15),
+                              ),
+                              if (line.hasDiscount)
+                                Text(
+                                  Fmt.moneyInCurrency(
+                                    line.lineOriginalTotal,
+                                    currency: displayCurrency,
+                                    usdSypRate: usdSypRate,
+                                  ),
+                                  maxLines: 1,
+                                  style: CustomerText.oldPrice(context),
+                                ),
+                            ],
                           ),
-                          style: CustomerText.price(context, size: 15),
                         ),
-                        if (line.hasDiscount)
-                          Text(
-                            Fmt.moneyInCurrency(
-                              line.lineOriginalTotal,
-                              currency: displayCurrency,
-                              usdSypRate: usdSypRate,
-                            ),
-                            style: CustomerText.oldPrice(context),
-                          ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -824,13 +885,21 @@ class _CartCheckoutPanel extends ConsumerWidget {
                 'إجمالي السلة',
                 style: CustomerText.h2(context),
               ),
-              Text(
-                Fmt.moneyInCurrency(
-                  summary.total,
-                  currency: displayCurrency,
-                  usdSypRate: usdSypRate,
+              const SizedBox(width: 12),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    Fmt.moneyInCurrency(
+                      summary.total,
+                      currency: displayCurrency,
+                      usdSypRate: usdSypRate,
+                    ),
+                    maxLines: 1,
+                    style: CustomerText.price(context, size: 18),
+                  ),
                 ),
-                style: CustomerText.price(context, size: 18),
               ),
             ],
           ),
@@ -866,7 +935,15 @@ class _SummaryLine extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: CustomerText.body(context)),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: CustomerText.body(context),
+          ),
+        ),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             value,

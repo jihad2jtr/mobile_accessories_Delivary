@@ -274,6 +274,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                               onManageRestrictions: isSelf
                                   ? null
                                   : () => _manageRestrictions(context, ref, u),
+                              onManagePermissions: u.isDistributor
+                                  ? () => _managePermissions(context, ref, u)
+                                  : null,
                               onSendNotification: isSelf
                                   ? null
                                   : () => _sendPrivateNotification(
@@ -305,6 +308,33 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _managePermissions(
+    BuildContext context,
+    WidgetRef ref,
+    Profile user,
+  ) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _DistributorPermissionsSheet(user: user),
+    );
+    if (saved == true) {
+      ref.invalidate(usersProvider);
+      ref.invalidate(distributorsProvider);
+      if (context.mounted) {
+        AppFeedback.success(
+          context,
+          'تم حفظ صلاحيات المندوب «${user.displayName}» بنجاح',
+        );
+      }
+    }
   }
 
   Future<void> _openCustomerChat(
@@ -642,6 +672,7 @@ class _UserCard extends StatelessWidget {
     this.onEditCredentials,
     this.onEditBalance,
     this.onManageRestrictions,
+    this.onManagePermissions,
     this.onSendNotification,
     this.onOpenChat,
     this.onOpenShopDiscount,
@@ -656,6 +687,7 @@ class _UserCard extends StatelessWidget {
   final VoidCallback? onEditCredentials;
   final VoidCallback? onEditBalance;
   final VoidCallback? onManageRestrictions;
+  final VoidCallback? onManagePermissions;
   final VoidCallback? onSendNotification;
   final VoidCallback? onOpenChat;
   final VoidCallback? onOpenShopDiscount;
@@ -828,6 +860,15 @@ class _UserCard extends StatelessWidget {
                             color: AppColors.warning,
                             compact: true,
                           ),
+                        if (profile.isDistributor &&
+                            profile.enabledPermissionsCount > 0)
+                          StatusChip(
+                            label:
+                                'صلاحيات موسّعة (${profile.enabledPermissionsCount})',
+                            color: AppColors.teal,
+                            icon: Icons.admin_panel_settings_outlined,
+                            compact: true,
+                          ),
                       ],
                     ),
                   ],
@@ -870,6 +911,8 @@ class _UserCard extends StatelessWidget {
                     onEditBalance?.call();
                   } else if (value == 'restrictions') {
                     onManageRestrictions?.call();
+                  } else if (value == 'permissions') {
+                    onManagePermissions?.call();
                   } else if (value == 'send_notification') {
                     onSendNotification?.call();
                   } else if (value == 'open_chat') {
@@ -931,6 +974,21 @@ class _UserCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onManagePermissions != null)
+                    const PopupMenuItem(
+                      value: 'permissions',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 18,
+                            color: AppColors.teal,
+                          ),
+                          SizedBox(width: 8),
+                          Text('صلاحيات المندوب'),
+                        ],
+                      ),
+                    ),
                   if (onEditCredentials != null)
                     const PopupMenuItem(
                       value: 'edit_credentials',
@@ -1570,6 +1628,196 @@ class _PrivateNotificationDialogState
           label: const Text('إرسال'),
         ),
       ],
+    );
+  }
+}
+
+/// نافذة تخصيص صلاحيات المندوب بشكل مرن (تفعيل / تعطيل كل صلاحية على حدة).
+class _DistributorPermissionsSheet extends ConsumerStatefulWidget {
+  const _DistributorPermissionsSheet({required this.user});
+
+  final Profile user;
+
+  @override
+  ConsumerState<_DistributorPermissionsSheet> createState() =>
+      _DistributorPermissionsSheetState();
+}
+
+class _DistributorPermissionsSheetState
+    extends ConsumerState<_DistributorPermissionsSheet> {
+  late final Map<String, bool> _perms = {
+    for (final p in DistributorPermission.values)
+      p.key: widget.user.permissions[p.key] == true,
+  };
+  bool _saving = false;
+
+  int get _enabledCount => _perms.values.where((v) => v).length;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(authRepositoryProvider).adminSetUserPermissions(
+            userId: widget.user.id,
+            permissions: _perms,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        AppFeedback.fromError(context, e);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.85,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.ofBorder(context),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const AppIconTile(
+                      icon: Icons.admin_panel_settings_outlined,
+                      color: AppColors.teal,
+                      size: 38,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'صلاحيات المندوب: ${widget.user.displayName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ofTextPrimary(context),
+                            ),
+                          ),
+                          Text(
+                            'مفعّل $_enabledCount من ${DistributorPermission.values.length} صلاحيات إضافية',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.ofTextSecondary(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(() {
+                                  for (final p in DistributorPermission.values) {
+                                    _perms[p.key] = true;
+                                  }
+                                }),
+                        icon: const Icon(Icons.done_all_rounded, size: 16),
+                        label: const Text('تفعيل الكل'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(() {
+                                  for (final p in DistributorPermission.values) {
+                                    _perms[p.key] = false;
+                                  }
+                                }),
+                        icon: const Icon(Icons.remove_done_rounded, size: 16),
+                        label: const Text('إلغاء الكل'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              itemCount: DistributorPermission.values.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, i) {
+                final p = DistributorPermission.values[i];
+                final enabled = _perms[p.key] == true;
+                return AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  isSelected: enabled,
+                  child: SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      p.title,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ofTextPrimary(context),
+                      ),
+                    ),
+                    subtitle: Text(
+                      p.description,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.ofTextSecondary(context),
+                      ),
+                    ),
+                    value: enabled,
+                    onChanged: _saving
+                        ? null
+                        : (v) => setState(() => _perms[p.key] = v),
+                  ),
+                );
+              },
+            ),
+          ),
+          BottomActionBar(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'حفظ الصلاحيات',
+                  icon: Icons.save_outlined,
+                  isLoading: _saving,
+                  onPressed: _saving ? null : _save,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

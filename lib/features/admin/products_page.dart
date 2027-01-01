@@ -162,11 +162,15 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
           ),
         ],
       ),
-      floatingActionButton: AppPrimaryFab(
-        label: 'منتج جديد',
-        icon: Icons.add_rounded,
-        onPressed: () => _openForm(allProducts: async.valueOrNull ?? []),
-      ),
+      floatingActionButton:
+          (ref.watch(currentProfileProvider)?.isAdmin ?? false)
+              ? AppPrimaryFab(
+                  label: 'منتج جديد',
+                  icon: Icons.add_rounded,
+                  onPressed: () =>
+                      _openForm(allProducts: async.valueOrNull ?? []),
+                )
+              : null,
     );
   }
 

@@ -851,3 +851,102 @@ class CustomerStorePage {
         'is_visible': isVisible,
       };
 }
+
+/// منشور أو عرض من الإدارة يظهر في صفحة «الأخبار والمنشورات» (admin_posts).
+class AdminPost {
+  const AdminPost({
+    required this.id,
+    required this.title,
+    this.body,
+    this.category = AdminPostCategory.announcement,
+    this.imageUrl,
+    this.productId,
+    this.productName,
+    this.targetRole = 'all',
+    this.isPinned = false,
+    this.isActive = true,
+    this.createdBy,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final String? body;
+  final AdminPostCategory category;
+  final String? imageUrl;
+  final String? productId;
+  final String? productName;
+  final String targetRole; // all | customer | distributor
+  final bool isPinned;
+  final bool isActive;
+  final String? createdBy;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  bool get hasImage => imageUrl != null && imageUrl!.trim().isNotEmpty;
+
+  AdminPost copyWith({
+    String? id,
+    String? title,
+    String? body,
+    AdminPostCategory? category,
+    String? imageUrl,
+    bool clearImage = false,
+    String? productId,
+    bool clearProduct = false,
+    String? productName,
+    String? targetRole,
+    bool? isPinned,
+    bool? isActive,
+  }) =>
+      AdminPost(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        body: body ?? this.body,
+        category: category ?? this.category,
+        imageUrl: clearImage ? null : (imageUrl ?? this.imageUrl),
+        productId: clearProduct ? null : (productId ?? this.productId),
+        productName: clearProduct ? null : (productName ?? this.productName),
+        targetRole: targetRole ?? this.targetRole,
+        isPinned: isPinned ?? this.isPinned,
+        isActive: isActive ?? this.isActive,
+        createdBy: createdBy,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
+
+  factory AdminPost.fromJson(Map<String, dynamic> json) {
+    final prod = json['products'];
+    final prodMap =
+        prod is Map ? Map<String, dynamic>.from(prod) : <String, dynamic>{};
+    final img = json['image_url'] as String?;
+    return AdminPost(
+      id: json['id'] as String,
+      title: (json['title'] as String?) ?? '',
+      body: json['body'] as String?,
+      category: AdminPostCategory.fromDb(json['category'] as String?),
+      imageUrl: (img?.trim().isEmpty ?? true) ? null : img!.trim(),
+      productId: json['product_id'] as String?,
+      productName: prodMap['name'] as String?,
+      targetRole: (json['target_role'] as String?) ?? 'all',
+      isPinned: (json['is_pinned'] as bool?) ?? false,
+      isActive: (json['is_active'] as bool?) ?? true,
+      createdBy: json['created_by'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+      updatedAt: Fmt.parse(json['updated_at']),
+    );
+  }
+
+  Map<String, dynamic> toPayload() => {
+        'title': title.trim(),
+        'body': (body?.trim().isEmpty ?? true) ? null : body!.trim(),
+        'category': category.db,
+        'image_url':
+            (imageUrl?.trim().isEmpty ?? true) ? null : imageUrl!.trim(),
+        'product_id': (productId?.isEmpty ?? true) ? null : productId,
+        'target_role': targetRole,
+        'is_pinned': isPinned,
+        'is_active': isActive,
+      };
+}

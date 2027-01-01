@@ -84,15 +84,30 @@ class ChatRoomPage extends ConsumerStatefulWidget {
 
 class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   final _textCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
 
+  SupabaseClient? _client;
   RealtimeChannel? _channel;
+  List<ChatMessage> _liveMessages = [];
+  final List<ChatMessage> _pendingMessages = [];
+  bool _initialLoaded = false;
+  bool _initialScrolled = false;
+  Object? _loadError;
+
   ChatMessage? _replyTo;
   String? _pendingInvoiceId;
   String? _pendingRequestId;
   String? _pendingAttachLabel;
   bool _sending = false;
   bool _uploadingImage = false;
+  bool _showScrollDown = false;
+  int _newWhileScrolled = 0;
+
+  // البحث داخل المحادثة
+  bool _searching = false;
+  String _searchQuery = '';
+  int _activeMatchCursor = 0;
 
   @override
   void initState() {
@@ -104,11 +119,50 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     } else if (_pendingRequestId != null) {
       _pendingAttachLabel = 'طلب فاتورة محدد للإرسال';
     }
+    _scrollCtrl.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _loadMessages();
       _markRead();
       _subscribeRealtime();
     });
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final distFromBottom =
+        _scrollCtrl.position.maxScrollExtent - _scrollCtrl.offset;
+    final shouldShow = distFromBottom > 220;
+    if (shouldShow != _showScrollDown) {
+      setState(() {
+        _showScrollDown = shouldShow;
+        if (!shouldShow) _newWhileScrolled = 0;
+      });
+    }
+  }
+
+  Future<void> _loadMessages() async {
+    try {
+      final list = await ref
+          .read(chatRepositoryProvider)
+          .listMessages(widget.conversationId);
+      if (!mounted) return;
+      setState(() {
+        _liveMessages = list;
+        _initialLoaded = true;
+        _loadError = null;
+      });
+      if (!_initialScrolled) {
+        _initialScrolled = true;
+        _scrollToBottom(jump: true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e;
+        _initialLoaded = true;
+      });
+    }
   }
 
   @override
@@ -119,6 +173,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         ref.read(supabaseClientProvider).removeChannel(_channel!);
         _channel = null;
       }
+      _liveMessages = [];
+      _pendingMessages.clear();
+      _initialLoaded = false;
+      _initialScrolled = false;
+      _loadMessages();
       _markRead();
       _subscribeRealtime();
     }
@@ -133,6 +192,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void _subscribeRealtime() {
     try {
       final client = ref.read(supabaseClientProvider);
+      _client = client;
       final filter = PostgresChangeFilter(
         type: PostgresChangeFilterType.eq,
         column: 'conversation_id',
@@ -149,19 +209,32 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             filter: filter,
             callback: (payload) {
               if (!mounted) return;
-              ref.invalidate(chatMessagesProvider(widget.conversationId));
-              ref.invalidate(
-                chatConversationDetailProvider(widget.conversationId),
-              );
+              final raw = payload.newRecord;
+              if (raw.isEmpty) return;
+              final incoming =
+                  ChatMessage.fromJson(Map<String, dynamic>.from(raw));
               final myId = ref.read(currentProfileProvider)?.id;
-              final senderId = payload.newRecord['sender_id']?.toString();
-              if (senderId != null && senderId != myId) {
-                _markRead();
-              }
               final isNearBottom = !_scrollCtrl.hasClients ||
                   (_scrollCtrl.position.maxScrollExtent - _scrollCtrl.offset) <
                       200;
-              if (isNearBottom || senderId == myId) {
+
+              setState(() {
+                final exists = _liveMessages.any((m) => m.id == incoming.id);
+                if (!exists) {
+                  _liveMessages = [..._liveMessages, incoming];
+                }
+                if (!isNearBottom && incoming.senderId != myId) {
+                  _newWhileScrolled += 1;
+                }
+              });
+
+              ref.invalidate(
+                chatConversationDetailProvider(widget.conversationId),
+              );
+              if (incoming.senderId != myId) {
+                _markRead();
+              }
+              if (isNearBottom || incoming.senderId == myId) {
                 _scrollToBottom();
               }
             },
@@ -171,39 +244,61 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             schema: 'public',
             table: 'chat_messages',
             filter: filter,
-            callback: (_) {
+            callback: (payload) {
               if (!mounted) return;
-              // تحديث علامات القراءة فقط دون إعادة استدعاء _markRead أو سحب التمرير للأسفل
-              ref.invalidate(chatMessagesProvider(widget.conversationId));
+              final raw = payload.newRecord;
+              if (raw.isEmpty) return;
+              final updated =
+                  ChatMessage.fromJson(Map<String, dynamic>.from(raw));
+              final idx = _liveMessages.indexWhere((m) => m.id == updated.id);
+              if (idx >= 0) {
+                setState(() {
+                  final copy = [..._liveMessages];
+                  copy[idx] = updated;
+                  _liveMessages = copy;
+                });
+              }
             },
           )
           .subscribe();
     } catch (_) {}
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool jump = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollCtrl.hasClients) return;
-      _scrollCtrl.animateTo(
-        _scrollCtrl.position.maxScrollExtent + 120,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-      );
+      final target = _scrollCtrl.position.maxScrollExtent + 120;
+      if (jump) {
+        _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+      } else {
+        _scrollCtrl.animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      if (_newWhileScrolled > 0) {
+        setState(() => _newWhileScrolled = 0);
+      }
     });
   }
 
   @override
   void dispose() {
-    if (_channel != null) {
-      ref.read(supabaseClientProvider).removeChannel(_channel!);
+    if (_channel != null && _client != null) {
+      try {
+        _client!.removeChannel(_channel!);
+      } catch (_) {}
     }
+    _scrollCtrl.removeListener(_onScroll);
     _textCtrl.dispose();
+    _searchCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _sendTextOrAttachment(ChatConversation? conv) async {
-    if (_sending || _uploadingImage) return;
+    if (_uploadingImage) return;
     final text = _textCtrl.text.trim();
     final hasInvoice =
         _pendingInvoiceId != null && _pendingInvoiceId!.isNotEmpty;
@@ -213,41 +308,111 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
 
     final profile = ref.read(currentProfileProvider);
     final isCustomer = profile?.isCustomer ?? false;
+    final replySnapshot = _replyTo;
+    final invId = _pendingInvoiceId;
+    final reqId = _pendingRequestId;
 
-    setState(() => _sending = true);
+    // إضافة رسالة تفاؤلية فورية (Optimistic UI) لسرعة استجابة فورية مثل واتساب/تيليغرام
+    final tempId = 'pending_${DateTime.now().microsecondsSinceEpoch}';
+    final optimistic = ChatMessage(
+      id: tempId,
+      conversationId: widget.conversationId,
+      senderId: profile?.id ?? '',
+      senderRole: profile?.role ?? UserRole.customer,
+      senderName: profile?.displayName ?? 'أنا',
+      messageType: hasInvoice
+          ? ChatMessageType.invoice
+          : (hasRequest ? ChatMessageType.invoiceRequest : ChatMessageType.text),
+      body: text.isEmpty ? null : text,
+      invoiceId: hasInvoice ? invId : null,
+      invoiceRequestId: hasRequest ? reqId : null,
+      replyToMessageId: replySnapshot?.id,
+      isRead: false,
+      createdAt: DateTime.now(),
+    );
+
+    _textCtrl.clear();
+    HapticFeedback.lightImpact();
+    setState(() {
+      _pendingMessages.add(optimistic);
+      _replyTo = null;
+      _pendingInvoiceId = null;
+      _pendingRequestId = null;
+      _pendingAttachLabel = null;
+      _sending = true;
+    });
+    _scrollToBottom();
+
     try {
-      HapticFeedback.lightImpact();
-      await ref.read(chatRepositoryProvider).sendMessage(
+      final sent = await ref.read(chatRepositoryProvider).sendMessage(
             conversationId: widget.conversationId,
-            messageType: hasInvoice
-                ? ChatMessageType.invoice
-                : (hasRequest
-                    ? ChatMessageType.invoiceRequest
-                    : ChatMessageType.text),
+            messageType: optimistic.messageType,
             body: text.isEmpty ? null : text,
-            invoiceId: hasInvoice ? _pendingInvoiceId : null,
-            invoiceRequestId: hasRequest ? _pendingRequestId : null,
-            replyToMessageId: _replyTo?.id,
+            invoiceId: hasInvoice ? invId : null,
+            invoiceRequestId: hasRequest ? reqId : null,
+            replyToMessageId: replySnapshot?.id,
             recipientCustomerId: conv?.customerId,
             senderIsCustomer: isCustomer,
           );
       if (!mounted) return;
-      _textCtrl.clear();
       setState(() {
-        _replyTo = null;
-        _pendingInvoiceId = null;
-        _pendingRequestId = null;
-        _pendingAttachLabel = null;
+        _pendingMessages.removeWhere((m) => m.id == tempId);
+        if (!_liveMessages.any((m) => m.id == sent.id)) {
+          _liveMessages = [..._liveMessages, sent];
+        }
         _sending = false;
       });
-      ref.invalidate(chatMessagesProvider(widget.conversationId));
       ref.invalidate(chatConversationsProvider);
       _scrollToBottom();
     } catch (e) {
       if (mounted) {
-        setState(() => _sending = false);
+        setState(() {
+          _pendingMessages.removeWhere((m) => m.id == tempId);
+          _sending = false;
+          if (_textCtrl.text.isEmpty && text.isNotEmpty) {
+            _textCtrl.text = text;
+          }
+        });
         AppFeedback.fromError(context, e);
       }
+    }
+  }
+
+  Future<void> _pickImageSourceSheet(ChatConversation? conv) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.ofSurface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('اختيار صورة من المعرض'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.camera_alt_outlined,
+                color: AppColors.teal,
+              ),
+              title: const Text('التقاط صورة بالكاميرا'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null && mounted) {
+      await _pickAndSendImage(source, conv);
     }
   }
 
@@ -269,7 +434,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           .processAndUploadImage(bytes);
       if (!mounted) return;
       final profile = ref.read(currentProfileProvider);
-      await ref.read(chatRepositoryProvider).sendMessage(
+      final sent = await ref.read(chatRepositoryProvider).sendMessage(
             conversationId: widget.conversationId,
             messageType: ChatMessageType.image,
             imageUrl: url,
@@ -283,9 +448,11 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         setState(() {
           _replyTo = null;
           _uploadingImage = false;
+          if (!_liveMessages.any((m) => m.id == sent.id)) {
+            _liveMessages = [..._liveMessages, sent];
+          }
         });
       }
-      ref.invalidate(chatMessagesProvider(widget.conversationId));
       ref.invalidate(chatConversationsProvider);
       _scrollToBottom();
     } catch (e) {
@@ -480,8 +647,22 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final convAsync =
         ref.watch(chatConversationDetailProvider(widget.conversationId));
     final conv = convAsync.valueOrNull;
-    final messagesAsync =
-        ref.watch(chatMessagesProvider(widget.conversationId));
+
+    final allMessages = [..._liveMessages, ..._pendingMessages];
+    final q = _searchQuery.trim().toLowerCase();
+    final matchIndices = <int>[];
+    if (_searching && q.isNotEmpty) {
+      for (var i = 0; i < allMessages.length; i++) {
+        final m = allMessages[i];
+        final hitBody = (m.body ?? '').toLowerCase().contains(q);
+        final hitInv =
+            (m.invoiceSnapshot?.referenceLabel ?? '').toLowerCase().contains(q);
+        if (hitBody || hitInv) matchIndices.add(i);
+      }
+    }
+    final activeMatchIndex = matchIndices.isEmpty
+        ? -1
+        : matchIndices[_activeMatchCursor.clamp(0, matchIndices.length - 1)];
 
     final headerTitle = isCustomer
         ? 'إدارة الجملاني للاتصالات'
@@ -494,69 +675,166 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             ? 'متصل الآن'
             : (conv?.customerName ?? ''));
 
+    void jumpToMatch(int cursor) {
+      if (matchIndices.isEmpty || !_scrollCtrl.hasClients) return;
+      final wrapped = (cursor % matchIndices.length + matchIndices.length) %
+          matchIndices.length;
+      setState(() => _activeMatchCursor = wrapped);
+      final targetIdx = matchIndices[wrapped];
+      final ratio = allMessages.length <= 1
+          ? 0.0
+          : (targetIdx / (allMessages.length - 1)).clamp(0.0, 1.0);
+      _scrollCtrl.animateTo(
+        _scrollCtrl.position.maxScrollExtent * ratio,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+
     return Scaffold(
+      backgroundColor: AppColors.ofBg(context),
       appBar: AppBar(
         titleSpacing: 4,
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 17,
-              backgroundColor: AppColors.ofPrimarySoft(context),
-              child: Icon(
-                isCustomer
-                    ? Icons.support_agent_rounded
-                    : Icons.storefront_rounded,
-                size: 18,
-                color: AppColors.ofPrimaryText(context),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+        title: _searching
+            ? TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'ابحث في الرسائل...',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                  suffixText: q.isNotEmpty
+                      ? (matchIndices.isEmpty
+                          ? '0'
+                          : '${_activeMatchCursor.clamp(0, matchIndices.length - 1) + 1}/${matchIndices.length}')
+                      : null,
+                ),
+                onChanged: (v) => setState(() {
+                  _searchQuery = v;
+                  _activeMatchCursor = 0;
+                }),
+              )
+            : Row(
                 children: [
-                  Text(
-                    headerTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: AppColors.ofPrimarySoft(context),
+                        child: Icon(
+                          isCustomer
+                              ? Icons.support_agent_rounded
+                              : Icons.storefront_rounded,
+                          size: 18,
+                          color: AppColors.ofPrimaryText(context),
+                        ),
+                      ),
+                      if (!isCustomer && conv?.isCustomerOnline == true)
+                        PositionedDirectional(
+                          bottom: 0,
+                          end: 0,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.ofSurface(context),
+                                width: 1.8,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          headerTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (headerSubtitle.isNotEmpty)
+                          Text(
+                            headerSubtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: conv?.isCustomerOnline == true && !isCustomer
+                                  ? AppColors.ofSuccess(context)
+                                  : AppColors.ofTextSecondary(context),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (headerSubtitle.isNotEmpty)
-                    Text(
-                      headerSubtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: conv?.isCustomerOnline == true && !isCustomer
-                            ? AppColors.ofSuccess(context)
-                            : AppColors.ofTextSecondary(context),
-                      ),
-                    ),
                 ],
               ),
-            ),
-          ],
-        ),
-        actions: [
-          if (isAdmin && conv != null)
-            IconButton(
-              tooltip: 'توجيه المحادثة لمندوب',
-              onPressed: () => _assignDistributor(conv),
-              icon: const Icon(Icons.person_add_alt_1_outlined),
-            ),
-          if (isAdmin && conv?.shopId != null)
-            IconButton(
-              tooltip: 'حسم المحل',
-              onPressed: () => context.push('/shop/${conv!.shopId}/discounts'),
-              icon: const Icon(Icons.percent_rounded),
-            ),
-        ],
+        actions: _searching
+            ? [
+                IconButton(
+                  tooltip: 'النتيجة السابقة',
+                  onPressed: matchIndices.isEmpty
+                      ? null
+                      : () => jumpToMatch(_activeMatchCursor - 1),
+                  icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                ),
+                IconButton(
+                  tooltip: 'النتيجة التالية',
+                  onPressed: matchIndices.isEmpty
+                      ? null
+                      : () => jumpToMatch(_activeMatchCursor + 1),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                ),
+                IconButton(
+                  tooltip: 'إغلاق البحث',
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    setState(() {
+                      _searching = false;
+                      _searchQuery = '';
+                      _activeMatchCursor = 0;
+                    });
+                  },
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ]
+            : [
+                IconButton(
+                  tooltip: 'بحث داخل المحادثة',
+                  onPressed: () => setState(() => _searching = true),
+                  icon: const Icon(Icons.search_rounded),
+                ),
+                if (isAdmin && conv != null)
+                  IconButton(
+                    tooltip: 'توجيه المحادثة لمندوب',
+                    onPressed: () => _assignDistributor(conv),
+                    icon: const Icon(Icons.person_add_alt_1_outlined),
+                  ),
+                if (isAdmin && conv?.shopId != null)
+                  IconButton(
+                    tooltip: 'حسم المحل',
+                    onPressed: () =>
+                        context.push('/shop/${conv!.shopId}/discounts'),
+                    icon: const Icon(Icons.percent_rounded),
+                  ),
+              ],
       ),
       body: Column(
         children: [
@@ -588,115 +866,226 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               ),
             ),
 
-          // قائمة الرسائل
+          // قائمة الرسائل (عصرية مع فواصل التواريخ + سحب للرد + زر النزول للأسفل)
           Expanded(
-            child: messagesAsync.when(
-              loading: () =>
-                  const LoadingView(message: 'جاري تحميل الرسائل...'),
-              error: (e, _) => ErrorView(
-                message: describeError(e),
-                onRetry: () =>
-                    ref.invalidate(chatMessagesProvider(widget.conversationId)),
-              ),
-              data: (messages) {
-                if (messages.isEmpty) {
-                  return EmptyState(
+            child: Stack(
+              children: [
+                if (!_initialLoaded)
+                  const LoadingView(message: 'جاري تحميل الرسائل...')
+                else if (_loadError != null && allMessages.isEmpty)
+                  ErrorView(
+                    message: describeError(_loadError!),
+                    onRetry: _loadMessages,
+                  )
+                else if (allMessages.isEmpty)
+                  const EmptyState(
                     icon: Icons.chat_bubble_outline_rounded,
                     message:
                         'ابدأ المحادثة الآن\nيمكنك إرسال نص أو صورة أو تحديد فاتورة لمتابعتها مباشرة',
-                  );
-                }
+                  )
+                else
+                  Builder(
+                    builder: (_) {
+                      final byId = <String, ChatMessage>{
+                        for (final m in allMessages) m.id: m,
+                      };
+                      return ListView.builder(
+                        controller: _scrollCtrl,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                        itemCount: allMessages.length,
+                        itemBuilder: (_, i) {
+                          final msg = allMessages[i];
+                          final prev = i > 0 ? allMessages[i - 1] : null;
+                          final isMine = msg.senderId == myId;
+                          final isPending = msg.id.startsWith('pending_');
+                          final repliedMsg = msg.replyToMessageId != null
+                              ? byId[msg.replyToMessageId!]
+                              : null;
 
-                final byId = <String, ChatMessage>{
-                  for (final m in messages) m.id: m,
-                };
+                          final showDateHeader = _shouldShowDateSeparator(
+                            prev?.createdAt,
+                            msg.createdAt,
+                          );
+                          final isGrouped = !showDateHeader &&
+                              prev != null &&
+                              !prev.isSystem &&
+                              !msg.isSystem &&
+                              prev.senderId == msg.senderId &&
+                              msg.createdAt != null &&
+                              prev.createdAt != null &&
+                              msg.createdAt!
+                                      .difference(prev.createdAt!)
+                                      .inMinutes <
+                                  4;
 
-                return ListView.builder(
-                  controller: _scrollCtrl,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-                  itemCount: messages.length,
-                  itemBuilder: (_, i) {
-                    final msg = messages[i];
-                    final isMine = msg.senderId == myId;
-                    final repliedMsg = msg.replyToMessageId != null
-                        ? byId[msg.replyToMessageId!]
-                        : null;
+                          Widget item;
+                          if (msg.isSystem) {
+                            item = Center(
+                              child: Container(
+                                margin:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.ofSurfaceSubtle(context),
+                                  borderRadius: AppRadius.borderFull,
+                                ),
+                                child: Text(
+                                  msg.body ?? '',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.ofTextSecondary(context),
+                                  ),
+                                ),
+                              ),
+                            );
+                          } else {
+                            final bubble = _ChatMessageBubble(
+                              message: msg,
+                              isMine: isMine,
+                              isPending: isPending,
+                              isGrouped: isGrouped,
+                              isCustomerViewer: isCustomer,
+                              canForward: canForward,
+                              repliedMessage: repliedMsg,
+                              highlightQuery: _searching ? _searchQuery : '',
+                              isActiveSearchMatch: i == activeMatchIndex,
+                              onLongPress: () => _showMessageActions(
+                                msg,
+                                canForward: canForward,
+                              ),
+                              onForward:
+                                  canForward ? () => _forwardMessage(msg) : null,
+                              onOpenInvoice: (snap) {
+                                if (!isCustomer &&
+                                    snap.invoiceId != null &&
+                                    snap.invoiceId!.isNotEmpty) {
+                                  context.push('/invoice/${snap.invoiceId}');
+                                } else {
+                                  final uri = Uri(
+                                    path: '/track-order',
+                                    queryParameters: {
+                                      if (snap.requestId != null &&
+                                          snap.requestId!.isNotEmpty)
+                                        'requestId': snap.requestId!,
+                                      if (snap.invoiceId != null &&
+                                          snap.invoiceId!.isNotEmpty)
+                                        'invoiceId': snap.invoiceId!,
+                                    },
+                                  ).toString();
+                                  context.push(uri);
+                                }
+                              },
+                              onTrackInvoice: (snap) {
+                                final uri = Uri(
+                                  path: '/track-order',
+                                  queryParameters: {
+                                    if (snap.requestId != null &&
+                                        snap.requestId!.isNotEmpty)
+                                      'requestId': snap.requestId!,
+                                    if (snap.invoiceId != null &&
+                                        snap.invoiceId!.isNotEmpty)
+                                      'invoiceId': snap.invoiceId!,
+                                  },
+                                ).toString();
+                                context.push(uri);
+                              },
+                            );
 
-                    if (msg.isSystem) {
-                      return Center(
+                            // سحب الرسالة للرد السريع مثل واتساب وتيليغرام
+                            item = Dismissible(
+                              key: ValueKey('swipe_${msg.id}'),
+                              direction: DismissDirection.startToEnd,
+                              dismissThresholds: const {
+                                DismissDirection.startToEnd: 0.22,
+                              },
+                              background: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    start: 16,
+                                  ),
+                                  child: CircleAvatar(
+                                    radius: 16,
+                                    backgroundColor:
+                                        AppColors.ofPrimarySoft(context),
+                                    child: const Icon(
+                                      Icons.reply_rounded,
+                                      size: 18,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              confirmDismiss: (_) async {
+                                HapticFeedback.selectionClick();
+                                setState(() => _replyTo = msg);
+                                return false;
+                              },
+                              child: bubble,
+                            );
+                          }
+
+                          if (!showDateHeader) return item;
+                          return Column(
+                            children: [
+                              _DateSeparatorPill(date: msg.createdAt),
+                              item,
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+                if (_showScrollDown)
+                  PositionedDirectional(
+                    bottom: 12,
+                    end: 14,
+                    child: Material(
+                      color: AppColors.ofSurface(context),
+                      elevation: 3,
+                      shape: const StadiumBorder(),
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () => _scrollToBottom(),
                         child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 8),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
+                            horizontal: 10,
+                            vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.ofSurfaceSubtle(context),
                             borderRadius: AppRadius.borderFull,
-                          ),
-                          child: Text(
-                            msg.body ?? '',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.ofTextSecondary(context),
+                            border: Border.all(
+                              color: AppColors.ofBorder(context),
                             ),
                           ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_newWhileScrolled > 0) ...[
+                                AppBadge(
+                                  count: _newWhileScrolled,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 20,
+                                color: AppColors.ofTextPrimary(context),
+                              ),
+                            ],
+                          ),
                         ),
-                      );
-                    }
-
-                    return _ChatMessageBubble(
-                      message: msg,
-                      isMine: isMine,
-                      isCustomerViewer: isCustomer,
-                      canForward: canForward,
-                      repliedMessage: repliedMsg,
-                      onLongPress: () => _showMessageActions(
-                        msg,
-                        canForward: canForward,
                       ),
-                      onForward: canForward ? () => _forwardMessage(msg) : null,
-                      onOpenInvoice: (snap) {
-                        if (!isCustomer &&
-                            snap.invoiceId != null &&
-                            snap.invoiceId!.isNotEmpty) {
-                          context.push('/invoice/${snap.invoiceId}');
-                        } else {
-                          final uri = Uri(
-                            path: '/track-order',
-                            queryParameters: {
-                              if (snap.requestId != null &&
-                                  snap.requestId!.isNotEmpty)
-                                'requestId': snap.requestId!,
-                              if (snap.invoiceId != null &&
-                                  snap.invoiceId!.isNotEmpty)
-                                'invoiceId': snap.invoiceId!,
-                            },
-                          ).toString();
-                          context.push(uri);
-                        }
-                      },
-                      onTrackInvoice: (snap) {
-                        final uri = Uri(
-                          path: '/track-order',
-                          queryParameters: {
-                            if (snap.requestId != null &&
-                                snap.requestId!.isNotEmpty)
-                              'requestId': snap.requestId!,
-                            if (snap.invoiceId != null &&
-                                snap.invoiceId!.isNotEmpty)
-                              'invoiceId': snap.invoiceId!,
-                          },
-                        ).toString();
-                        context.push(uri);
-                      },
-                    );
-                  },
-                );
-              },
+                    ),
+                  ),
+              ],
             ),
           ),
 
@@ -825,10 +1214,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'إرسال صورة',
-                    onPressed: (_sending || _uploadingImage)
+                    tooltip: 'إرسال صورة (المعرض أو الكاميرا)',
+                    onPressed: _uploadingImage
                         ? null
-                        : () => _pickAndSendImage(ImageSource.gallery, conv),
+                        : () => _pickImageSourceSheet(conv),
                     icon: _uploadingImage
                         ? const SizedBox(
                             width: 18,
@@ -836,7 +1225,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Icon(
-                            Icons.image_outlined,
+                            Icons.add_a_photo_outlined,
                             color: AppColors.ofTextSecondary(context),
                           ),
                   ),
@@ -900,6 +1289,53 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   }
 }
 
+bool _shouldShowDateSeparator(DateTime? prev, DateTime? curr) {
+  if (curr == null) return false;
+  if (prev == null) return true;
+  final a = prev.toLocal();
+  final b = curr.toLocal();
+  return a.year != b.year || a.month != b.month || a.day != b.day;
+}
+
+class _DateSeparatorPill extends StatelessWidget {
+  const _DateSeparatorPill({required this.date});
+
+  final DateTime? date;
+
+  @override
+  Widget build(BuildContext context) {
+    if (date == null) return const SizedBox.shrink();
+    final d = date!.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = today.difference(day).inDays;
+    final label = diff == 0
+        ? 'اليوم'
+        : (diff == 1 ? 'أمس' : Fmt.date(d));
+
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.ofSurface(context),
+          borderRadius: AppRadius.borderFull,
+          border: Border.all(color: AppColors.ofBorder(context)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ofTextSecondary(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ChatMessageBubble extends StatelessWidget {
   const _ChatMessageBubble({
     required this.message,
@@ -909,19 +1345,65 @@ class _ChatMessageBubble extends StatelessWidget {
     required this.onLongPress,
     required this.onOpenInvoice,
     required this.onTrackInvoice,
+    this.isPending = false,
+    this.isGrouped = false,
+    this.highlightQuery = '',
+    this.isActiveSearchMatch = false,
     this.repliedMessage,
     this.onForward,
   });
 
   final ChatMessage message;
   final bool isMine;
+  final bool isPending;
+  final bool isGrouped;
   final bool isCustomerViewer;
   final bool canForward;
+  final String highlightQuery;
+  final bool isActiveSearchMatch;
   final ChatMessage? repliedMessage;
   final VoidCallback onLongPress;
   final VoidCallback? onForward;
   final ValueChanged<ChatInvoiceSnapshot> onOpenInvoice;
   final ValueChanged<ChatInvoiceSnapshot> onTrackInvoice;
+
+  Widget _buildHighlightedBody(
+    String text,
+    TextStyle baseStyle,
+  ) {
+    final q = highlightQuery.trim();
+    if (q.isEmpty) {
+      return Text(text, style: baseStyle);
+    }
+    final lowerText = text.toLowerCase();
+    final lowerQ = q.toLowerCase();
+    final spans = <TextSpan>[];
+    var start = 0;
+    while (true) {
+      final idx = lowerText.indexOf(lowerQ, start);
+      if (idx < 0) {
+        spans.add(TextSpan(text: text.substring(start)));
+        break;
+      }
+      if (idx > start) {
+        spans.add(TextSpan(text: text.substring(start, idx)));
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(idx, idx + q.length),
+          style: baseStyle.copyWith(
+            backgroundColor: isActiveSearchMatch
+                ? AppColors.warning
+                : AppColors.warning.withValues(alpha: 0.45),
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+      start = idx + q.length;
+    }
+    return RichText(text: TextSpan(style: baseStyle, children: spans));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -929,10 +1411,10 @@ class _ChatMessageBubble extends StatelessWidget {
         ? AppColors.primary
         : AppColors.ofSurface(context);
     final textColor = isMine
-        ? Colors.white
+        ? AppColors.white
         : AppColors.ofTextPrimary(context);
     final mutedColor = isMine
-        ? Colors.white.withValues(alpha: 0.78)
+        ? AppColors.white.withValues(alpha: 0.80)
         : AppColors.ofMuted(context);
 
     return Align(
@@ -940,29 +1422,31 @@ class _ChatMessageBubble extends StatelessWidget {
           isMine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: GestureDetector(
         onLongPress: onLongPress,
-        child: Container(
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.80,
+            maxWidth: MediaQuery.sizeOf(context).width * 0.82,
           ),
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.fromLTRB(11, 8, 11, 7),
+          margin: EdgeInsets.only(bottom: isGrouped ? 3 : 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
           decoration: BoxDecoration(
             color: bubbleBg,
+            gradient: isMine ? AppColors.primaryGradient : null,
             borderRadius: BorderRadiusDirectional.only(
-              topStart: const Radius.circular(16),
-              topEnd: const Radius.circular(16),
+              topStart: Radius.circular(isMine && isGrouped ? 8 : 16),
+              topEnd: Radius.circular(!isMine && isGrouped ? 8 : 16),
               bottomStart: Radius.circular(isMine ? 4 : 16),
               bottomEnd: Radius.circular(isMine ? 16 : 4),
             ),
-            border: isMine
-                ? null
-                : Border.all(color: AppColors.ofBorder(context)),
+            border: isActiveSearchMatch
+                ? Border.all(color: AppColors.warning, width: 2)
+                : (isMine ? null : Border.all(color: AppColors.ofBorder(context))),
             boxShadow: AppShadows.subtle,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!isMine)
+              if (!isMine && !isGrouped)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 3),
                   child: Text(
@@ -1087,11 +1571,12 @@ class _ChatMessageBubble extends StatelessWidget {
 
               // نص الرسالة
               if (message.body != null && message.body!.trim().isNotEmpty)
-                Text(
+                _buildHighlightedBody(
                   message.body!,
-                  style: TextStyle(
+                  TextStyle(
+                    fontFamily: AppTypography.fontFamily,
                     fontSize: 13.5,
-                    height: 1.4,
+                    height: 1.45,
                     color: textColor,
                   ),
                 ),
@@ -1107,13 +1592,17 @@ class _ChatMessageBubble extends StatelessWidget {
                   if (isMine) ...[
                     const SizedBox(width: 4),
                     Icon(
-                      message.isRead
-                          ? Icons.done_all_rounded
-                          : Icons.done_rounded,
+                      isPending
+                          ? Icons.schedule_rounded
+                          : (message.isRead
+                              ? Icons.done_all_rounded
+                              : Icons.done_rounded),
                       size: 14,
-                      color: message.isRead
-                          ? Colors.lightBlueAccent
-                          : mutedColor,
+                      color: isPending
+                          ? mutedColor
+                          : (message.isRead
+                              ? AppColors.skyLight
+                              : mutedColor),
                     ),
                   ],
                 ],

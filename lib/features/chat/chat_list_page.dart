@@ -16,7 +16,9 @@ import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
 
-/// قائمة محادثات العملاء (للإدارة والمندوبين) مع تحديث لحظي وبحث وبدء محادثة جديدة.
+enum _ChatListFilter { all, unread, online, assigned }
+
+/// قائمة محادثات العملاء (للإدارة والمندوبين) مع تحديث لحظي وبحث وفلترة وبدء محادثة جديدة.
 class ChatListPage extends ConsumerStatefulWidget {
   const ChatListPage({super.key});
 
@@ -27,6 +29,7 @@ class ChatListPage extends ConsumerStatefulWidget {
 class _ChatListPageState extends ConsumerState<ChatListPage> {
   final _searchCtrl = TextEditingController();
   String _query = '';
+  _ChatListFilter _filter = _ChatListFilter.all;
   RealtimeChannel? _channel;
 
   @override
@@ -100,7 +103,18 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
   Widget build(BuildContext context) {
     final profile = ref.watch(currentProfileProvider);
     final isAdmin = profile?.isAdmin ?? false;
+    final canStartChat = isAdmin ||
+        (profile?.hasPermission(DistributorPermission.canViewAllChats) ??
+            false);
     final async = ref.watch(chatConversationsProvider);
+    final allConvs = async.valueOrNull ?? const <ChatConversation>[];
+    final unreadTotal = allConvs.where((c) => c.adminUnreadCount > 0).length;
+    final onlineTotal = allConvs.where((c) => c.isCustomerOnline).length;
+    final assignedTotal = allConvs
+        .where((c) =>
+            c.assignedDistributorId != null &&
+            c.assignedDistributorId!.isNotEmpty)
+        .length;
 
     return Scaffold(
       appBar: AppBar(
@@ -116,7 +130,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
           ),
         ],
       ),
-      floatingActionButton: isAdmin
+      floatingActionButton: canStartChat
           ? AppPrimaryFab(
               label: 'محادثة جديدة',
               icon: Icons.chat_rounded,
@@ -126,16 +140,56 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: AppSearchField(
               controller: _searchCtrl,
-              hintText: 'بحث باسم المحل أو العميل أو الهاتف',
+              hintText: 'بحث باسم المحل أو العميل أو الهاتف أو آخر رسالة',
               isCompact: true,
               onChanged: (v) => setState(() => _query = v),
               onClear: () {
                 _searchCtrl.clear();
                 setState(() => _query = '');
               },
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                AppFilterChip(
+                  label: 'الكل (${allConvs.length})',
+                  selected: _filter == _ChatListFilter.all,
+                  onSelected: (_) =>
+                      setState(() => _filter = _ChatListFilter.all),
+                ),
+                const SizedBox(width: 6),
+                AppFilterChip(
+                  label: 'غير مقروءة ($unreadTotal)',
+                  icon: Icons.mark_chat_unread_outlined,
+                  selected: _filter == _ChatListFilter.unread,
+                  onSelected: (_) =>
+                      setState(() => _filter = _ChatListFilter.unread),
+                ),
+                const SizedBox(width: 6),
+                AppFilterChip(
+                  label: 'متصل الآن ($onlineTotal)',
+                  icon: Icons.circle,
+                  selected: _filter == _ChatListFilter.online,
+                  onSelected: (_) =>
+                      setState(() => _filter = _ChatListFilter.online),
+                ),
+                if (isAdmin) ...[
+                  const SizedBox(width: 6),
+                  AppFilterChip(
+                    label: 'موجّهة لمندوب ($assignedTotal)',
+                    icon: Icons.local_shipping_outlined,
+                    selected: _filter == _ChatListFilter.assigned,
+                    onSelected: (_) =>
+                        setState(() => _filter = _ChatListFilter.assigned),
+                  ),
+                ],
+              ],
             ),
           ),
           Expanded(
@@ -153,14 +207,22 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
                 ),
                 data: (conversations) {
                   final q = _query.trim().toLowerCase();
-                  final filtered = q.isEmpty
-                      ? conversations
-                      : conversations.where((c) {
-                          return c.displayTitle.toLowerCase().contains(q) ||
-                              (c.customerName ?? '').toLowerCase().contains(q) ||
-                              (c.customerPhone ?? '').toLowerCase().contains(q) ||
-                              (c.lastMessageText ?? '').toLowerCase().contains(q);
-                        }).toList();
+                  final filtered = conversations.where((c) {
+                    final matchesFilter = switch (_filter) {
+                      _ChatListFilter.all => true,
+                      _ChatListFilter.unread => c.adminUnreadCount > 0,
+                      _ChatListFilter.online => c.isCustomerOnline,
+                      _ChatListFilter.assigned =>
+                        c.assignedDistributorId != null &&
+                            c.assignedDistributorId!.isNotEmpty,
+                    };
+                    if (!matchesFilter) return false;
+                    if (q.isEmpty) return true;
+                    return c.displayTitle.toLowerCase().contains(q) ||
+                        (c.customerName ?? '').toLowerCase().contains(q) ||
+                        (c.customerPhone ?? '').toLowerCase().contains(q) ||
+                        (c.lastMessageText ?? '').toLowerCase().contains(q);
+                  }).toList();
 
                   if (filtered.isEmpty) {
                     return ListView(
@@ -168,9 +230,9 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
                       children: [
                         EmptyState(
                           icon: Icons.forum_outlined,
-                          message: q.isNotEmpty
-                              ? 'لا توجد محادثات مطابقة للبحث'
-                              : (isAdmin
+                          message: q.isNotEmpty || _filter != _ChatListFilter.all
+                              ? 'لا توجد محادثات مطابقة للتصفية الحالية'
+                              : (canStartChat
                                   ? 'لا توجد محادثات بعد\nاضغط «محادثة جديدة» لبدء الشات مع أي عميل'
                                   : 'لا توجد محادثات موجّهة إليك حالياً'),
                         ),

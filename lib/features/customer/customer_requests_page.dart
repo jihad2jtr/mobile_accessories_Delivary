@@ -405,7 +405,7 @@ class _OrderCard extends StatelessWidget {
                   children: [
                     Wrap(
                       spacing: 8,
-                      runSpacing: 2,
+                      runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
@@ -414,6 +414,19 @@ class _OrderCard extends StatelessWidget {
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
                           ),
+                        ),
+                        CustomerStatusBadge(
+                          label: req.invoiceType.label,
+                          color: req.isPhonesRequest
+                              ? CustomerColors.infoColor(context)
+                              : CustomerColors.brandOrangeDark,
+                          backgroundColor: req.isPhonesRequest
+                              ? CustomerColors.infoBg(context)
+                              : CustomerColors.primarySoft(context),
+                          icon: req.isPhonesRequest
+                              ? Icons.smartphone_rounded
+                              : Icons.headphones_outlined,
+                          compact: true,
                         ),
                         Text(
                           Fmt.since(req.createdAt),
@@ -806,14 +819,16 @@ class _OrderDetailsSheet extends StatelessWidget {
                         onPressed: onCancel,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: CustomerButton(
-                        label: 'تعديل الطلب',
-                        icon: Icons.edit_outlined,
-                        onPressed: onEdit,
+                    if (!req.isPhonesRequest) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CustomerButton(
+                          label: 'تعديل الطلب',
+                          icon: Icons.edit_outlined,
+                          onPressed: onEdit,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],
@@ -922,7 +937,8 @@ class _EditRequestDialogState extends ConsumerState<_EditRequestDialog> {
   void initState() {
     super.initState();
     _quantities = {
-      for (final item in widget.req.items) item.productId: item.quantity,
+      for (final item in widget.req.items)
+        if (item.productId != null) item.productId!: item.quantity,
     };
     _notes = TextEditingController(text: widget.req.notes ?? '');
   }
@@ -971,38 +987,41 @@ class _EditRequestDialogState extends ConsumerState<_EditRequestDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final item in widget.req.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.productName,
-                        style: CustomerText.cardTitle(context),
+              if (item.productId != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.productName,
+                          style: CustomerText.cardTitle(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    CustomerQtyStepper(
-                      quantity: _quantities[item.productId] ?? 0,
-                      height: 32,
-                      onIncrement: () {
-                        if (_busy) return;
-                        setState(() {
-                          final q = _quantities[item.productId] ?? 0;
-                          _quantities[item.productId] = q + 1;
-                        });
-                      },
-                      onDecrement: () {
-                        if (_busy) return;
-                        setState(() {
-                          final q = _quantities[item.productId] ?? 0;
-                          if (q > 0) _quantities[item.productId] = q - 1;
-                        });
-                      },
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      CustomerQtyStepper(
+                        quantity: _quantities[item.productId!] ?? 0,
+                        height: 32,
+                        onIncrement: () {
+                          if (_busy) return;
+                          setState(() {
+                            final id = item.productId!;
+                            final q = _quantities[id] ?? 0;
+                            _quantities[id] = q + 1;
+                          });
+                        },
+                        onDecrement: () {
+                          if (_busy) return;
+                          setState(() {
+                            final id = item.productId!;
+                            final q = _quantities[id] ?? 0;
+                            if (q > 0) _quantities[id] = q - 1;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             const SizedBox(height: 10),
             TextField(
               controller: _notes,

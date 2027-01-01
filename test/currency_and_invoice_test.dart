@@ -5,7 +5,6 @@ import 'package:masar/core/utils/formatters.dart';
 import 'package:masar/data/models/sales_models.dart';
 import 'package:masar/data/services/invoice_pdf_service.dart';
 import 'package:masar/state/currency_controller.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -142,16 +141,15 @@ void main() {
   });
 
   group('CustomerCurrencyController', () {
-    test('toggles and persists display currency', () async {
-      SharedPreferences.setMockInitialValues({});
+    test('defaults to SYP and toggles to USD and back', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      expect(container.read(customerCurrencyProvider), AppCurrency.usd);
-      await container.read(customerCurrencyProvider.notifier).toggle();
       expect(container.read(customerCurrencyProvider), AppCurrency.syp);
       await container.read(customerCurrencyProvider.notifier).toggle();
       expect(container.read(customerCurrencyProvider), AppCurrency.usd);
+      await container.read(customerCurrencyProvider.notifier).toggle();
+      expect(container.read(customerCurrencyProvider), AppCurrency.syp);
     });
   });
 }

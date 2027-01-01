@@ -101,8 +101,19 @@ class _InvoiceEditorPageState extends ConsumerState<InvoiceEditorPage> {
       _shop = widget.initialShop;
     }
     if (!widget.isEditing) {
+      final adminDefault = ref.read(defaultCurrencyProvider).valueOrNull;
+      if (adminDefault != null) {
+        _currency = adminDefault;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _autoSelectNearestShop();
+        if (mounted) {
+          _autoSelectNearestShop();
+          ref.read(defaultCurrencyProvider.future).then((def) {
+            if (mounted && !_prefilled && _editingInvoice == null) {
+              setState(() => _currency = def);
+            }
+          }).catchError((_) {});
+        }
       });
     }
   }

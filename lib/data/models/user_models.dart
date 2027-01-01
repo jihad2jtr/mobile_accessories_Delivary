@@ -15,6 +15,7 @@ class Profile {
     this.blockOrders = false,
     this.blockPhones = false,
     this.isBanned = false,
+    this.permissions = const {},
     this.lastSeenAt,
     this.appVersion,
     this.createdAt,
@@ -31,6 +32,7 @@ class Profile {
   final bool blockOrders;
   final bool blockPhones;
   final bool isBanned;
+  final Map<String, bool> permissions;
   final DateTime? lastSeenAt;
   final String? appVersion;
   final DateTime? createdAt;
@@ -44,24 +46,44 @@ class Profile {
       lastSeenAt != null &&
       DateTime.now().difference(lastSeenAt!).inMinutes < 4;
 
+  /// التحقق من امتلاك صلاحية معينة (الأدمن يملك جميع الصلاحيات دائماً).
+  bool hasPermission(DistributorPermission perm) {
+    if (isAdmin) return true;
+    if (!isDistributor || isPermanentlyBanned) return false;
+    return permissions[perm.key] == true;
+  }
+
+  int get enabledPermissionsCount =>
+      DistributorPermission.values.where((p) => permissions[p.key] == true).length;
+
   String get displayName => fullName.trim().isEmpty ? 'مستخدم' : fullName;
 
-  factory Profile.fromJson(Map<String, dynamic> json) => Profile(
-    id: json['id'] as String,
-    fullName: (json['full_name'] as String?) ?? '',
-    phone: json['phone'] as String?,
-    role: UserRole.fromDb(json['role'] as String?),
-    isActive: (json['is_active'] as bool?) ?? true,
-    shopId: json['shop_id'] as String?,
-    customerBalance: Fmt.toDouble(json['customer_balance']) ?? 0,
-    blockOrders: (json['block_orders'] as bool?) ?? false,
-    blockPhones: (json['block_phones'] as bool?) ?? false,
-    isBanned: (json['is_banned'] as bool?) ?? false,
-    lastSeenAt: Fmt.parse(json['last_seen_at']),
-    appVersion: json['app_version'] as String?,
-    createdAt: Fmt.parse(json['created_at']),
-    updatedAt: Fmt.parse(json['updated_at']),
-  );
+  factory Profile.fromJson(Map<String, dynamic> json) {
+    final rawPerms = json['permissions'];
+    final parsedPerms = <String, bool>{};
+    if (rawPerms is Map) {
+      rawPerms.forEach((k, v) {
+        parsedPerms[k.toString()] = v == true || v.toString().toLowerCase() == 'true';
+      });
+    }
+    return Profile(
+      id: json['id'] as String,
+      fullName: (json['full_name'] as String?) ?? '',
+      phone: json['phone'] as String?,
+      role: UserRole.fromDb(json['role'] as String?),
+      isActive: (json['is_active'] as bool?) ?? true,
+      shopId: json['shop_id'] as String?,
+      customerBalance: Fmt.toDouble(json['customer_balance']) ?? 0,
+      blockOrders: (json['block_orders'] as bool?) ?? false,
+      blockPhones: (json['block_phones'] as bool?) ?? false,
+      isBanned: (json['is_banned'] as bool?) ?? false,
+      permissions: parsedPerms,
+      lastSeenAt: Fmt.parse(json['last_seen_at']),
+      appVersion: json['app_version'] as String?,
+      createdAt: Fmt.parse(json['created_at']),
+      updatedAt: Fmt.parse(json['updated_at']),
+    );
+  }
 }
 
 /// سجل حركة رصيد المستخدم/العميل (customer_balance_logs)

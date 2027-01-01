@@ -264,6 +264,108 @@ class AuthRepository {
     });
   }
 
+  /// جلب العملة الافتراضية المحددة من الأدمن (SYP أو USD)
+  Future<AppCurrency> getDefaultCurrency() async {
+    try {
+      final row = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'default_currency')
+          .maybeSingle();
+      final val = (row?['value'] as String?)?.trim().toUpperCase();
+      if (val == 'USD') return AppCurrency.usd;
+      if (val == 'SYP') return AppCurrency.syp;
+      return AppCurrency.syp;
+    } catch (_) {
+      return AppCurrency.syp;
+    }
+  }
+
+  /// تعيين العملة الافتراضية للتطبيق (الإدارة فقط)
+  Future<void> adminSetDefaultCurrency(AppCurrency currency) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'default_currency',
+      'p_value': currency.code,
+    });
+  }
+
+  /// جلب وضع تقريب الليرة السورية (`auto` أو رقم مثل `5`, `10`, `50`, `100`, `500`, `1000`, `5000`)
+  Future<String> getSypRoundingStep() async {
+    try {
+      final row = await _client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'syp_rounding_step')
+          .maybeSingle();
+      final val = (row?['value'] as String?)?.trim();
+      return (val != null && val.isNotEmpty) ? val : 'auto';
+    } catch (_) {
+      return 'auto';
+    }
+  }
+
+  /// تعيين وضع تقريب الليرة السورية (الإدارة فقط)
+  Future<void> adminSetSypRoundingStep(String mode) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'syp_rounding_step',
+      'p_value': mode.trim().isEmpty ? 'auto' : mode.trim(),
+    });
+  }
+
+  /// جلب إعدادات إيقاف/تفعيل طلب الجوالات والإكسسوارات
+  Future<({bool allowPhoneOrders, bool allowAccessoryOrders})>
+      getOrderControlsConfig() async {
+    try {
+      final rows = await _client
+          .from('app_settings')
+          .select('key, value')
+          .inFilter('key', const ['allow_phone_orders', 'allow_accessory_orders']);
+      bool allowPhones = true;
+      bool allowAccessories = true;
+      for (final r in rows) {
+        final k = r['key'] as String?;
+        final v = (r['value'] as String?)?.trim().toLowerCase() ?? 'true';
+        final flag = v != 'false' && v != '0' && v != 'off';
+        if (k == 'allow_phone_orders') allowPhones = flag;
+        if (k == 'allow_accessory_orders') allowAccessories = flag;
+      }
+      return (
+        allowPhoneOrders: allowPhones,
+        allowAccessoryOrders: allowAccessories,
+      );
+    } catch (_) {
+      return (allowPhoneOrders: true, allowAccessoryOrders: true);
+    }
+  }
+
+  /// تفعيل أو إيقاف طلب الجوالات (الإدارة فقط)
+  Future<void> adminSetAllowPhoneOrders(bool allow) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'allow_phone_orders',
+      'p_value': allow ? 'true' : 'false',
+    });
+  }
+
+  /// تفعيل أو إيقاف طلب الإكسسوارات (الإدارة فقط)
+  Future<void> adminSetAllowAccessoryOrders(bool allow) async {
+    await _client.rpc('admin_set_app_setting', params: {
+      'p_key': 'allow_accessory_orders',
+      'p_value': allow ? 'true' : 'false',
+    });
+  }
+
+  /// تعيين صلاحيات المندوب المرنة (الإدارة فقط)
+  Future<Profile> adminSetUserPermissions({
+    required String userId,
+    required Map<String, bool> permissions,
+  }) async {
+    final data = await _client.rpc('admin_set_user_permissions', params: {
+      'p_user_id': userId,
+      'p_permissions': permissions,
+    });
+    return Profile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
   /// جلب سعر الصرف التلقائي من Liranews API
   Future<({double value, double buy, double sell, String? updatedAt})>
       fetchLiveUsdSypRate() async {

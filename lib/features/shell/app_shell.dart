@@ -556,15 +556,15 @@ class _CustomerBottomBar extends ConsumerWidget {
                       },
                     ),
                     _CustomerNavItem(
-                      icon: location == '/notifications'
-                          ? Icons.notifications_rounded
-                          : Icons.notifications_outlined,
-                      label: 'الإشعارات',
-                      isSelected: location == '/notifications',
+                      icon: location == '/news'
+                          ? Icons.newspaper_rounded
+                          : Icons.newspaper_outlined,
+                      label: 'الأخبار',
+                      isSelected: location == '/news',
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        if (location != '/notifications') {
-                          context.push('/notifications');
+                        if (location != '/news') {
+                          context.go('/news');
                         }
                       },
                     ),
@@ -1312,6 +1312,13 @@ class _AppDropdownMenuCardState extends ConsumerState<AppDropdownMenuCard> {
                       badgeBgColor: AppColors.dangerSoft,
                       isSelected: location == '/notifications',
                       onTap: () => _navigate('/notifications', push: true),
+                    ),
+                  if (!isCustomer)
+                    _CompactDrawerTile(
+                      icon: Icons.newspaper_rounded,
+                      title: 'الأخبار ومنشورات الإدارة',
+                      isSelected: location == '/news',
+                      onTap: () => _navigate('/news', push: true),
                     ),
                   if (!isCustomer && !homeRoutes.contains('/printer'))
                     _CompactDrawerTile(

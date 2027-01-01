@@ -194,11 +194,105 @@ class _CustomerPagesSettingsPageState
               );
             }
 
+            final controls = ref.watch(orderControlsProvider).valueOrNull ??
+                (allowPhoneOrders: true, allowAccessoryOrders: true);
+
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              itemCount: pages.length,
+              itemCount: pages.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (_, i) {
+              itemBuilder: (_, idx) {
+                if (idx == 0) {
+                  return AppCard(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.toggle_on_outlined,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'التحكم باستقبال الطلبات (فصل الجوالات عن الإكسسوارات)',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.ofTextPrimary(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('السماح بطلب الجوالات'),
+                          subtitle: const Text(
+                            'إيقاف أو تفعيل طلب الجوالات بفاتورة منفصلة',
+                          ),
+                          value: controls.allowPhoneOrders,
+                          onChanged: (v) async {
+                            try {
+                              await ref
+                                  .read(authRepositoryProvider)
+                                  .adminSetAllowPhoneOrders(v);
+                              ref.invalidate(orderControlsProvider);
+                              if (context.mounted) {
+                                AppFeedback.success(
+                                  context,
+                                  v
+                                      ? 'تم تفعيل طلب الجوالات'
+                                      : 'تم إيقاف طلب الجوالات مؤقتاً',
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                AppFeedback.fromError(context, e);
+                              }
+                            }
+                          },
+                        ),
+                        const Divider(height: 8),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('السماح بطلب الإكسسوارات'),
+                          subtitle: const Text(
+                            'إيقاف أو تفعيل إرسال طلبات سلة الإكسسوارات',
+                          ),
+                          value: controls.allowAccessoryOrders,
+                          onChanged: (v) async {
+                            try {
+                              await ref
+                                  .read(authRepositoryProvider)
+                                  .adminSetAllowAccessoryOrders(v);
+                              ref.invalidate(orderControlsProvider);
+                              if (context.mounted) {
+                                AppFeedback.success(
+                                  context,
+                                  v
+                                      ? 'تم تفعيل طلب الإكسسوارات'
+                                      : 'تم إيقاف طلب الإكسسوارات مؤقتاً',
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                AppFeedback.fromError(context, e);
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final i = idx - 1;
                 final p = pages[i];
                 return AppCard(
                   padding: const EdgeInsets.all(12),

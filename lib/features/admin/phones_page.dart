@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/ui_helpers.dart';
 import '../../data/models/catalog_models.dart';
+import '../../state/auth_controller.dart';
 import '../../state/core_providers.dart';
 import '../../state/data_providers.dart';
 import '../../widgets/app_widgets.dart';
@@ -46,6 +47,7 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(phonesProvider);
+    final isAdmin = ref.watch(currentProfileProvider)?.isAdmin ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -63,7 +65,8 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          PopupMenuButton<String>(
+          if (isAdmin)
+            PopupMenuButton<String>(
             tooltip: 'خيارات النشرة',
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (value) {
@@ -124,13 +127,75 @@ class _PhonesPageState extends ConsumerState<PhonesPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(context),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('إضافة جوال'),
-      ),
+      floatingActionButton: isAdmin
+          ? FloatingActionButton.extended(
+              onPressed: () => _openForm(context),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('إضافة جوال'),
+            )
+          : null,
       body: Column(
         children: [
+          if (isAdmin)
+            Builder(
+            builder: (_) {
+              final controls = ref.watch(orderControlsProvider).valueOrNull ??
+                  (allowPhoneOrders: true, allowAccessoryOrders: true);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: Icon(
+                      controls.allowPhoneOrders
+                          ? Icons.shopping_bag_outlined
+                          : Icons.pause_circle_outline_rounded,
+                      color: controls.allowPhoneOrders
+                          ? AppColors.success
+                          : AppColors.warning,
+                    ),
+                    title: const Text(
+                      'تفعيل طلب الجوالات (بفاتورة منفصلة)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      controls.allowPhoneOrders
+                          ? 'يمكن للعملاء طلب الجوالات بفاتورة مستقلة عن الإكسسوارات'
+                          : 'طلب الجوالات متوقف مؤقتاً (تظهر النشرة للقراءة فقط)',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    value: controls.allowPhoneOrders,
+                    onChanged: (v) async {
+                      try {
+                        await ref
+                            .read(authRepositoryProvider)
+                            .adminSetAllowPhoneOrders(v);
+                        ref.invalidate(orderControlsProvider);
+                        if (context.mounted) {
+                          AppFeedback.success(
+                            context,
+                            v
+                                ? 'تم تفعيل طلب الجوالات للعملاء'
+                                : 'تم إيقاف طلب الجوالات مؤقتاً',
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) AppFeedback.fromError(context, e);
+                      }
+                    },
+                  ),
+                ),
+              );
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: AppSearchField(

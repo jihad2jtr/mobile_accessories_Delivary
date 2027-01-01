@@ -938,4 +938,46 @@ class CatalogRepository {
   Future<void> deleteCustomerStorePage(String id) async {
     await _client.from('customer_store_pages').delete().eq('id', id);
   }
+
+  // ==========================================================
+  //  منشورات وعروض الإدارة (admin_posts) — صفحة الأخبار
+  // ==========================================================
+  Future<List<AdminPost>> listAdminPosts({bool onlyActive = false}) async {
+    try {
+      var query = _client.from('admin_posts').select('*, products(name)');
+      if (onlyActive) query = query.eq('is_active', true);
+      final rows = await query
+          .order('is_pinned', ascending: false)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return rows
+          .map((e) => AdminPost.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<AdminPost> createAdminPost(AdminPost post) async {
+    final row = await _client
+        .from('admin_posts')
+        .insert(post.toPayload())
+        .select('*, products(name)')
+        .single();
+    return AdminPost.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<AdminPost> updateAdminPost(AdminPost post) async {
+    final row = await _client
+        .from('admin_posts')
+        .update(post.toPayload())
+        .eq('id', post.id)
+        .select('*, products(name)')
+        .single();
+    return AdminPost.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  Future<void> deleteAdminPost(String id) async {
+    await _client.from('admin_posts').delete().eq('id', id);
+  }
 }

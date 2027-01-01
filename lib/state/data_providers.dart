@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/enums.dart';
 import '../core/errors/app_error.dart';
+import '../core/utils/formatters.dart';
 import '../data/models/catalog_models.dart';
 import '../data/models/chat_models.dart';
 import '../data/models/expense_models.dart';
@@ -259,6 +260,30 @@ final usdSypRateProvider = FutureProvider<double>(
   (ref) => ref.watch(authRepositoryProvider).getUsdSypRate(),
 );
 
+final defaultCurrencyProvider = FutureProvider<AppCurrency>(
+  (ref) => ref.watch(authRepositoryProvider).getDefaultCurrency(),
+);
+
+final sypRoundingStepProvider = FutureProvider<String>((ref) async {
+  final mode = await ref.watch(authRepositoryProvider).getSypRoundingStep();
+  Fmt.sypRoundingMode = mode;
+  return mode;
+});
+
+final orderControlsProvider =
+    FutureProvider<({bool allowPhoneOrders, bool allowAccessoryOrders})>(
+  (ref) => ref.watch(authRepositoryProvider).getOrderControlsConfig(),
+);
+
+final adminPostsProvider = FutureProvider.autoDispose<List<AdminPost>>(
+  (ref) => ref.watch(catalogRepositoryProvider).listAdminPosts(),
+);
+
+final activeAdminPostsProvider = FutureProvider<List<AdminPost>>(
+  (ref) =>
+      ref.watch(catalogRepositoryProvider).listAdminPosts(onlyActive: true),
+);
+
 final appUpdateConfigProvider = FutureProvider<AppUpdateConfig>(
   (ref) => ref.watch(authRepositoryProvider).getAppUpdateConfig(),
 );
@@ -497,6 +522,10 @@ void invalidateSessionDataProviders(Ref ref) {
   ref.invalidate(activeInvoiceThresholdOffersProvider);
   ref.invalidate(activeShopProductDiscountsProvider);
   ref.invalidate(visibleCustomerStorePagesProvider);
+  ref.invalidate(defaultCurrencyProvider);
+  ref.invalidate(sypRoundingStepProvider);
+  ref.invalidate(orderControlsProvider);
+  ref.invalidate(activeAdminPostsProvider);
   ref.invalidate(chatConversationsProvider);
   ref.invalidate(unreadChatCountProvider);
 }

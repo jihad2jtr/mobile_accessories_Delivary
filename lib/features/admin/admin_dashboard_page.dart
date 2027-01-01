@@ -424,6 +424,13 @@ class _QuickGrid extends ConsumerWidget {
         onTap: () => context.push('/chats'),
       ),
       _QuickGridItemData(
+        icon: Icons.newspaper_rounded,
+        label: 'الأخبار والمنشورات',
+        color: AppColors.coral,
+        subtitle: 'منشورات وعروض',
+        onTap: () => context.push('/admin-posts'),
+      ),
+      _QuickGridItemData(
         icon: Icons.campaign_outlined,
         label: 'إشعارات عامة',
         color: AppColors.primary,
@@ -448,9 +455,9 @@ class _QuickGrid extends ConsumerWidget {
       ),
       _QuickGridItemData(
         icon: Icons.currency_exchange_rounded,
-        label: 'سعر الصرف',
+        label: 'العملة والصرف',
         color: AppColors.primary,
-        subtitle: 'USD / SYP',
+        subtitle: 'الافتراضية والتقريب',
         onTap: () => context.push('/exchange-rate'),
       ),
       _QuickGridItemData(

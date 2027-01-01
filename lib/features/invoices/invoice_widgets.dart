@@ -132,16 +132,33 @@ class InvoiceTile extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // السطر العلوي: اسم المحل
-                              Text(
-                                invoice.shopName ?? 'محل غير معروف',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.ofTextPrimary(context),
-                                ),
+                              // السطر العلوي: اسم المحل + نوع الفاتورة
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      invoice.shopName ?? 'محل غير معروف',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ofTextPrimary(context),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  StatusChip(
+                                    label: invoice.invoiceType.label,
+                                    color: invoice.isPhonesInvoice
+                                        ? AppColors.sky
+                                        : AppColors.teal,
+                                    icon: invoice.isPhonesInvoice
+                                        ? Icons.smartphone_rounded
+                                        : Icons.headphones_outlined,
+                                    compact: true,
+                                  ),
+                                ],
                               ),
                             const SizedBox(height: 2),
                             // السطر الأوسط: رقم الفاتورة والوقت والمندوب

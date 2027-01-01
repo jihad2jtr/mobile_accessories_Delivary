@@ -80,7 +80,9 @@ class InvoicePdfService {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'فاتورة مبيعات — رقم #$invNumber',
+                    invoice.isPhonesInvoice
+                        ? 'فاتورة جوالات — رقم #$invNumber'
+                        : 'فاتورة إكسسوارات — رقم #$invNumber',
                     style: pw.TextStyle(
                       fontSize: 13,
                       color: PdfColor.fromHex('#F97316'),
