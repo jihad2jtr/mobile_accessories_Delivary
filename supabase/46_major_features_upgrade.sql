@@ -1384,7 +1384,7 @@ create or replace function public.admin_update_shop_debt(
   p_previous_debt numeric,
   p_debt_note     text default null
 )
-returns void
+returns jsonb
 language plpgsql
 security definer
 set search_path = public
@@ -1393,15 +1393,17 @@ begin
   if not (public.is_admin() or public.has_distributor_permission('can_manage_shop_debt')) then
     raise exception 'غير مصرح: تعديل الدين السابق للإدارة أو المندوب المخوّل فقط';
   end if;
-  if coalesce(p_previous_debt, 0) < 0 then
+  if p_previous_debt is null or p_previous_debt < 0 then
     raise exception 'الدين السابق لا يمكن أن يكون سالباً';
   end if;
 
   update public.shops
-     set previous_debt = coalesce(p_previous_debt, 0),
+     set previous_debt = p_previous_debt,
          debt_note     = nullif(trim(coalesce(p_debt_note, '')), ''),
          updated_at    = now()
    where id = p_shop_id;
+
+  return jsonb_build_object('ok', true);
 end;
 $$;
 
@@ -1708,7 +1710,9 @@ set search_path = public
 as $$
 declare
   v_req        public.invoice_requests;
+  v_dist       public.profiles;
   v_vehicle_id uuid;
+  v_shop_name  text;
 begin
   if not public.is_admin() then
     raise exception 'غير مصرح: هذه العملية للإدارة فقط';
@@ -1725,10 +1729,19 @@ begin
     raise exception 'طلبات الجوالات تُعتمد مباشرة من الإدارة ولا تُسند لسيارة توزيع';
   end if;
 
+  select * into v_dist
+    from public.profiles
+   where id = p_distributor_id;
+
+  if v_dist.id is null or v_dist.role <> 'distributor' or not v_dist.is_active then
+    raise exception 'المندوب غير موجود أو غير نشط';
+  end if;
+
   select a.vehicle_id into v_vehicle_id
     from public.vehicle_assignments a
    where a.distributor_id = p_distributor_id
      and a.status = 'active'
+   order by a.assigned_at desc
    limit 1;
 
   update public.invoice_requests
@@ -1736,6 +1749,30 @@ begin
          vehicle_id     = v_vehicle_id,
          updated_at     = now()
    where id = p_request_id;
+
+  select name into v_shop_name
+    from public.shops
+   where id = v_req.shop_id;
+
+  insert into public.notifications (
+    target_role,
+    recipient_id,
+    type,
+    title,
+    body,
+    data
+  ) values (
+    'distributor',
+    p_distributor_id,
+    'invoice_request',
+    'تم إسناد طلب فاتورة لك' || coalesce(' من ' || v_shop_name, ''),
+    'أسندت الإدارة طلب فاتورة عميل إليك لاعتماده من مخزونك.',
+    jsonb_build_object(
+      'request_id', v_req.id,
+      'shop_id', v_req.shop_id,
+      'shop_name', coalesce(v_shop_name, '')
+    )
+  );
 end;
 $$;
 
