@@ -6,7 +6,9 @@ import 'package:masar/core/utils/formatters.dart';
 import 'package:masar/data/models/catalog_models.dart';
 import 'package:masar/data/models/sales_models.dart';
 import 'package:masar/data/models/user_models.dart';
+import 'package:masar/data/services/offline_invoice_service.dart';
 import 'package:masar/features/customer/state/customer_phone_cart_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('SYP Price Rounding (Fmt.roundSyp)', () {
@@ -177,6 +179,48 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('OfflineInvoiceService shop caching', () {
+    test('serializes and restores Shop with ShopDiscountType and GPS', () async {
+      SharedPreferences.setMockInitialValues({});
+      const service = OfflineInvoiceService();
+      final shops = [
+        const Shop(
+          id: 's1',
+          name: 'الجملاني للاتصالات',
+          previousDebt: 120.5,
+          latitude: 36.15934,
+          longitude: 37.70316,
+          lineId: 'line-1',
+          lineName: 'الخط الشمالي',
+          discountType: ShopDiscountType.percent,
+          discountValue: 5,
+          discountNote: 'عميل مميز',
+        ),
+        const Shop(
+          id: 's2',
+          name: 'مال الشام',
+          previousDebt: 0,
+          latitude: 36.23328,
+          longitude: 37.81325,
+          discountType: ShopDiscountType.fixed,
+          discountValue: 10,
+        ),
+      ];
+
+      await service.cacheShops(shops);
+      final restored = await service.loadCachedShops();
+
+      expect(restored.length, 2);
+      expect(restored[0].name, 'الجملاني للاتصالات');
+      expect(restored[0].discountType, ShopDiscountType.percent);
+      expect(restored[0].discountValue, 5);
+      expect(restored[0].lineName, 'الخط الشمالي');
+      expect(restored[0].latitude, closeTo(36.15934, 0.0001));
+      expect(restored[0].longitude, closeTo(37.70316, 0.0001));
+      expect(restored[1].discountType, ShopDiscountType.fixed);
     });
   });
 }

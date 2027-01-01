@@ -147,20 +147,25 @@ class OfflineInvoiceService {
   static const _myContextCacheKey = 'offline_cache_my_context';
 
   Future<void> cacheProfile(Profile profile) async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = {
-      'id': profile.id,
-      'full_name': profile.fullName,
-      'phone': profile.phone,
-      'role': profile.role.db,
-      'is_active': profile.isActive,
-      'shop_id': profile.shopId,
-      'customer_balance': profile.customerBalance,
-      'block_orders': profile.blockOrders,
-      'block_phones': profile.blockPhones,
-      'is_banned': profile.isBanned,
-    };
-    await prefs.setString(_profileCacheKey, jsonEncode(data));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = {
+        'id': profile.id,
+        'full_name': profile.fullName,
+        'phone': profile.phone,
+        'role': profile.role.db,
+        'is_active': profile.isActive,
+        'shop_id': profile.shopId,
+        'customer_balance': profile.customerBalance,
+        'block_orders': profile.blockOrders,
+        'block_phones': profile.blockPhones,
+        'is_banned': profile.isBanned,
+        'permissions': profile.permissions,
+      };
+      await prefs.setString(_profileCacheKey, jsonEncode(data));
+    } catch (_) {
+      // لا يُوقف فشل التخزين المؤقت عرض البيانات الحية
+    }
   }
 
   Future<Profile?> loadCachedProfile() async {
@@ -195,58 +200,63 @@ class OfflineInvoiceService {
   }
 
   Future<void> cacheMyContext(MyContext ctx) async {
-    final prefs = await SharedPreferences.getInstance();
-    final p = ctx.profile;
-    final a = ctx.assignment;
-    final v = ctx.vehicle;
-    final r = ctx.route;
-    final data = {
-      'profile': p == null
-          ? null
-          : {
-              'id': p.id,
-              'full_name': p.fullName,
-              'phone': p.phone,
-              'role': p.role.db,
-              'is_active': p.isActive,
-              'shop_id': p.shopId,
-              'customer_balance': p.customerBalance,
-            },
-      'assignment': a == null
-          ? null
-          : {
-              'id': a.id,
-              'vehicle_id': a.vehicleId,
-              'distributor_id': a.distributorId,
-              'status': a.status.db,
-              'notes': a.notes,
-            },
-      'vehicle': v == null
-          ? null
-          : {
-              'id': v.id,
-              'name': v.name,
-              'plate_number': v.plateNumber,
-              'model': v.model,
-              'capacity_note': v.capacityNote,
-              'is_active': v.isActive,
-              'notes': v.notes,
-            },
-      'route': r == null
-          ? null
-          : {
-              'id': r.id,
-              'name': r.name,
-              'vehicle_id': r.vehicleId,
-              'distributor_id': r.distributorId,
-              'assignment_id': r.assignmentId,
-              'status': r.status.db,
-              'started_at': r.startedAt?.toIso8601String(),
-              'start_odometer': r.startOdometer,
-              'notes': r.notes,
-            },
-    };
-    await prefs.setString(_myContextCacheKey, jsonEncode(data));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final p = ctx.profile;
+      final a = ctx.assignment;
+      final v = ctx.vehicle;
+      final r = ctx.route;
+      final data = {
+        'profile': p == null
+            ? null
+            : {
+                'id': p.id,
+                'full_name': p.fullName,
+                'phone': p.phone,
+                'role': p.role.db,
+                'is_active': p.isActive,
+                'shop_id': p.shopId,
+                'customer_balance': p.customerBalance,
+                'permissions': p.permissions,
+              },
+        'assignment': a == null
+            ? null
+            : {
+                'id': a.id,
+                'vehicle_id': a.vehicleId,
+                'distributor_id': a.distributorId,
+                'status': a.status.db,
+                'notes': a.notes,
+              },
+        'vehicle': v == null
+            ? null
+            : {
+                'id': v.id,
+                'name': v.name,
+                'plate_number': v.plateNumber,
+                'model': v.model,
+                'capacity_note': v.capacityNote,
+                'is_active': v.isActive,
+                'notes': v.notes,
+              },
+        'route': r == null
+            ? null
+            : {
+                'id': r.id,
+                'name': r.name,
+                'vehicle_id': r.vehicleId,
+                'distributor_id': r.distributorId,
+                'assignment_id': r.assignmentId,
+                'status': r.status.db,
+                'started_at': r.startedAt?.toIso8601String(),
+                'start_odometer': r.startOdometer,
+                'notes': r.notes,
+              },
+      };
+      await prefs.setString(_myContextCacheKey, jsonEncode(data));
+    } catch (_) {
+      // لا يُوقف فشل التخزين المؤقت عرض البيانات الحية
+    }
   }
 
   Future<MyContext?> loadCachedMyContext() async {
@@ -291,26 +301,35 @@ class OfflineInvoiceService {
   }
 
   Future<void> cacheShops(List<Shop> shops) async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = shops
-        .map(
-          (s) => {
-            'id': s.id,
-            'name': s.name,
-            'phone': s.phone,
-            'address': s.address,
-            'area': s.area,
-            'latitude': s.latitude,
-            'longitude': s.longitude,
-            'previous_debt': s.previousDebt,
-            'discount_type': s.discountType,
-            'discount_value': s.discountValue,
-            'discount_note': s.discountNote,
-            'line_id': s.lineId,
-          },
-        )
-        .toList();
-    await prefs.setString(_shopsCacheKey, jsonEncode(data));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = shops
+          .map(
+            (s) => {
+              'id': s.id,
+              'name': s.name,
+              'contact_name': s.contactName,
+              'phone': s.phone,
+              'address': s.address,
+              'area': s.area,
+              'latitude': s.latitude,
+              'longitude': s.longitude,
+              'previous_debt': s.previousDebt,
+              'debt_note': s.debtNote,
+              'notes': s.notes,
+              'discount_type': s.discountType.db,
+              'discount_value': s.discountValue,
+              'discount_note': s.discountNote,
+              'line_id': s.lineId,
+              if (s.lineName != null)
+                'distribution_lines': {'name': s.lineName},
+            },
+          )
+          .toList();
+      await prefs.setString(_shopsCacheKey, jsonEncode(data));
+    } catch (_) {
+      // لا يُوقف فشل التخزين المؤقت عرض البيانات الحية
+    }
   }
 
   Future<List<Shop>> loadCachedShops() async {
@@ -331,37 +350,41 @@ class OfflineInvoiceService {
     String vehicleId,
     List<VehicleStockRow> stock,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = stock
-        .map(
-          (r) => {
-            'id': r.id,
-            'vehicle_id': r.vehicleId,
-            'product_id': r.productId,
-            'quantity': r.quantity,
-            'products': {
-              'name': r.productName,
-              'sku': r.sku,
-              'barcode': r.barcode,
-              'category': r.category,
-              'description': r.description,
-              'image_url': (r.imageUrl != null &&
-                      !r.imageUrl!.trimLeft().startsWith('data:image'))
-                  ? r.imageUrl
-                  : null,
-              'model_3d_url': r.model3dUrl,
-              'min_stock': r.minStock,
-              'min_order_qty': r.minOrderQty,
-              'is_series': r.isSeries,
-              'series_models': r.seriesModels,
-              'series_step_qty': r.seriesStepQty,
-              'default_price': r.defaultPrice,
-              'discount_price': r.discountPrice,
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = stock
+          .map(
+            (r) => {
+              'id': r.id,
+              'vehicle_id': r.vehicleId,
+              'product_id': r.productId,
+              'quantity': r.quantity,
+              'products': {
+                'name': r.productName,
+                'sku': r.sku,
+                'barcode': r.barcode,
+                'category': r.category,
+                'description': r.description,
+                'image_url': (r.imageUrl != null &&
+                        !r.imageUrl!.trimLeft().startsWith('data:image'))
+                    ? r.imageUrl
+                    : null,
+                'model_3d_url': r.model3dUrl,
+                'min_stock': r.minStock,
+                'min_order_qty': r.minOrderQty,
+                'is_series': r.isSeries,
+                'series_models': r.seriesModels,
+                'series_step_qty': r.seriesStepQty,
+                'default_price': r.defaultPrice,
+                'discount_price': r.discountPrice,
+              },
             },
-          },
-        )
-        .toList();
-    await prefs.setString('$_stockCachePrefix$vehicleId', jsonEncode(data));
+          )
+          .toList();
+      await prefs.setString('$_stockCachePrefix$vehicleId', jsonEncode(data));
+    } catch (_) {
+      // لا يُوقف فشل التخزين المؤقت عرض البيانات الحية
+    }
   }
 
   Future<List<VehicleStockRow>> loadCachedVehicleStock(String vehicleId) async {

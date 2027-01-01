@@ -53,6 +53,7 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
   bool _locatingMe = false;
   bool _isTrackingMe = false;
   bool _mapReady = false;
+  bool _hasCenteredOnShops = false;
   // تتبّع الأدمن اللحظي لمندوب/سيارة نشطة
   String? _trackedVehicleId;
   LatLng? _lastTrackedPoint;
@@ -282,6 +283,9 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
               locAsync.valueOrNull ?? const [],
               shopsAsync.valueOrNull ?? const [],
               linesAsync.valueOrNull ?? const [],
+              shopsError: shopsAsync.hasError && !shopsAsync.hasValue
+                  ? describeError(shopsAsync.error!)
+                  : null,
             ),
     );
   }
@@ -336,8 +340,9 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
     BuildContext context,
     List<VehicleLiveLocation> locations,
     List<Shop> shops,
-    List<DistributionLine> lines,
-  ) {
+    List<DistributionLine> lines, {
+    String? shopsError,
+  }) {
     final locatedShops = shops.where((s) => s.hasLocation).toList();
     final lineColorMap = <String, Color>{
       for (var i = 0; i < lines.length; i++) lines[i].id: _colorForLine(i),
@@ -427,6 +432,22 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
       }
     }
 
+    if (!_hasCenteredOnShops &&
+        _myPosition == null &&
+        _trackedVehicleId == null &&
+        visibleShops.isNotEmpty) {
+      _hasCenteredOnShops = true;
+      final target = LatLng(
+        visibleShops.first.latitude!,
+        visibleShops.first.longitude!,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _mapReady) {
+          _moveMapSafe(target, 12.5);
+        }
+      });
+    }
+
     return Stack(
       children: [
         FlutterMap(
@@ -441,6 +462,15 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
               _mapReady = true;
               if (_myPosition != null) {
                 _moveMapSafe(_myPosition!, 15.5);
+              } else if (visibleShops.isNotEmpty) {
+                _hasCenteredOnShops = true;
+                _moveMapSafe(
+                  LatLng(
+                    visibleShops.first.latitude!,
+                    visibleShops.first.longitude!,
+                  ),
+                  12.5,
+                );
               }
             },
           ),
@@ -753,6 +783,48 @@ class _LiveMapPageState extends ConsumerState<LiveMapPage> {
                 locations: locations,
                 shopsCount: visibleShops.length,
               ),
+              if (shopsError != null) ...[
+                const SizedBox(height: 8),
+                Material(
+                  color: AppColors.danger.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'تعذر تحميل المحلات: $shopsError',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => ref.invalidate(shopsProvider),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('إعادة'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (lines.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 _LineFilterBar(
