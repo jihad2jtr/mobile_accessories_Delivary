@@ -32,6 +32,9 @@ with check (public.is_admin());
 
 grant select, insert on public.customer_balance_logs to authenticated;
 
+-- إزالة النسخة القديمة ذات المعاملين لتجنب تعارض التحميل الزائد في PostgREST
+drop function if exists public.admin_set_user_balance(uuid, numeric);
+
 -- تحديث دالة تعديل الرصيد لتسجيل حركة في سجل الرصيد
 create or replace function public.admin_set_user_balance(
   p_user_id uuid,
@@ -82,6 +85,7 @@ begin
 end;
 $$;
 
+revoke all on function public.admin_set_user_balance(uuid, numeric, text) from public, anon;
 grant execute on function public.admin_set_user_balance(uuid, numeric, text) to authenticated;
 
 -- تحديث Trigger الفواتير ليسجل أيضاً في سجل الرصيد عند تغير دين الفاتورة
@@ -133,7 +137,7 @@ begin
         v_new_bal,
         'invoice',
         new.id,
-        'فاتورة #' || coalesce(new.invoice_number, left(new.id::text, 8)),
+        'فاتورة #' || coalesce(new.invoice_number::text, left(new.id::text, 8)),
         auth.uid()
       );
     end loop;
@@ -143,3 +147,6 @@ begin
   return new;
 end;
 $$;
+
+-- تحديث كاش PostgREST فوراً
+notify pgrst, 'reload schema';
